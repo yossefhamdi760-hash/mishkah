@@ -851,7 +851,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
       : null
 
   return (
-    <div className="space-y-6 pb-36 md:pb-24 animate-fade-in-up">
+    <div
+      className="space-y-6 md:pb-24 animate-fade-in-up"
+      style={{ paddingBottom: 'calc(9.5rem + env(safe-area-inset-bottom, 0px))' }}
+    >
       {/* =========================================================
           SURAH INDEX VIEW
          ========================================================= */}
@@ -2541,7 +2544,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
          ========================================================= */}
       {playingSurah && playingAyahIndex !== null && (
         <div
-          className="fixed bottom-16 md:bottom-4 left-3 right-3 md:right-[280px] z-35 max-w-4xl mx-auto surface-glass rounded-2xl overflow-hidden"
+          className="fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-3 right-3 md:right-[280px] z-35 max-w-4xl mx-auto surface-glass rounded-2xl overflow-hidden"
           style={{
             boxShadow: 'var(--shadow-float)',
             border: '1px solid var(--border-strong)',

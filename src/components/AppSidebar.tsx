@@ -11,6 +11,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Users,
 } from 'lucide-react'
 import type { AppSection, ThemeMode } from '../types'
 import { BrandLogo } from './BrandLogo'
@@ -34,11 +35,12 @@ const NAV_ITEMS: Array<{
   sublabel: string
   icon: React.ComponentType<{ className?: string }>
 }> = [
-  { id: 'home', label: 'المرصد الكوني', sublabel: 'الأرض والقمر والأيام الفاضلة', icon: MoonStar },
+  { id: 'home', label: 'الرئيسية والمرصد', sublabel: 'المواقيت ورسالة اليوم والقمر', icon: MoonStar },
   { id: 'quran', label: 'المصحف الشريف', sublabel: '١١٤ سورة · تلاوة وتخصيص', icon: BookOpen },
   { id: 'prayer', label: 'المواقيت والسنن', sublabel: 'مسار الشمس والقبلة', icon: Compass },
   { id: 'adhkar', label: 'محراب الأذكار', sublabel: 'أذكار موثقة ومسبحة', icon: Heart },
   { id: 'isnad', label: 'شبكة الأحاديث', sublabel: 'مدارات الرواة والكتب الستة', icon: Network },
+  { id: 'majlis', label: 'المجلس والمنشورات', sublabel: 'فوائد علمية وحسابات موثّقة', icon: Users },
   { id: 'wird', label: 'إنجازي ووردي', sublabel: 'سجل المداومة والأوسمة', icon: Flame },
   { id: 'verify', label: 'مرصد التثبت', sublabel: 'منتشر ولا يصح', icon: ShieldCheck },
   { id: 'library', label: 'المكتبة والقراءة', sublabel: 'كتبك وخلاصاتك', icon: Library },

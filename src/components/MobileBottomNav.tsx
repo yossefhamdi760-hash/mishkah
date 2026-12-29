@@ -11,6 +11,7 @@ import {
   Network,
   ShieldCheck,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react'
 import type { AppSection } from '../types'
@@ -25,7 +26,7 @@ const PRIMARY_ITEMS: Array<{
   label: string
   icon: React.ComponentType<{ className?: string }>
 }> = [
-  { id: 'home', label: 'المرصد', icon: MoonStar },
+  { id: 'home', label: 'الرئيسية', icon: MoonStar },
   { id: 'quran', label: 'المصحف', icon: BookOpen },
   { id: 'prayer', label: 'المواقيت', icon: Compass },
   { id: 'adhkar', label: 'الأذكار', icon: Heart },
@@ -38,6 +39,7 @@ const MORE_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>
 }> = [
   { id: 'isnad', label: 'شبكة الأحاديث', sublabel: 'مدارات الرواة والكتب الستة', icon: Network },
+  { id: 'majlis', label: 'المجلس والمنشورات', sublabel: 'فوائد علمية وحسابات موثّقة', icon: Users },
   { id: 'wird', label: 'إنجازي ووردي', sublabel: 'سجل المداومة والأوسمة', icon: Flame },
   { id: 'verify', label: 'مرصد التثبت', sublabel: 'منتشر ولا يصح', icon: ShieldCheck },
   { id: 'library', label: 'المكتبة والقراءة', sublabel: 'كتبك وخلاصاتك', icon: Library },
@@ -57,7 +59,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       {/* More Drawer Sheet */}
       {moreOpen && (
         <div
-          className="fixed inset-0 z-50 md:hidden bg-black/72 flex items-end p-3 pb-24"
+          className="fixed inset-0 z-50 md:hidden bg-black/72 flex items-end p-3"
+          style={{ paddingBottom: 'calc(5.8rem + env(safe-area-inset-bottom, 0px))' }}
           onClick={() => setMoreOpen(false)}
         >
           <div

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { CITIES, DEFAULT_CITY } from '../data/cities'
 import type { AiLaunchPayload, CityLocation, StudioLaunchPayload } from '../types'
+import { NotificationToggleButton } from './NotificationToggleButton'
 
 interface PrayerTimesViewProps {
   onOpenStudio: (payload: StudioLaunchPayload) => void
@@ -302,7 +303,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
   ]
 
   return (
-    <div className="space-y-6 pb-28 md:pb-14 animate-fade-in-up">
+    <div className="space-y-6 pb-nav-safe animate-fade-in-up">
       {/* Location Header */}
       <section className="surface-card rounded-[26px] p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
@@ -354,6 +355,8 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
             {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Navigation className="w-3.5 h-3.5" />}
             <span>تحديد موقعي</span>
           </button>
+
+          <NotificationToggleButton onNotify={onNotify} />
         </div>
       </section>
 

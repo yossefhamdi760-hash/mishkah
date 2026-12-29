@@ -208,18 +208,53 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     startY: number
     camX: number
     camY: number
+    lastX: number
+    lastY: number
+    lastTime: number
+    vx: number
+    vy: number
     moved: boolean
   } | null>(null)
   const pinchRef = useRef<{
     dist: number
     zoom: number
-    midX: number
-    midY: number
-    camX: number
-    camY: number
+    lastMidX: number
+    lastMidY: number
   } | null>(null)
+  const inertiaRafRef = useRef<number>(0)
+  const zoomSyncTimerRef = useRef<number | null>(null)
   const hoveredRef = useRef<string | null>(null)
   const scheduleDrawRef = useRef<() => void>(() => {})
+
+  const scheduleZoomSync = useCallback((zoom: number, immediate = false) => {
+    if (immediate) {
+      if (zoomSyncTimerRef.current !== null) {
+        window.clearTimeout(zoomSyncTimerRef.current)
+        zoomSyncTimerRef.current = null
+      }
+      setZoomDisplay(Math.round(zoom * 100))
+      return
+    }
+    if (zoomSyncTimerRef.current !== null) return
+    zoomSyncTimerRef.current = window.setTimeout(() => {
+      zoomSyncTimerRef.current = null
+      setZoomDisplay(Math.round(camRef.current.zoom * 100))
+    }, 120)
+  }, [])
+
+  const stopInertia = useCallback(() => {
+    if (inertiaRafRef.current) {
+      window.cancelAnimationFrame(inertiaRafRef.current)
+      inertiaRafRef.current = 0
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      stopInertia()
+      if (zoomSyncTimerRef.current !== null) window.clearTimeout(zoomSyncTimerRef.current)
+    }
+  }, [stopInertia])
 
   // Pre-warm IndexedDB cache check for explorer tab badge
   useEffect(() => {
@@ -1073,14 +1108,21 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   )
 
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    stopInertia()
     e.currentTarget.setPointerCapture?.(e.pointerId)
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (pointersRef.current.size === 1) {
+      const now = performance.now()
       dragRef.current = {
         startX: e.clientX,
         startY: e.clientY,
         camX: camRef.current.x,
         camY: camRef.current.y,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        lastTime: now,
+        vx: 0,
+        vy: 0,
         moved: false,
       }
     } else if (pointersRef.current.size === 2) {
@@ -1090,14 +1132,12 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       pinchRef.current = {
         dist,
         zoom: camRef.current.zoom,
-        midX: (pts[0].x + pts[1].x) / 2 - (rect?.left ?? 0) - (rect?.width ?? 0) / 2,
-        midY: (pts[0].y + pts[1].y) / 2 - (rect?.top ?? 0) - (rect?.height ?? 0) / 2,
-        camX: camRef.current.x,
-        camY: camRef.current.y,
+        lastMidX: (pts[0].x + pts[1].x) / 2 - (rect?.left ?? 0) - (rect?.width ?? 0) / 2,
+        lastMidY: (pts[0].y + pts[1].y) / 2 - (rect?.top ?? 0) - (rect?.height ?? 0) / 2,
       }
       dragRef.current = null
     }
-  }, [])
+  }, [stopInertia])
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1108,16 +1148,29 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       if (pointersRef.current.size === 2 && pinchRef.current) {
         const pts = Array.from(pointersRef.current.values())
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
-        if (pinchRef.current.dist > 10) {
+        const rect = containerRef.current?.getBoundingClientRect()
+        const curMidX = (pts[0].x + pts[1].x) / 2 - (rect?.left ?? 0) - (rect?.width ?? 0) / 2
+        const curMidY = (pts[0].y + pts[1].y) / 2 - (rect?.top ?? 0) - (rect?.height ?? 0) / 2
+
+        if (pinchRef.current.dist > 8 && dist > 8) {
+          const prevZoom = camRef.current.zoom
           const factor = dist / pinchRef.current.dist
-          const nextZoom = clamp(pinchRef.current.zoom * factor, MIN_ZOOM, MAX_ZOOM)
-          const ratio = nextZoom / pinchRef.current.zoom
+          const nextZoom = clamp(prevZoom * factor, MIN_ZOOM, MAX_ZOOM)
+          const ratio = nextZoom / prevZoom
+
+          // Zoom smoothly around live pinch midpoint + follow two-finger pan
+          const dxMid = curMidX - pinchRef.current.lastMidX
+          const dyMid = curMidY - pinchRef.current.lastMidY
           camRef.current = {
-            x: pinchRef.current.midX - (pinchRef.current.midX - pinchRef.current.camX) * ratio,
-            y: pinchRef.current.midY - (pinchRef.current.midY - pinchRef.current.camY) * ratio,
+            x: curMidX - (pinchRef.current.lastMidX - camRef.current.x) * ratio + dxMid * 0.0,
+            y: curMidY - (pinchRef.current.lastMidY - camRef.current.y) * ratio + dyMid * 0.0,
             zoom: nextZoom,
           }
-          setZoomDisplay(Math.round(nextZoom * 100))
+          pinchRef.current.dist = dist
+          pinchRef.current.zoom = nextZoom
+          pinchRef.current.lastMidX = curMidX
+          pinchRef.current.lastMidY = curMidY
+          scheduleZoomSync(nextZoom)
           scheduleDrawRef.current()
         }
         return
@@ -1126,7 +1179,20 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       if (pointersRef.current.size === 1 && dragRef.current) {
         const dx = e.clientX - dragRef.current.startX
         const dy = e.clientY - dragRef.current.startY
-        if (Math.hypot(dx, dy) > 5) dragRef.current.moved = true
+        const hitThreshold = e.pointerType === 'touch' ? 8 : 5
+        if (Math.hypot(dx, dy) > hitThreshold) dragRef.current.moved = true
+
+        const now = performance.now()
+        const dt = Math.max(8, now - dragRef.current.lastTime)
+        const instVx = (e.clientX - dragRef.current.lastX) / dt
+        const instVy = (e.clientY - dragRef.current.lastY) / dt
+        // Smooth EMA velocity for natural mobile inertia glide
+        dragRef.current.vx = dragRef.current.vx * 0.55 + instVx * 0.45
+        dragRef.current.vy = dragRef.current.vy * 0.55 + instVy * 0.45
+        dragRef.current.lastX = e.clientX
+        dragRef.current.lastY = e.clientY
+        dragRef.current.lastTime = now
+
         camRef.current.x = dragRef.current.camX + dx
         camRef.current.y = dragRef.current.camY + dy
         scheduleDrawRef.current()
@@ -1144,15 +1210,42 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         }
       }
     },
-    [pickNode]
+    [pickNode, scheduleZoomSync]
   )
 
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
-      const wasClick = dragRef.current && !dragRef.current.moved && pointersRef.current.size === 1
+      const prevDrag = dragRef.current
+      const wasClick = prevDrag && !prevDrag.moved && pointersRef.current.size === 1 && !pinchRef.current
+      const wasSingleTouchPan = prevDrag && prevDrag.moved && pointersRef.current.size === 1
+
       pointersRef.current.delete(e.pointerId)
-      if (pointersRef.current.size < 2) pinchRef.current = null
-      if (pointersRef.current.size === 0) dragRef.current = null
+
+      if (pointersRef.current.size === 1) {
+        // Seamless transition from 2-finger pinch back to 1-finger pan without jumping
+        const remaining = Array.from(pointersRef.current.values())[0]
+        pinchRef.current = null
+        dragRef.current = {
+          startX: remaining.x,
+          startY: remaining.y,
+          camX: camRef.current.x,
+          camY: camRef.current.y,
+          lastX: remaining.x,
+          lastY: remaining.y,
+          lastTime: performance.now(),
+          vx: 0,
+          vy: 0,
+          moved: true,
+        }
+        scheduleZoomSync(camRef.current.zoom, true)
+        return
+      }
+
+      if (pointersRef.current.size === 0) {
+        pinchRef.current = null
+        dragRef.current = null
+        scheduleZoomSync(camRef.current.zoom, true)
+      }
 
       if (wasClick) {
         const hit = pickNode(e.clientX, e.clientY)
@@ -1163,9 +1256,29 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         } else {
           setSelection({ type: 'narrator', id: hit.id })
         }
+        return
+      }
+
+      // Gentle momentum glide after releasing a fast swipe
+      if (wasSingleTouchPan && prevDrag && Math.hypot(prevDrag.vx, prevDrag.vy) > 0.14) {
+        let vx = clamp(prevDrag.vx * 16, -28, 28)
+        let vy = clamp(prevDrag.vy * 16, -28, 28)
+        const step = () => {
+          vx *= 0.91
+          vy *= 0.91
+          if (Math.hypot(vx, vy) < 0.35) {
+            inertiaRafRef.current = 0
+            return
+          }
+          camRef.current.x += vx
+          camRef.current.y += vy
+          scheduleDrawRef.current()
+          inertiaRafRef.current = window.requestAnimationFrame(step)
+        }
+        inertiaRafRef.current = window.requestAnimationFrame(step)
       }
     },
-    [pickNode]
+    [pickNode, scheduleZoomSync]
   )
 
   const handleWheel = useCallback((e: React.WheelEvent<HTMLCanvasElement>) => {
@@ -1259,7 +1372,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5 pb-28 md:pb-12 animate-fade-in-up">
+    <div className="space-y-4 sm:space-y-5 pb-nav-safe animate-fade-in-up">
       {/* Header Banner */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
@@ -1601,7 +1714,8 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                 }}
                 onWheel={handleWheel}
                 onDoubleClick={() => zoomStep(1.38)}
-                className="block w-full h-full touch-none cursor-grab active:cursor-grabbing"
+                className="block w-full h-full touch-none select-none cursor-grab active:cursor-grabbing"
+                style={{ touchAction: 'none', WebkitUserSelect: 'none' }}
               />
 
               {/* Top-Right Compact Controls inside Viewport */}
@@ -1635,26 +1749,26 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
               {/* Top-Left Fullscreen & Zoom Controls */}
               <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-10 flex items-center gap-1.5">
                 <div
-                  className="hidden sm:inline-flex items-center rounded-xl overflow-hidden surface-glass"
+                  className="inline-flex items-center rounded-xl overflow-hidden surface-glass"
                   style={{ border: '1px solid var(--border-subtle)' }}
                 >
                   <button
                     type="button"
                     onClick={() => zoomStep(1.25)}
-                    className="p-2 cursor-pointer hover:brightness-125"
+                    className="p-2 min-h-[36px] min-w-[34px] flex items-center justify-center cursor-pointer hover:brightness-125"
                     aria-label="تكبير"
                     title="تكبير"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     <ZoomIn className="w-3.5 h-3.5" />
                   </button>
-                  <span className="px-1.5 text-[10.5px] font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                  <span className="hidden sm:inline px-1.5 text-[10.5px] font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
                     {zoomDisplay}%
                   </span>
                   <button
                     type="button"
                     onClick={() => zoomStep(0.8)}
-                    className="p-2 cursor-pointer hover:brightness-125"
+                    className="p-2 min-h-[36px] min-w-[34px] flex items-center justify-center cursor-pointer hover:brightness-125"
                     aria-label="تصغير"
                     title="تصغير"
                     style={{ color: 'var(--text-primary)' }}
@@ -1703,11 +1817,14 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                 ))}
               </div>
 
-              {/* Mobile Touch Hint */}
+              {/* Mobile Touch Hint (safe-area aware in fullscreen & non-overlapping with bottom nav) */}
               {!selection && (
                 <div
-                  className="md:hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full text-[10px] surface-glass pointer-events-none whitespace-nowrap"
-                  style={{ color: 'var(--text-muted)' }}
+                  className="md:hidden absolute left-1/2 -translate-x-1/2 z-10 px-3 py-1.5 rounded-full text-[10px] surface-glass pointer-events-none whitespace-nowrap max-w-[92%] truncate"
+                  style={{
+                    color: 'var(--text-secondary)',
+                    bottom: isExpanded ? 'max(1rem, env(safe-area-inset-bottom, 0px))' : '0.75rem',
+                  }}
                 >
                   اسحب للتحريك · قرّب بإصبعين · اضغط على أي نجم لعرض أحاديثه
                 </div>
@@ -1720,6 +1837,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                   style={{
                     border: '1px solid var(--border-strong)',
                     boxShadow: 'var(--shadow-float)',
+                    paddingBottom: isExpanded ? 'max(1rem, env(safe-area-inset-bottom, 0px))' : '1rem',
                   }}
                 >
                   {/* Panel Header */}

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGradM" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#111724" />
+      <stop offset="52%" stop-color="#090D14" />
+      <stop offset="100%" stop-color="#05070B" />
+    </linearGradient>
+    <radialGradient id="goldAuraM" cx="50%" cy="46%" r="46%">
+      <stop offset="0%" stop-color="#E8C65B" stop-opacity="0.34" />
+      <stop offset="48%" stop-color="#D4AF37" stop-opacity="0.11" />
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="emeraldMistM" cx="50%" cy="82%" r="44%">
+      <stop offset="0%" stop-color="#3BA385" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#3BA385" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="goldStrokeM" gradientUnits="userSpaceOnUse" x1="256" y1="96" x2="256" y2="416">
+      <stop offset="0%" stop-color="#F6DF93" />
+      <stop offset="55%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#A88424" />
+    </linearGradient>
+    <linearGradient id="nicheFillM" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.14" />
+      <stop offset="65%" stop-color="#D4AF37" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#3BA385" stop-opacity="0.05" />
+    </linearGradient>
+    <linearGradient id="flameGradM" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFF9E6" />
+      <stop offset="38%" stop-color="#F5D97E" />
+      <stop offset="100%" stop-color="#C89B2B" />
+    </linearGradient>
+    <radialGradient id="lampHaloM" cx="50%" cy="54%" r="50%">
+      <stop offset="0%" stop-color="#FFF3C4" stop-opacity="0.7" />
+      <stop offset="42%" stop-color="#D4AF37" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Full-bleed background for maskable safe-zone -->
+  <rect width="512" height="512" fill="url(#bgGradM)" />
+  <rect width="512" height="512" fill="url(#goldAuraM)" />
+  <rect width="512" height="512" fill="url(#emeraldMistM)" />
+
+  <!-- Centered mark scaled inside 76% safe zone -->
+  <g transform="translate(256 256) scale(0.76) translate(-256 -256)">
+    <g transform="translate(256 256)" opacity="0.24">
+      <rect x="-136" y="-136" width="272" height="272" rx="22" fill="none" stroke="#D4AF37" stroke-width="2.5" />
+      <rect x="-136" y="-136" width="272" height="272" rx="22" fill="none" stroke="#D4AF37" stroke-width="2.5" transform="rotate(45)" />
+    </g>
+    <circle cx="256" cy="272" r="118" fill="url(#lampHaloM)" />
+    <path
+      d="M256 96 C214 128 164 176 164 252 V372 C164 382 172 390 182 390 H330 C340 390 348 382 348 372 V252 C348 176 298 128 256 96 Z"
+      fill="url(#nicheFillM)"
+      stroke="url(#goldStrokeM)"
+      stroke-width="12"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M256 122 C222 149 184 189 184 252 V366 H328 V252 C328 189 290 149 256 122 Z"
+      fill="none"
+      stroke="#F6DF93"
+      stroke-opacity="0.24"
+      stroke-width="3"
+    />
+    <line x1="256" y1="122" x2="256" y2="196" stroke="url(#goldStrokeM)" stroke-width="5.5" stroke-linecap="round" />
+    <circle cx="256" cy="196" r="6.5" fill="#F6DF93" />
+    <path d="M226 226 C236 206 248 200 256 200 C264 200 276 206 286 226 Z" fill="url(#goldStrokeM)" opacity="0.94" />
+    <rect x="219" y="225" width="74" height="8" rx="4" fill="#F6DF93" opacity="0.92" />
+    <path
+      d="M256 238 C236 266 218 286 218 312 C218 334 235 352 256 352 C277 352 294 334 294 312 C294 286 276 266 256 238 Z"
+      fill="url(#flameGradM)"
+    />
+    <path
+      d="M256 270 C246 286 238 298 238 312 C238 322 246 330 256 330 C266 330 274 322 274 312 C274 298 266 286 256 270 Z"
+      fill="#FFFDF5"
+      opacity="0.9"
+    />
+    <circle cx="256" cy="364" r="5.5" fill="#3BA385" opacity="0.92" />
+    <path d="M138 398 H374" stroke="url(#goldStrokeM)" stroke-width="7.5" stroke-linecap="round" opacity="0.86" />
+    <path d="M180 416 H332" stroke="url(#goldStrokeM)" stroke-width="4" stroke-linecap="round" opacity="0.45" />
+  </g>
+</svg>

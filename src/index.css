@@ -648,6 +648,16 @@ input[type="range"].mishkah-slider::-moz-range-thumb {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
+/* Generous bottom clearance on mobile so floating bottom nav never overlaps bottom elements */
+.pb-nav-safe {
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  .pb-nav-safe {
+    padding-bottom: 3.5rem;
+  }
+}
+
 /* Hide scrollbars cleanly on horizontal chip rails */
 .no-scrollbar {
   -ms-overflow-style: none;

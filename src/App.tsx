@@ -6,10 +6,12 @@ import { ConfirmDialog } from './components/ConfirmDialog'
 import { GlobalSearchModal } from './components/GlobalSearchModal'
 import { LunarHomeView } from './components/LunarHomeView'
 import { MobileBottomNav } from './components/MobileBottomNav'
+import { NotificationToggleButton } from './components/NotificationToggleButton'
 import { SmartReminderBar } from './components/SmartReminderBar'
 import { ThemeSwitcher } from './components/ThemeSwitcher'
 import { ToastContainer } from './components/Toast'
 import { UploadModal } from './components/UploadModal'
+import { checkAndFireScheduledNotifications } from './utils/notifications'
 
 // Lazy-load heavy sections so initial page load stays ultra-fast
 const AdhkarView = lazy(() => import('./components/AdhkarView').then((m) => ({ default: m.AdhkarView })))
@@ -20,6 +22,7 @@ const IsnadTreeView = lazy(() =>
   import('./components/IsnadTreeView').then((m) => ({ default: m.IsnadTreeView }))
 )
 const LibraryView = lazy(() => import('./components/LibraryView').then((m) => ({ default: m.LibraryView })))
+const MajlisView = lazy(() => import('./components/MajlisView').then((m) => ({ default: m.MajlisView })))
 const PrayerTimesView = lazy(() =>
   import('./components/PrayerTimesView').then((m) => ({ default: m.PrayerTimesView }))
 )
@@ -108,7 +111,7 @@ export function App() {
   const [pendingIsnadId, setPendingIsnadId] = useState<string | null>(null)
   const [pendingVerifyQuery, setPendingVerifyQuery] = useState<string | null>(null)
 
-  // Global Ctrl+K / Cmd+K shortcut
+  // Global Ctrl+K / Cmd+K shortcut, PWA ?section= deep link & notification scheduler
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -117,7 +120,40 @@ export function App() {
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+
+    // Handle PWA shortcut deep links like /?section=quran
+    const validSections: AppSection[] = [
+      'home', 'quran', 'prayer', 'adhkar', 'wird', 'verify', 'isnad', 'majlis', 'library', 'studio', 'assistant',
+    ]
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const target = params.get('section') as AppSection | null
+      if (target && validSections.includes(target)) {
+        setActiveSection(target)
+      }
+    } catch {
+      // ignore
+    }
+
+    // Listen to Service Worker notification click messages
+    const onSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; section?: AppSection } | null
+      if (data?.type === 'MISHKAH_NAVIGATE' && data.section && validSections.includes(data.section)) {
+        setActiveSection(data.section)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+    }
+    navigator.serviceWorker?.addEventListener?.('message', onSwMessage)
+
+    // Check scheduled prayer & adhkar notifications every 30s
+    checkAndFireScheduledNotifications()
+    const notifTimer = window.setInterval(() => checkAndFireScheduledNotifications(), 30_000)
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      navigator.serviceWorker?.removeEventListener?.('message', onSwMessage)
+      window.clearInterval(notifTimer)
+    }
   }, [])
 
   const hijriBadge = useMemo(() => {
@@ -412,6 +448,7 @@ export function App() {
                   <BrandLogo />
                 </button>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <NotificationToggleButton compact onNotify={notify} />
                   <button
                     type="button"
                     onClick={() => setSearchOpen(true)}
@@ -482,6 +519,7 @@ export function App() {
                   onOpenStudio={(payload) => setStudioModalData(payload)}
                   onOpenAi={handleOpenAiWithContext}
                   onNavigate={switchSection}
+                  onNotify={notify}
                 />
               )}
 
@@ -528,6 +566,13 @@ export function App() {
 
                 {activeSection === 'wird' && (
                   <WirdView onNavigate={switchSection} onNotify={notify} />
+                )}
+
+                {activeSection === 'majlis' && (
+                  <MajlisView
+                    onOpenStudio={(payload) => setStudioModalData(payload)}
+                    onNotify={notify}
+                  />
                 )}
 
                 {activeSection === 'verify' && (

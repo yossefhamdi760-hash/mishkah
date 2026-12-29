@@ -87,7 +87,7 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
   }
 
   return (
-    <div className="space-y-6 sm:space-y-8 pb-28 md:pb-14 animate-fade-in-up">
+    <div className="space-y-6 sm:space-y-8 pb-nav-safe animate-fade-in-up">
       {/* Header */}
       <section className="hero-ambient-glow">
         <div className="surface-card rounded-[26px] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5">

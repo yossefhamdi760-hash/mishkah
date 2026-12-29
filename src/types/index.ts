@@ -8,6 +8,7 @@ export type AppSection =
   | 'wird'
   | 'verify'
   | 'isnad'
+  | 'majlis'
   | 'library'
   | 'studio'
   | 'assistant'

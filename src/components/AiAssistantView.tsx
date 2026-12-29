@@ -581,7 +581,7 @@ export const AiAssistantView: React.FC<AiAssistantProps> = ({
   )
 
   if (!asDrawer) {
-    return <div className="pb-24 md:pb-6 animate-fade-in-up">{chatPanel}</div>
+    return <div className="pb-nav-safe md:pb-6 animate-fade-in-up">{chatPanel}</div>
   }
 
   return (

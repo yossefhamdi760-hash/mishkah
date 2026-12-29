@@ -73,7 +73,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     : 0
 
   return (
-    <div className="space-y-8 sm:space-y-10 pb-28 md:pb-14 animate-fade-in-up">
+    <div className="space-y-8 sm:space-y-10 pb-nav-safe animate-fade-in-up">
       {/* Hero Continue Reading Card with subtle ambient halo */}
       {featuredBook ? (
         <section className="hero-ambient-glow">

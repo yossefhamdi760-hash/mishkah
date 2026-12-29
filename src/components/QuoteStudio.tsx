@@ -191,7 +191,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
   const dims = QUOTE_FORMAT_DIMENSIONS[config.format]
 
   const studioBody = (
-    <div className={`grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start ${asModal ? '' : 'pb-28 md:pb-14 animate-fade-in-up'}`}>
+    <div className={`grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start ${asModal ? '' : 'pb-nav-safe animate-fade-in-up'}`}>
       {/* Live Canvas Preview Column */}
       <div className="lg:col-span-7 flex flex-col items-center justify-center">
         <div

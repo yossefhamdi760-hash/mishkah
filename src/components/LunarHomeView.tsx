@@ -8,17 +8,16 @@ import {
   Compass,
   Copy,
   Flame,
-  Heart,
   Loader2,
   Moon,
-  Network,
   Pin,
   PinOff,
   ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react'
-import { HIJRI_MONTHS, SACRED_MONTH_NUMBERS } from '../data/lunarData'
+import { HIJRI_MONTHS, SACRED_MONTH_NUMBERS, type AuthenticHadithRef } from '../data/lunarData'
+import { WEEKDAY_BENEFITS } from '../data/dailyBenefits'
 import { getAllWorshipLogs, getLocalDateKey, toggleFastingDay } from '../db/database'
 import type { AiLaunchPayload, AppSection, StudioLaunchPayload, WorshipDayLog } from '../types'
 import {
@@ -33,6 +32,7 @@ import {
 import { computeWorshipStats, isTodayWhiteDay } from '../utils/worshipStats'
 import { ArtisticObservatory } from './ArtisticObservatory'
 import { MoonPhaseSvg } from './MoonPhaseSvg'
+import { QuickHomeDashboard } from './QuickHomeDashboard'
 
 // Lazy-load Three.js 3D observatory only when the user enables Realistic 3D mode
 const EarthMoonObservatory = lazy(() =>
@@ -56,6 +56,7 @@ interface LunarHomeViewProps {
   onOpenStudio: (payload: StudioLaunchPayload) => void
   onOpenAi: (payload: AiLaunchPayload) => void
   onNavigate: (section: AppSection) => void
+  onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void
 }
 
 const WEEKDAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
@@ -64,6 +65,7 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
   onOpenStudio,
   onOpenAi,
   onNavigate,
+  onNotify,
 }) => {
   const today = useMemo(() => new Date(), [])
   const todayHijri = useMemo(() => getHijriParts(today), [today])
@@ -82,6 +84,36 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
   const [copiedCalId, setCopiedCalId] = useState<string | null>(null)
   const [worshipLogs, setWorshipLogs] = useState<WorshipDayLog[]>([])
   const calCloseTimerRef = useRef<number | null>(null)
+  const observatorySectionRef = useRef<HTMLElement>(null)
+
+  const getDisplayOccasions = useCallback((day: LunarCalendarDay): AuthenticHadithRef[] => {
+    if (day.occasions.length > 0) return day.occasions
+    const wb = WEEKDAY_BENEFITS[day.gregorian.getDay()] ?? WEEKDAY_BENEFITS[0]
+    const list: AuthenticHadithRef[] = [
+      {
+        id: `weekday-${day.gregorian.getDay()}`,
+        title: wb.title,
+        hadith: wb.hadith,
+        source: wb.source,
+        virtue: wb.virtue,
+        category: 'sunnah',
+        badgeLabel: wb.badgeLabel,
+      },
+    ]
+    const mMeta = HIJRI_MONTHS.find((m) => m.number === day.hijri.month)
+    if (mMeta?.virtue) {
+      list.push({
+        id: `month-virtue-${mMeta.number}`,
+        title: `من فضائل شهر ${mMeta.name}`,
+        hadith: `شهر ${mMeta.name} — ${mMeta.isSacred ? 'أحد الأشهر الحُرُم' : 'موسم خير وطاعة'}`,
+        source: 'فائدة شهرية — التقويم الهجري',
+        virtue: mMeta.virtue,
+        category: 'sacred',
+        badgeLabel: mMeta.isSacred ? 'شهر حرام' : `شهر ${mMeta.name}`,
+      })
+    }
+    return list
+  }, [])
 
   const cancelCalClose = useCallback(() => {
     if (calCloseTimerRef.current !== null) {
@@ -198,7 +230,19 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
   }
 
   return (
-    <div className="space-y-6 sm:space-y-8 pb-28 md:pb-14 animate-fade-in-up">
+    <div className="space-y-6 sm:space-y-8 pb-nav-safe animate-fade-in-up">
+      {/* =========================================================
+          Quick Practical Home Dashboard (Welcome Screen)
+         ========================================================= */}
+      <QuickHomeDashboard
+        onNavigate={onNavigate}
+        onOpenStudio={onOpenStudio}
+        onNotify={onNotify}
+        onScrollToObservatory={() => {
+          observatorySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }}
+      />
+
       {/* =========================================================
           «نبض اليوم» Smart Ticker Bar
          ========================================================= */}
@@ -249,16 +293,14 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
       {/* =========================================================
           Interactive Cosmic Observatory (Artistic 2D / Realistic 3D)
          ========================================================= */}
-      <section className="space-y-4">
+      <section ref={observatorySectionRef} className="space-y-4 scroll-mt-20">
         {observatoryMode === 'artistic' ? (
           <ArtisticObservatory
             monthDays={monthDays}
             activeHijriDay={activeOrbitalDay}
             hijriDateLabel={formatFullHijriDate(today)}
             gregorianDateLabel={formatFullGregorianDate(today)}
-            onSelectDay={(day) => {
-              if (day.occasions.length > 0) setSelectedDay(day)
-            }}
+            onSelectDay={(day) => setSelectedDay(day)}
             onOpenStudio={onOpenStudio}
             mode={observatoryMode}
             onChangeMode={handleChangeObservatoryMode}
@@ -279,9 +321,7 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
               activeHijriDay={activeOrbitalDay}
               hijriDateLabel={formatFullHijriDate(today)}
               gregorianDateLabel={formatFullGregorianDate(today)}
-              onSelectDay={(day) => {
-                if (day.occasions.length > 0) setSelectedDay(day)
-              }}
+              onSelectDay={(day) => setSelectedDay(day)}
               onOpenStudio={onOpenStudio}
               mode={observatoryMode}
               onChangeMode={handleChangeObservatoryMode}
@@ -356,14 +396,13 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
           </div>
         </div>
 
-        {/* Quick Pillars Navigation Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
+        {/* Quick Pillars Secondary Strip (Verify & Library) — main shortcuts already sit cleanly at top */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
           {[
+            { id: 'verify' as AppSection, title: 'مرصد التثبت', sub: 'منتشر ولا يصح', icon: ShieldCheck, color: '#E08A95' },
+            { id: 'wird' as AppSection, title: 'إنجازي ووردي', sub: 'خطة الختمة وسجل المداومة', icon: Flame, color: '#3BA385' },
             { id: 'quran' as AppSection, title: 'المصحف الشريف', sub: '١١٤ سورة بالرسم العثماني', icon: BookOpen, color: '#D4AF37' },
             { id: 'prayer' as AppSection, title: 'المواقيت والسنن', sub: 'مسار الشمس والقبلة', icon: Compass, color: '#5DA9FF' },
-            { id: 'adhkar' as AppSection, title: 'محراب الأذكار', sub: 'أذكار موثقة ومسبحة هادئة', icon: Heart, color: '#3BA385' },
-            { id: 'isnad' as AppSection, title: 'شبكة الأحاديث', sub: 'خريطة معرفية لـ 42 حديثاً صحيحاً', icon: Network, color: '#B48CE2' },
-            { id: 'verify' as AppSection, title: 'مرصد التثبت', sub: 'منتشر ولا يصح', icon: ShieldCheck, color: '#E08A95' },
           ].map((item) => {
             const Icon = item.icon
             return (
@@ -371,24 +410,24 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className="group flex items-center gap-3 p-3.5 sm:p-4 rounded-2xl text-right cursor-pointer transition-all duration-200 hover:-translate-y-0.5 surface-glass"
+                className="group flex items-center gap-3 p-3.5 rounded-2xl text-right cursor-pointer transition-all duration-200 hover:-translate-y-0.5 surface-glass"
                 style={{ border: '1px solid var(--border-subtle)' }}
               >
                 <span
-                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                   style={{
                     backgroundColor: `${item.color}1C`,
                     color: item.color,
                     border: `1px solid ${item.color}38`,
                   }}
                 >
-                  <Icon className="w-[18px] h-[18px]" />
+                  <Icon className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-xs sm:text-[13px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                  <div className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
                     {item.title}
                   </div>
-                  <div className="text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  <div className="text-[10px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
                     {item.sub}
                   </div>
                 </div>
@@ -423,7 +462,7 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
               )}
             </div>
             <p className="text-xs mt-1 max-w-2xl" style={{ color: 'var(--text-muted)' }}>
-              {viewMonthMeta?.virtue || 'اضغط على أي يوم ملوّن لاستعراض فضله والحديث الصحيح المخرّج وصناعة بطاقة تذكير.'}
+              {viewMonthMeta?.virtue || 'اضغط على أي يوم لاستعراض فائدته والحديث الصحيح المخرّج وصناعة بطاقة تذكير.'}
             </p>
           </div>
 
@@ -516,26 +555,29 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
           ))}
 
           {monthDays.map((day) => {
-            const hasDetails = day.occasions.length > 0
             return (
               <button
                 key={`${day.hijri.year}-${day.hijri.month}-${day.hijri.day}`}
                 type="button"
                 onClick={(e) => {
-                  if (!hasDetails) return
                   cancelCalClose()
+                  // On touch / narrow screens open the smooth Bottom Sheet directly
+                  if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                    setHoveredCalDay(null)
+                    setSelectedDay(day)
+                    return
+                  }
                   setHoveredCalDay({ day, clientX: e.clientX, clientY: e.clientY, pinned: true })
                 }}
                 onMouseEnter={(e) => {
+                  if (typeof window !== 'undefined' && window.innerWidth < 768) return
                   cancelCalClose()
                   setHoveredCalDay((prev) =>
                     prev?.pinned ? prev : { day, clientX: e.clientX, clientY: e.clientY, pinned: false }
                   )
                 }}
                 onMouseLeave={scheduleCalClose}
-                className={`relative rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 flex flex-col justify-between text-right transition-all duration-200 aspect-square sm:aspect-[1.15/1] ${
-                  hasDetails ? 'cursor-pointer hover:-translate-y-0.5 hover:brightness-110' : 'cursor-default opacity-80'
-                }`}
+                className="relative rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 flex flex-col justify-between text-right transition-all duration-200 aspect-square sm:aspect-[1.15/1] cursor-pointer hover:-translate-y-0.5 hover:brightness-110 active:scale-95"
                 style={{
                   ...getTileStyle(day),
                   outline: day.isToday ? '2px solid var(--accent-primary)' : 'none',
@@ -775,7 +817,8 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
       )}
 
       {/* =========================================================
-          Slide-over Detail Panel for Selected Virtuous Day
+          Smooth Bottom Sheet (Mobile) / Slide-over Drawer (Desktop)
+          for Selected Hijri Day & Daily Benefit
          ========================================================= */}
       <div
         className={`fixed inset-0 z-[90] mishkah-backdrop ${
@@ -787,11 +830,13 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
         aria-hidden={!selectedDay}
       >
         <aside
-          className={`fixed top-0 left-0 bottom-0 w-full max-w-md surface-card flex flex-col mishkah-drawer-rtl ${
-            selectedDay ? 'translate-x-0 opacity-100' : '-translate-x-full opacity-0'
+          className={`fixed bottom-0 inset-x-0 max-h-[85dvh] rounded-t-[28px] md:rounded-none md:top-0 md:left-0 md:right-auto md:bottom-0 md:w-full md:max-w-md md:max-h-none surface-card flex flex-col transition-all duration-300 ease-out ${
+            selectedDay
+              ? 'translate-y-0 md:translate-y-0 md:translate-x-0 opacity-100'
+              : 'translate-y-full md:translate-y-0 md:-translate-x-full opacity-0'
           }`}
           style={{
-            borderRadius: 0,
+            borderTop: '1px solid var(--border-strong)',
             borderRight: '1px solid var(--border-subtle)',
             boxShadow: 'var(--shadow-float)',
           }}
@@ -799,9 +844,14 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
         >
           {selectedDay && (
             <>
-              <div className="px-6 py-5 flex items-start justify-between gap-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+              {/* Mobile drag handle indicator */}
+              <div className="md:hidden pt-2.5 pb-0.5 flex justify-center shrink-0">
+                <span className="w-11 h-1.5 rounded-full" style={{ backgroundColor: 'var(--track-subtle)' }} />
+              </div>
+
+              <div className="px-5 sm:px-6 py-4 sm:py-5 flex items-start justify-between gap-3 border-b shrink-0" style={{ borderColor: 'var(--border-subtle)' }}>
                 <div className="flex items-center gap-3.5">
-                  <MoonPhaseSvg hijriDay={selectedDay.hijri.day} size={52} />
+                  <MoonPhaseSvg hijriDay={selectedDay.hijri.day} size={48} />
                   <div>
                     <div className="text-[11px] font-medium" style={{ color: 'var(--accent-primary)' }}>
                       {selectedDay.hijri.weekdayName} · {formatShortGregorian(selectedDay.gregorian)}
@@ -826,11 +876,14 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-5">
-                {selectedDay.occasions.map((occ) => (
+              <div
+                className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4"
+                style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+              >
+                {getDisplayOccasions(selectedDay).map((occ) => (
                   <article
                     key={occ.id}
-                    className="rounded-2xl p-5 space-y-3.5"
+                    className="rounded-2xl p-4 sm:p-5 space-y-3"
                     style={{
                       backgroundColor: 'var(--bg-sunken)',
                       border: '1px solid var(--border-subtle)',
@@ -856,6 +909,29 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
                       >
                         {occ.badgeLabel}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(`${occ.hadith}\n(${occ.source})`).then(() => {
+                            setCopiedCalId(occ.id)
+                            onNotify?.('نُسخ الحديث بنجاح', 'success')
+                            window.setTimeout(() => setCopiedCalId(null), 1600)
+                          })
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-medium cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          color: 'var(--text-secondary)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        {copiedCalId === occ.id ? (
+                          <Check className="w-3 h-3 text-[#3BA385]" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        <span>{copiedCalId === occ.id ? 'نُسخ' : 'نسخ'}</span>
+                      </button>
                     </div>
 
                     <h4 className="font-reading text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
@@ -881,7 +957,7 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
                       التخريج: {occ.source}
                     </p>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                    <div className="grid grid-cols-2 gap-2 pt-2">
                       <button
                         type="button"
                         onClick={() => {
@@ -901,7 +977,7 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
                         }}
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>بطاقة تذكير للنشر</span>
+                        <span>بطاقة تذكير</span>
                       </button>
 
                       <button
@@ -921,7 +997,7 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
                         }}
                       >
                         <Bot className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
-                        <span>اسأل المُعين الذكي</span>
+                        <span>المُعين الذكي</span>
                       </button>
                     </div>
                   </article>

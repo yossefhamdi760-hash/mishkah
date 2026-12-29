@@ -12,6 +12,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react'
 import { ADHKAR_ITEMS } from '../data/adhkarData'
@@ -46,6 +47,7 @@ const SECTION_ITEMS: SearchResultItem[] = [
   { id: 'sec-prayer', category: 'الأقسام', title: 'المواقيت والسنن', subtitle: 'مسار الشمس والقبلة', icon: Compass, intent: { section: 'prayer' } },
   { id: 'sec-adhkar', category: 'الأقسام', title: 'محراب الأذكار والمسبحة', subtitle: 'أذكار الصباح والمساء والنوم وبعد الصلاة', icon: Heart, intent: { section: 'adhkar' } },
   { id: 'sec-isnad', category: 'الأقسام', title: 'شجرة السند', subtitle: 'شبكة الأسانيد الحية المنظمة عبر الطبقات', icon: Network, intent: { section: 'isnad' } },
+  { id: 'sec-majlis', category: 'الأقسام', title: 'المجلس والمنشورات', subtitle: 'فوائد علمية وحسابات موثّقة', icon: Users, intent: { section: 'majlis' } },
   { id: 'sec-verify', category: 'الأقسام', title: 'مرصد التثبت', subtitle: 'منتشر ولا يصح والبدائل الصحيحة', icon: ShieldCheck, intent: { section: 'verify' } },
   { id: 'sec-wird', category: 'الأقسام', title: 'إنجازي ووردي', subtitle: 'سجل المداومة والأوسمة', icon: Flame, intent: { section: 'wird' } },
   { id: 'sec-library', category: 'الأقسام', title: 'المكتبة والقراءة', subtitle: 'كتبك ودفتر الخلاصات', icon: Library, intent: { section: 'library' } },

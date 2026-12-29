@@ -113,7 +113,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
   }
 
   return (
-    <div className="space-y-7 sm:space-y-8 pb-28 md:pb-14 animate-fade-in-up">
+    <div className="space-y-7 sm:space-y-8 pb-nav-safe animate-fade-in-up">
       {/* Header */}
       <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
