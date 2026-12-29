@@ -1,0 +1,712 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Bookmark, Bot, Library, Loader2, Search, Upload } from 'lucide-react'
+import { AppSidebar } from './components/AppSidebar'
+import { BrandLogo } from './components/BrandLogo'
+import { ConfirmDialog } from './components/ConfirmDialog'
+import { GlobalSearchModal } from './components/GlobalSearchModal'
+import { LunarHomeView } from './components/LunarHomeView'
+import { MobileBottomNav } from './components/MobileBottomNav'
+import { SmartReminderBar } from './components/SmartReminderBar'
+import { ThemeSwitcher } from './components/ThemeSwitcher'
+import { ToastContainer } from './components/Toast'
+import { UploadModal } from './components/UploadModal'
+
+// Lazy-load heavy sections so initial page load stays ultra-fast
+const AdhkarView = lazy(() => import('./components/AdhkarView').then((m) => ({ default: m.AdhkarView })))
+const AiAssistantView = lazy(() =>
+  import('./components/AiAssistantView').then((m) => ({ default: m.AiAssistantView }))
+)
+const IsnadTreeView = lazy(() =>
+  import('./components/IsnadTreeView').then((m) => ({ default: m.IsnadTreeView }))
+)
+const LibraryView = lazy(() => import('./components/LibraryView').then((m) => ({ default: m.LibraryView })))
+const PrayerTimesView = lazy(() =>
+  import('./components/PrayerTimesView').then((m) => ({ default: m.PrayerTimesView }))
+)
+const QuranView = lazy(() => import('./components/QuranView').then((m) => ({ default: m.QuranView })))
+const QuoteStudio = lazy(() => import('./components/QuoteStudio').then((m) => ({ default: m.QuoteStudio })))
+const ReaderView = lazy(() => import('./components/ReaderView').then((m) => ({ default: m.ReaderView })))
+const VaultView = lazy(() => import('./components/VaultView').then((m) => ({ default: m.VaultView })))
+const VerifyView = lazy(() => import('./components/VerifyView').then((m) => ({ default: m.VerifyView })))
+const WirdView = lazy(() => import('./components/WirdView').then((m) => ({ default: m.WirdView })))
+
+function SectionFallback() {
+  return (
+    <div className="surface-card rounded-3xl py-20 px-6 flex flex-col items-center justify-center gap-3 animate-fade-in-up">
+      <Loader2 className="w-7 h-7 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+      <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+        جارٍ تجهيز القسم...
+      </span>
+    </div>
+  )
+}
+import {
+  addBookWithContent,
+  DEFAULT_READER_SETTINGS,
+  deleteBook,
+  deleteHighlight,
+  getAllBooks,
+  getBookContent,
+  initAndSeedDb,
+  saveHighlight,
+  saveReaderSettings,
+  updateBookProgress,
+} from './db/database'
+import type {
+  AdhkarCategoryId,
+  AiChatMessage,
+  AiLaunchPayload,
+  AppSection,
+  Book,
+  BookContent,
+  Highlight,
+  LibrarySubTab,
+  NavigationIntent,
+  ReaderSettings,
+  StudioLaunchPayload,
+  ToastItem,
+} from './types'
+import { getHijriParts } from './utils/hijriCalendar'
+import type { ParsedBookResult } from './utils/parsers'
+
+const THEME_META_COLOR: Record<ReaderSettings['theme'], string> = {
+  obsidian: '#07090D',
+  sepia: '#F1E7D4',
+  ivory: '#FAF8F3',
+}
+
+interface ActiveReaderState {
+  book: Book
+  content: BookContent
+  initialBlockIndex?: number
+  pulseBlockId?: string | null
+}
+
+export function App() {
+  const [loading, setLoading] = useState(true)
+  const [activeSection, setActiveSection] = useState<AppSection>('home')
+  const [librarySubTab, setLibrarySubTab] = useState<LibrarySubTab>('shelf')
+  const [books, setBooks] = useState<Book[]>([])
+  const [highlights, setHighlights] = useState<Highlight[]>([])
+  const [settings, setSettings] = useState<ReaderSettings>(DEFAULT_READER_SETTINGS)
+
+  const [readerState, setReaderState] = useState<ActiveReaderState | null>(null)
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [studioModalData, setStudioModalData] = useState<StudioLaunchPayload | null>(null)
+  const [bookPendingDelete, setBookPendingDelete] = useState<Book | null>(null)
+  const [toasts, setToasts] = useState<ToastItem[]>([])
+
+  // AI Assistant shared conversation & global slide-over drawer
+  const [aiMessages, setAiMessages] = useState<AiChatMessage[]>([])
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false)
+  const [aiLaunchPayload, setAiLaunchPayload] = useState<AiLaunchPayload | null>(null)
+
+  // Global Smart Search (Ctrl + K) & Deep-link navigation states
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [pendingSurahTarget, setPendingSurahTarget] = useState<{ surah: number; ayah?: number } | null>(null)
+  const [pendingAdhkarCat, setPendingAdhkarCat] = useState<AdhkarCategoryId | 'tasbeeh' | null>(null)
+  const [pendingIsnadId, setPendingIsnadId] = useState<string | null>(null)
+  const [pendingVerifyQuery, setPendingVerifyQuery] = useState<string | null>(null)
+
+  // Global Ctrl+K / Cmd+K shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearchOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const hijriBadge = useMemo(() => {
+    const h = getHijriParts(new Date())
+    return `${h.day} ${h.monthName} ${h.year} هـ`
+  }, [])
+
+  const notify = useCallback((message: string, tone: ToastItem['tone'] = 'info') => {
+    const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    setToasts((prev) => [...prev.slice(-2), { id, message, tone }])
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id))
+    }, 3200)
+  }, [])
+
+  useEffect(() => {
+    let mounted = true
+    void initAndSeedDb()
+      .then((data) => {
+        if (!mounted) return
+        setBooks(data.books)
+        setHighlights(data.highlights)
+        setSettings(data.settings)
+      })
+      .catch(() => {
+        if (mounted) notify('تعذر تهيئة قاعدة البيانات المحلية.', 'error')
+      })
+      .finally(() => {
+        if (mounted) setLoading(false)
+      })
+    return () => {
+      mounted = false
+    }
+  }, [notify])
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', settings.theme)
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', THEME_META_COLOR[settings.theme])
+  }, [settings.theme])
+
+  const handleUpdateSettings = useCallback((patch: Partial<ReaderSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch }
+      void saveReaderSettings(next)
+      return next
+    })
+  }, [])
+
+  const openBook = useCallback(
+    async (book: Book, initialBlockIndex?: number, pulseBlockId?: string | null) => {
+      const content = await getBookContent(book.id)
+      if (!content) {
+        notify('تعذر تحميل محتوى هذا الكتاب.', 'error')
+        return
+      }
+      const now = Date.now()
+      const updated = await updateBookProgress(
+        book.id,
+        initialBlockIndex ?? book.progressBlockIndex,
+        book.progressPercent,
+        now
+      )
+      if (updated) {
+        setBooks((prev) =>
+          prev
+            .map((b) => (b.id === updated.id ? updated : b))
+            .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))
+        )
+      }
+      setReaderState({
+        book: updated || book,
+        content,
+        initialBlockIndex,
+        pulseBlockId,
+      })
+    },
+    [notify]
+  )
+
+  const handleBookImported = useCallback(
+    async (result: ParsedBookResult, openImmediately: boolean) => {
+      await addBookWithContent(result.book, result.content)
+      const refreshed = await getAllBooks()
+      setBooks(refreshed)
+      setActiveSection('library')
+      setLibrarySubTab('shelf')
+      notify(`أُضيف «${result.book.title}» إلى مكتبتك بنجاح`, 'success')
+      if (openImmediately) {
+        setReaderState({
+          book: result.book,
+          content: result.content,
+          initialBlockIndex: 0,
+        })
+      }
+    },
+    [notify]
+  )
+
+  const handleSaveProgress = useCallback((bookId: string, blockIndex: number, percent: number) => {
+    setBooks((prev) =>
+      prev.map((b) =>
+        b.id === bookId
+          ? {
+              ...b,
+              progressBlockIndex: blockIndex,
+              progressPercent: percent,
+              lastOpenedAt: Date.now(),
+            }
+          : b
+      )
+    )
+    void updateBookProgress(bookId, blockIndex, percent)
+  }, [])
+
+  const handleConfirmDeleteBook = useCallback(async () => {
+    if (!bookPendingDelete) return
+    const target = bookPendingDelete
+    setBookPendingDelete(null)
+    await deleteBook(target.id)
+    setBooks((prev) => prev.filter((b) => b.id !== target.id))
+    setHighlights((prev) => prev.filter((h) => h.bookId !== target.id))
+    notify(`حُذف «${target.title}» من مكتبتك`, 'info')
+  }, [bookPendingDelete, notify])
+
+  const handleCreateHighlight = useCallback(
+    async (data: Omit<Highlight, 'id' | 'createdAt' | 'updatedAt'>): Promise<Highlight> => {
+      const now = Date.now()
+      const hl: Highlight = {
+        ...data,
+        id:
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? `hl-${crypto.randomUUID()}`
+            : `hl-${now}-${Math.random().toString(36).slice(2, 8)}`,
+        createdAt: now,
+        updatedAt: now,
+      }
+      await saveHighlight(hl)
+      setHighlights((prev) => [hl, ...prev])
+      return hl
+    },
+    []
+  )
+
+  const handleUpdateHighlight = useCallback(async (updated: Highlight) => {
+    await saveHighlight(updated)
+    setHighlights((prev) => prev.map((h) => (h.id === updated.id ? updated : h)))
+  }, [])
+
+  const handleDeleteHighlight = useCallback(async (id: string) => {
+    await deleteHighlight(id)
+    setHighlights((prev) => prev.filter((h) => h.id !== id))
+  }, [])
+
+  const handleOpenBookAtHighlight = useCallback(
+    (hl: Highlight) => {
+      const targetBook = books.find((b) => b.id === hl.bookId)
+      if (!targetBook) {
+        notify('هذا الكتاب لم يعد موجوداً في المكتبة.', 'error')
+        return
+      }
+      void openBook(targetBook, hl.blockIndex, hl.blockId)
+    },
+    [books, openBook, notify]
+  )
+
+  const handleOpenAiWithContext = useCallback((payload: AiLaunchPayload) => {
+    setAiLaunchPayload(payload)
+    setAiDrawerOpen(true)
+  }, [])
+
+  const switchSection = useCallback((section: AppSection) => {
+    setActiveSection(section)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const handleNavigateIntent = useCallback(
+    (intent: NavigationIntent) => {
+      setReaderState(null)
+      if (intent.studioPayload) {
+        setStudioModalData(intent.studioPayload)
+      }
+      if (intent.openBookId) {
+        const targetBook = books.find((b) => b.id === intent.openBookId)
+        if (targetBook) {
+          void openBook(targetBook)
+          return
+        }
+      }
+      if (intent.surahNumber) {
+        setPendingSurahTarget({ surah: intent.surahNumber, ayah: intent.ayahNumber })
+      }
+      if (intent.adhkarCategory) {
+        setPendingAdhkarCat(intent.adhkarCategory)
+      }
+      if (intent.isnadHadithId) {
+        setPendingIsnadId(intent.isnadHadithId)
+      }
+      if (intent.verifyQuery) {
+        setPendingVerifyQuery(intent.verifyQuery)
+      }
+      if (intent.librarySubTab) {
+        setLibrarySubTab(intent.librarySubTab)
+      }
+      setActiveSection(intent.section)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    },
+    [books, openBook]
+  )
+
+  if (loading) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-4">
+        <div className="mishkah-ambient" />
+        <div className="mishkah-grain" />
+        <div className="relative z-10 flex flex-col items-center gap-4 animate-fade-in-up">
+          <BrandLogo />
+          <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+            <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+            <span>نُهيّئ منصة مِشكاة...</span>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-dvh relative">
+      {/* Ambient Aura & Tactile Grain */}
+      <div className="mishkah-ambient" />
+      <div className="mishkah-grain" />
+
+      <div className="relative z-10">
+        {readerState ? (
+          <Suspense fallback={<div className="min-h-dvh flex items-center justify-center"><SectionFallback /></div>}>
+          <ReaderView
+            key={`${readerState.book.id}-${readerState.initialBlockIndex ?? 'resume'}-${readerState.pulseBlockId ?? 'none'}`}
+            book={readerState.book}
+            content={readerState.content}
+            highlights={highlights}
+            settings={settings}
+            initialBlockIndex={readerState.initialBlockIndex}
+            pulseBlockId={readerState.pulseBlockId}
+            onBack={() => {
+              setReaderState(null)
+              setActiveSection('library')
+              setLibrarySubTab('shelf')
+              window.scrollTo({ top: 0, behavior: 'auto' })
+            }}
+            onUpdateSettings={handleUpdateSettings}
+            onSaveProgress={handleSaveProgress}
+            onCreateHighlight={handleCreateHighlight}
+            onUpdateHighlight={handleUpdateHighlight}
+            onDeleteHighlight={handleDeleteHighlight}
+            onOpenQuoteStudio={(payload) => setStudioModalData(payload)}
+            onOpenAi={handleOpenAiWithContext}
+            onOpenVault={() => {
+              setReaderState(null)
+              setActiveSection('library')
+              setLibrarySubTab('vault')
+              window.scrollTo({ top: 0, behavior: 'auto' })
+            }}
+            onNotify={notify}
+          />
+          </Suspense>
+        ) : (
+          <div className="md:pr-[264px] min-h-dvh flex flex-col">
+            {/* Desktop Professional Sidebar */}
+            <AppSidebar
+              activeSection={activeSection}
+              onChangeSection={switchSection}
+              theme={settings.theme}
+              onChangeTheme={(theme) => handleUpdateSettings({ theme })}
+              highlightsCount={highlights.length}
+              booksCount={books.length}
+              hijriBadge={hijriBadge}
+              onOpenAiDrawer={() => setAiDrawerOpen(true)}
+              onOpenSearch={() => setSearchOpen(true)}
+            />
+
+            {/* Mobile Compact Top Header */}
+            <header className="sticky top-0 z-30 md:hidden header-ambient-glow">
+              <div
+                className="surface-glass px-3 h-15 flex items-center justify-between gap-2 overflow-hidden"
+                style={{ borderTop: 'none', borderLeft: 'none', borderRight: 'none' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => switchSection('home')}
+                  className="cursor-pointer focus:outline-none shrink-0"
+                >
+                  <BrandLogo />
+                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setSearchOpen(true)}
+                    aria-label="بحث ذكي شامل"
+                    className="p-2 rounded-full cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      color: 'var(--accent-primary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <Search className="w-4 h-4" />
+                  </button>
+                  <ThemeSwitcher
+                    compact
+                    theme={settings.theme}
+                    onChange={(theme) => handleUpdateSettings({ theme })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setAiDrawerOpen(true)}
+                    aria-label="المُعين الذكي"
+                    className="p-2 rounded-full cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--accent-primary-soft)',
+                      color: 'var(--accent-primary)',
+                      border: '1px solid var(--border-strong)',
+                    }}
+                  >
+                    <Bot className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            {/* Main Content Canvas (overflow-x-clip keeps position:sticky working!) */}
+            <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-10 pt-4 sm:pt-7 overflow-x-clip">
+              {/* Prominent Desktop Global Smart Search Bar */}
+              <div className="hidden md:flex items-center justify-between gap-3 mb-4">
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  className="flex-1 max-w-xl flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl text-xs cursor-pointer transition-all hover:border-[var(--border-strong)] surface-glass"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  <span className="inline-flex items-center gap-2.5 truncate">
+                    <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                    <span className="truncate">ابحث في السور، الآيات، الأسانيد، الأحاديث، الأذكار، الكتب، والأقسام...</span>
+                  </span>
+                  <kbd
+                    className="text-[10px] font-mono px-2 py-0.5 rounded-md shrink-0"
+                    style={{
+                      backgroundColor: 'var(--bg-sunken)',
+                      color: 'var(--text-muted)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    Ctrl + K
+                  </kbd>
+                </button>
+              </div>
+
+              {/* Dynamic Contextual Smart Reminder Bar */}
+              <SmartReminderBar onNavigate={switchSection} />
+
+              {activeSection === 'home' && (
+                <LunarHomeView
+                  onOpenStudio={(payload) => setStudioModalData(payload)}
+                  onOpenAi={handleOpenAiWithContext}
+                  onNavigate={switchSection}
+                />
+              )}
+
+              <Suspense fallback={<SectionFallback />}>
+                {activeSection === 'quran' && (
+                  <QuranView
+                    onOpenStudio={(payload) => setStudioModalData(payload)}
+                    onOpenAi={handleOpenAiWithContext}
+                    onSaveReflection={handleCreateHighlight}
+                    onNotify={notify}
+                    initialSurahNumber={pendingSurahTarget?.surah}
+                    initialAyahNumber={pendingSurahTarget?.ayah}
+                    onClearInitialTarget={() => setPendingSurahTarget(null)}
+                  />
+                )}
+
+                {activeSection === 'prayer' && (
+                  <PrayerTimesView
+                    onOpenStudio={(payload) => setStudioModalData(payload)}
+                    onOpenAi={handleOpenAiWithContext}
+                    onNotify={notify}
+                  />
+                )}
+
+                {activeSection === 'adhkar' && (
+                  <AdhkarView
+                    onOpenStudio={(payload) => setStudioModalData(payload)}
+                    onOpenAi={handleOpenAiWithContext}
+                    onNotify={notify}
+                    initialCategory={pendingAdhkarCat}
+                    onClearInitialCategory={() => setPendingAdhkarCat(null)}
+                  />
+                )}
+
+                {activeSection === 'isnad' && (
+                  <IsnadTreeView
+                    onOpenStudio={(payload) => setStudioModalData(payload)}
+                    onOpenAi={handleOpenAiWithContext}
+                    initialHadithId={pendingIsnadId}
+                    onClearInitialHadith={() => setPendingIsnadId(null)}
+                    onNotify={notify}
+                  />
+                )}
+
+                {activeSection === 'wird' && (
+                  <WirdView onNavigate={switchSection} onNotify={notify} />
+                )}
+
+                {activeSection === 'verify' && (
+                  <VerifyView
+                    onOpenStudio={(payload) => setStudioModalData(payload)}
+                    onOpenAi={handleOpenAiWithContext}
+                    initialQuery={pendingVerifyQuery}
+                    onClearInitialQuery={() => setPendingVerifyQuery(null)}
+                  />
+                )}
+
+                {activeSection === 'library' && (
+                  <div className="space-y-6">
+                    {/* Refined Sub-navigation inside Library & Reading (Shelf vs Vault) */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div
+                        className="inline-flex items-center gap-1 p-1 rounded-full"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setLibrarySubTab('shelf')}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer"
+                          style={{
+                            backgroundColor: librarySubTab === 'shelf' ? 'var(--accent-primary-soft)' : 'transparent',
+                            color: librarySubTab === 'shelf' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                            boxShadow: librarySubTab === 'shelf' ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
+                          }}
+                        >
+                          <Library className="w-3.5 h-3.5" />
+                          <span>المكتبة ({books.length})</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLibrarySubTab('vault')}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer"
+                          style={{
+                            backgroundColor: librarySubTab === 'vault' ? 'var(--accent-primary-soft)' : 'transparent',
+                            color: librarySubTab === 'vault' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                            boxShadow: librarySubTab === 'vault' ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
+                          }}
+                        >
+                          <Bookmark className="w-3.5 h-3.5" />
+                          <span>دفتر الخلاصات ({highlights.length})</span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setUploadOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer hover:brightness-110"
+                        style={{
+                          backgroundColor: 'var(--accent-primary)',
+                          color: 'var(--accent-primary-ink)',
+                          boxShadow: '0 8px 20px -10px var(--accent-primary-glow)',
+                        }}
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>رفع كتاب (EPUB / MD / TXT)</span>
+                      </button>
+                    </div>
+
+                    {librarySubTab === 'shelf' ? (
+                      <LibraryView
+                        books={books}
+                        highlights={highlights}
+                        onOpenBook={(book) => void openBook(book)}
+                        onRequestDeleteBook={(book) => setBookPendingDelete(book)}
+                        onOpenUpload={() => setUploadOpen(true)}
+                        onOpenVault={() => setLibrarySubTab('vault')}
+                      />
+                    ) : (
+                      <VaultView
+                        books={books}
+                        highlights={highlights}
+                        onOpenBookAtHighlight={handleOpenBookAtHighlight}
+                        onUpdateHighlight={handleUpdateHighlight}
+                        onDeleteHighlight={handleDeleteHighlight}
+                        onOpenQuoteStudio={(payload) => setStudioModalData(payload)}
+                        onNotify={notify}
+                      />
+                    )}
+                  </div>
+                )}
+
+                {activeSection === 'studio' && (
+                  <QuoteStudio highlights={highlights} onNotify={notify} />
+                )}
+
+                {activeSection === 'assistant' && (
+                  <AiAssistantView
+                    messages={aiMessages}
+                    onMessagesChange={setAiMessages}
+                    launchPayload={aiLaunchPayload}
+                    onClearLaunchPayload={() => setAiLaunchPayload(null)}
+                    onNavigateIntent={handleNavigateIntent}
+                    onNotify={notify}
+                  />
+                )}
+              </Suspense>
+            </main>
+
+            {/* Mobile Bottom Navigation (5 sections) */}
+            <MobileBottomNav
+              activeSection={activeSection}
+              onChange={switchSection}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Upload Modal */}
+      <UploadModal
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onBookImported={handleBookImported}
+      />
+
+      {/* Quote Studio Modal (launched from Lunar Map / Verify / Reader / Vault) */}
+      {studioModalData && (
+        <Suspense fallback={null}>
+          <QuoteStudio
+            key={`${studioModalData.template || 'dark'}-${studioModalData.bookTitle}-${studioModalData.quote.slice(0, 24)}`}
+            asModal
+            initialData={studioModalData}
+            highlights={highlights}
+            onClose={() => setStudioModalData(null)}
+            onNotify={notify}
+          />
+        </Suspense>
+      )}
+
+      {/* Global Slide-over AI Drawer (lazy loaded on first open) */}
+      {aiDrawerOpen && (
+        <Suspense fallback={null}>
+          <AiAssistantView
+            asDrawer
+            open={aiDrawerOpen}
+            onClose={() => setAiDrawerOpen(false)}
+            messages={aiMessages}
+            onMessagesChange={setAiMessages}
+            launchPayload={aiLaunchPayload}
+            onClearLaunchPayload={() => setAiLaunchPayload(null)}
+            onNavigateIntent={handleNavigateIntent}
+            onNotify={notify}
+          />
+        </Suspense>
+      )}
+
+      {/* Global Smart Search Modal (Ctrl + K) */}
+      <GlobalSearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        books={books}
+        onNavigateIntent={handleNavigateIntent}
+      />
+
+      {/* Delete Book Confirmation */}
+      <ConfirmDialog
+        open={Boolean(bookPendingDelete)}
+        title="حذف الكتاب من المكتبة"
+        description={`هل أنت متأكد من حذف «${bookPendingDelete?.title || ''}»؟ سيُحذف الكتاب وجميع التظليلات والهوامش المرتبطة به نهائياً من قاعدة البيانات المحلية.`}
+        confirmLabel="حذف نهائياً"
+        cancelLabel="تراجع"
+        danger
+        onConfirm={() => void handleConfirmDeleteBook()}
+        onCancel={() => setBookPendingDelete(null)}
+      />
+
+      {/* Toasts */}
+      <ToastContainer
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+      />
+    </div>
+  )
+}
+
+export default App

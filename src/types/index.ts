@@ -1,0 +1,324 @@
+export type ThemeMode = 'obsidian' | 'sepia' | 'ivory'
+
+export type AppSection =
+  | 'home'
+  | 'quran'
+  | 'prayer'
+  | 'adhkar'
+  | 'wird'
+  | 'verify'
+  | 'isnad'
+  | 'library'
+  | 'studio'
+  | 'assistant'
+
+export type LibrarySubTab = 'shelf' | 'vault'
+
+export type HighlightColor = 'gold' | 'emerald' | 'amber' | 'rose' | 'slate'
+
+export type BookFormat = 'seed' | 'epub' | 'md' | 'txt'
+
+export type CoverPattern = 'arch' | 'star' | 'rings' | 'lines' | 'lattice'
+
+export interface BookCoverStyle {
+  paletteId: string
+  from: string
+  via: string
+  to: string
+  accent: string
+  ink: string
+  pattern: CoverPattern
+}
+
+export type BlockType = 'h1' | 'h2' | 'h3' | 'p' | 'blockquote' | 'li' | 'hr'
+
+export interface BookBlock {
+  id: string
+  type: BlockType
+  text: string
+  /** Optional sanitized inline HTML (only strong/em/code/br/span) */
+  html?: string
+  chapterIndex: number
+  blockIndex: number
+}
+
+export interface TocItem {
+  id: string
+  title: string
+  level: 1 | 2 | 3
+  blockId: string
+  blockIndex: number
+  chapterIndex: number
+}
+
+export interface Book {
+  id: string
+  title: string
+  author: string
+  subtitle?: string
+  category?: string
+  format: BookFormat
+  coverStyle: BookCoverStyle
+  coverImage?: string
+  totalBlocks: number
+  wordCount: number
+  readingMinutes: number
+  createdAt: number
+  lastOpenedAt: number | null
+  progressBlockIndex: number
+  progressPercent: number
+  isSeed?: boolean
+}
+
+export interface BookContent {
+  bookId: string
+  blocks: BookBlock[]
+  toc: TocItem[]
+}
+
+export interface Highlight {
+  id: string
+  bookId: string
+  bookTitle: string
+  bookAuthor: string
+  chapterTitle?: string
+  blockId: string
+  blockIndex: number
+  startOffset: number
+  endOffset: number
+  quote: string
+  note: string
+  color: HighlightColor
+  createdAt: number
+  updatedAt: number
+}
+
+export type ReadingMode = 'scroll' | 'paginated'
+
+export interface ReaderSettings {
+  theme: ThemeMode
+  fontFamily: 'amiri' | 'ibm'
+  fontSize: number
+  lineHeight: number
+  maxWidth: number
+  textAlign: 'right' | 'justify'
+  focusMode: boolean
+  timerMinutes: number
+  readingMode: ReadingMode
+}
+
+export type QuoteTemplate = 'dark' | 'paper' | 'gradient' | 'lunar' | 'verify'
+export type QuoteFormat = 'square' | 'portrait' | 'landscape' | 'story'
+export type QuoteAccent = 'gold' | 'emerald' | 'terracotta' | 'sapphire' | 'rose'
+export type QuoteFrameStyle = 'geometric' | 'arch' | 'editorial' | 'manuscript'
+export type QuoteFontFamily = 'amiri' | 'scheherazade' | 'quran' | 'ibm'
+export type QuoteBgPreset =
+  | 'template-default'
+  | 'midnight-gold'
+  | 'deep-emerald'
+  | 'royal-navy'
+  | 'desert-twilight'
+  | 'warm-parchment'
+  | 'obsidian-paper'
+  | 'sage-mist'
+  | 'aurora-plum'
+  | 'amber-glow'
+export type QuoteTextAlign = 'right' | 'center' | 'left'
+
+export interface QuoteCardConfig {
+  quote: string
+  /** Optional incorrect/spread phrase used in the 'verify' comparison template */
+  spreadText?: string
+  rulingLabel?: string
+  bookTitle: string
+  author: string
+  chapterTitle?: string
+  badgeLabel?: string
+  publisherName?: string
+  /** صدقة جارية خفية — hides publisher name & Mishkah signature completely */
+  anonymousCharity: boolean
+  template: QuoteTemplate
+  bgPreset?: QuoteBgPreset
+  format: QuoteFormat
+  accent: QuoteAccent
+  frameStyle?: QuoteFrameStyle
+  fontFamily?: QuoteFontFamily
+  customTextColor?: string
+  customAccentColor?: string
+  fontSize: number
+  textAlign: QuoteTextAlign
+  showOrnament: boolean
+  showQuoteMarks: boolean
+  showSoftLight: boolean
+  showMeta: boolean
+}
+
+export interface StudioLaunchPayload {
+  quote: string
+  bookTitle: string
+  author: string
+  chapterTitle?: string
+  template?: QuoteTemplate
+  accent?: QuoteAccent
+  badgeLabel?: string
+  spreadText?: string
+  rulingLabel?: string
+}
+
+export interface NavigationIntent {
+  section: AppSection
+  surahNumber?: number
+  ayahNumber?: number
+  adhkarCategory?: AdhkarCategoryId | 'tasbeeh'
+  isnadHadithId?: string
+  verifyQuery?: string
+  librarySubTab?: LibrarySubTab
+  openBookId?: string
+  studioPayload?: StudioLaunchPayload
+}
+
+export interface AiActionLink {
+  id: string
+  label: string
+  description?: string
+  intent: NavigationIntent
+}
+
+export interface AiChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  timestamp: number
+  isDemo?: boolean
+  actions?: AiActionLink[]
+}
+
+export interface AiLaunchPayload {
+  contextText: string
+  contextTitle?: string
+  autoPrompt?: 'explain' | 'benefits' | 'post'
+}
+
+export interface ToastItem {
+  id: string
+  message: string
+  tone: 'success' | 'info' | 'error'
+}
+
+/* =========================================================
+   Quran (Mushaf) Types
+   ========================================================= */
+
+export interface SurahSummary {
+  number: number
+  name: string
+  englishName: string
+  englishNameTranslation: string
+  numberOfAyahs: number
+  revelationType: 'Meccan' | 'Medinan'
+}
+
+export interface QuranAyah {
+  number: number // global ayah number 1..6236
+  numberInSurah: number
+  text: string
+  juz: number
+  manzil: number
+  page: number
+  ruku: number
+  hizbQuarter: number
+  sajda?: boolean | { id: number; recommended: boolean; obligatory: boolean }
+}
+
+export interface CachedSurah {
+  surahNumber: number
+  meta: SurahSummary
+  ayahs: QuranAyah[]
+  cachedAt: number
+}
+
+export interface QuranBookmark {
+  id: string
+  surahNumber: number
+  surahName: string
+  ayahNumberInSurah: number
+  globalAyahNumber: number
+  textPreview: string
+  page: number
+  createdAt: number
+}
+
+export type ReciterId = 'ar.husary' | 'ar.minshawi' | 'ar.alafasy'
+
+export interface ReciterInfo {
+  id: ReciterId
+  name: string
+  shortName: string
+  style: string
+}
+
+/* =========================================================
+   Prayer Times & Location Types
+   ========================================================= */
+
+export interface CityLocation {
+  id: string
+  name: string
+  country: string
+  lat: number
+  lng: number
+  calculationMethod:
+    | 'UmmAlQura'
+    | 'Egyptian'
+    | 'MuslimWorldLeague'
+    | 'Karachi'
+    | 'Dubai'
+    | 'Qatar'
+    | 'Kuwait'
+    | 'NorthAmerica'
+    | 'Turkey'
+}
+
+/* =========================================================
+   Adhkar Types
+   ========================================================= */
+
+export type AdhkarCategoryId = 'morning' | 'evening' | 'sleep' | 'after-prayer'
+
+export interface DhikrItem {
+  id: string
+  category: AdhkarCategoryId
+  text: string
+  count: number
+  source: string
+  virtue: string
+  label?: string
+}
+
+/* =========================================================
+   Personal Worship Log & Khatmah Planner (IndexedDB Local)
+   ========================================================= */
+
+export interface WorshipDayLog {
+  /** Local calendar key in YYYY-MM-DD format */
+  dateKey: string
+  ayahsRead: number
+  pagesRead: number
+  adhkarCompleted: string[] // category IDs completed today
+  tasbeehCount: number
+  fasted: boolean
+  /** True if the day was one of the White Days (13, 14, 15 Hijri) */
+  isWhiteDay?: boolean
+  /** Track distinct surah:ayahs read today to avoid duplicate spam */
+  readSurahsToday?: number[]
+  updatedAt: number
+}
+
+export interface KhatmahPlan {
+  id: 'default'
+  targetDays: number
+  startDateKey: string
+  startPage: number
+  totalPagesCompleted: number
+  updatedAt: number
+}

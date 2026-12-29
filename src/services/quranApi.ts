@@ -1,0 +1,158 @@
+import {
+  getCachedSurah,
+  getCachedTafsir,
+  getSettingValue,
+  putCachedSurah,
+  putCachedTafsir,
+  searchCachedSurahs,
+  setSettingValue,
+} from '../db/database'
+import type { CachedSurah, QuranAyah, ReciterId, ReciterInfo, SurahSummary } from '../types'
+
+const API_BASE = 'https://api.alquran.cloud/v1'
+const SURAH_LIST_KEY = 'quran-surah-list-v1'
+
+export const RECITERS: ReciterInfo[] = [
+  { id: 'ar.husary', name: 'محمود خليل الحصري', shortName: 'الحصري', style: 'مرتّل' },
+  { id: 'ar.minshawi', name: 'محمد صديق المنشاوي', shortName: 'المنشاوي', style: 'مرتّل' },
+  { id: 'ar.alafasy', name: 'مشاري راشد العفاسي', shortName: 'العفاسي', style: 'مرتّل' },
+]
+
+export function getAyahAudioUrl(reciter: ReciterId, globalAyahNumber: number): string {
+  // Alafasy & Husary have 128kbps; Minshawi works reliably at 128kbps as well
+  return `https://cdn.islamic.network/quran/audio/128/${reciter}/${globalAyahNumber}.mp3`
+}
+
+export function getAyahAudioFallbackUrl(reciter: ReciterId, globalAyahNumber: number): string {
+  return `https://cdn.islamic.network/quran/audio/64/${reciter}/${globalAyahNumber}.mp3`
+}
+
+export function toArabicDigits(num: number | string): string {
+  return String(num).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
+}
+
+/** Strips leading Bismillah returned inside ayah 1 of surahs other than Al-Fatihah (1) and At-Tawbah (9) */
+export function stripLeadingBismillah(surahNumber: number, ayahNumberInSurah: number, text: string): string {
+  if (surahNumber === 1 || surahNumber === 9 || ayahNumberInSurah !== 1) return text
+  const cleaned = text.replace(/^بِسْمِ\s+ٱللَّهِ\s+ٱلرَّحْمَٰنِ\s+ٱلرَّحِيمِ\s*/, '')
+    .replace(/^بِسْمِ\s+اللَّهِ\s+الرَّحْمَٰنِ\s+الرَّحِيمِ\s*/, '')
+    .trim()
+  return cleaned || text
+}
+
+export async function fetchAllSurahs(): Promise<SurahSummary[]> {
+  const cached = await getSettingValue<SurahSummary[] | null>(SURAH_LIST_KEY, null)
+  if (cached && Array.isArray(cached) && cached.length === 114) {
+    return cached
+  }
+
+  const res = await fetch(`${API_BASE}/surah`)
+  if (!res.ok) throw new Error('تعذر تحميل فهرس السور')
+  const json = (await res.json()) as { data?: SurahSummary[] }
+  if (!json.data || json.data.length !== 114) {
+    throw new Error('استجابة غير مكتملة لفهرس السور')
+  }
+  await setSettingValue(SURAH_LIST_KEY, json.data)
+  return json.data
+}
+
+export async function fetchSurahUthmani(surahNumber: number): Promise<{ data: CachedSurah; fromCache: boolean }> {
+  const cached = await getCachedSurah(surahNumber)
+  if (cached && cached.ayahs.length > 0) {
+    return { data: cached, fromCache: true }
+  }
+
+  const res = await fetch(`${API_BASE}/surah/${surahNumber}/quran-uthmani`)
+  if (!res.ok) throw new Error('تعذر تحميل نص السورة')
+  const json = (await res.json()) as {
+    data: {
+      number: number
+      name: string
+      englishName: string
+      englishNameTranslation: string
+      numberOfAyahs: number
+      revelationType: 'Meccan' | 'Medinan'
+      ayahs: QuranAyah[]
+    }
+  }
+  const entry: CachedSurah = {
+    surahNumber: json.data.number,
+    meta: {
+      number: json.data.number,
+      name: json.data.name,
+      englishName: json.data.englishName,
+      englishNameTranslation: json.data.englishNameTranslation,
+      numberOfAyahs: json.data.numberOfAyahs,
+      revelationType: json.data.revelationType,
+    },
+    ayahs: json.data.ayahs,
+    cachedAt: Date.now(),
+  }
+  await putCachedSurah(entry)
+  return { data: entry, fromCache: false }
+}
+
+export async function fetchSurahTafsirMuyassar(surahNumber: number): Promise<Record<number, string>> {
+  const cached = await getCachedTafsir(surahNumber)
+  if (cached && Object.keys(cached.ayahs).length > 0) {
+    return cached.ayahs
+  }
+
+  const res = await fetch(`${API_BASE}/surah/${surahNumber}/ar.muyassar`)
+  if (!res.ok) throw new Error('تعذر تحميل التفسير الميسّر')
+  const json = (await res.json()) as {
+    data: {
+      ayahs: Array<{ numberInSurah: number; text: string }>
+    }
+  }
+  const map: Record<number, string> = {}
+  for (const a of json.data.ayahs) {
+    map[a.numberInSurah] = a.text
+  }
+  await putCachedTafsir(surahNumber, map)
+  return map
+}
+
+export interface QuranSearchHit {
+  surahNumber: number
+  surahName: string
+  ayahNumberInSurah: number
+  globalAyahNumber: number
+  text: string
+  source: 'api' | 'offline'
+}
+
+export async function searchQuranVerses(query: string): Promise<QuranSearchHit[]> {
+  const q = query.trim()
+  if (q.length < 2) return []
+
+  try {
+    const res = await fetch(`${API_BASE}/search/${encodeURIComponent(q)}/all/quran-simple-clean`)
+    if (res.ok) {
+      const json = (await res.json()) as {
+        data?: {
+          matches?: Array<{
+            number: number
+            numberInSurah: number
+            text: string
+            surah: { number: number; name: string }
+          }>
+        }
+      }
+      const matches = json.data?.matches || []
+      return matches.slice(0, 50).map((m) => ({
+        surahNumber: m.surah.number,
+        surahName: m.surah.name,
+        ayahNumberInSurah: m.numberInSurah,
+        globalAyahNumber: m.number,
+        text: m.text,
+        source: 'api',
+      }))
+    }
+  } catch {
+    // Offline fallback below
+  }
+
+  const local = await searchCachedSurahs(q)
+  return local.map((item) => ({ ...item, source: 'offline' }))
+}

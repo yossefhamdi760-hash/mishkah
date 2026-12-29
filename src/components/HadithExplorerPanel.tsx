@@ -1,0 +1,557 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  BookOpen,
+  Bot,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  Loader2,
+  RefreshCw,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react'
+import type { RealHadithEntry } from '../db/database'
+import type { SixBookId } from '../data/hadithNetworkLoader'
+import {
+  fetchSixBookHadiths,
+  getCachedSixBookIds,
+  getLoadedBookFromMemory,
+  searchRealHadithsInBook,
+  SIX_BOOK_SOURCE_MAP,
+  SIX_BOOK_SOURCES,
+} from '../services/hadithApi'
+import type { AiLaunchPayload, StudioLaunchPayload } from '../types'
+
+interface HadithExplorerPanelProps {
+  initialBookId?: SixBookId
+  initialQuery?: string
+  onOpenStudio: (payload: StudioLaunchPayload) => void
+  onOpenAi: (payload: AiLaunchPayload) => void
+  onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void
+  onBookLoaded?: (bookId: SixBookId, totalCount: number) => void
+}
+
+const PAGE_STEP = 25
+
+export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
+  initialBookId = 'bukhari',
+  initialQuery = '',
+  onOpenStudio,
+  onOpenAi,
+  onNotify,
+  onBookLoaded,
+}) => {
+  const [activeBookId, setActiveBookId] = useState<SixBookId>(initialBookId)
+  const [cachedIds, setCachedIds] = useState<Set<SixBookId>>(() => new Set())
+  const [bookData, setBookData] = useState<{
+    bookId: SixBookId
+    hadiths: RealHadithEntry[]
+    sections: Record<string, string>
+    totalCount: number
+    fromCache: boolean
+  } | null>(() => {
+    const mem = getLoadedBookFromMemory(initialBookId)
+    if (!mem) return null
+    return {
+      bookId: initialBookId,
+      hadiths: mem.hadiths,
+      sections: mem.sections,
+      totalCount: mem.totalCount,
+      fromCache: true,
+    }
+  })
+  const [loading, setLoading] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [query, setQuery] = useState(initialQuery)
+  const [sectionFilter, setSectionFilter] = useState<number | null>(null)
+  const [visibleCount, setVisibleCount] = useState(PAGE_STEP)
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
+
+  useEffect(() => {
+    setActiveBookId(initialBookId)
+  }, [initialBookId])
+
+  useEffect(() => {
+    if (initialQuery) setQuery(initialQuery)
+  }, [initialQuery])
+
+  useEffect(() => {
+    let mounted = true
+    void getCachedSixBookIds().then((ids) => {
+      if (mounted) setCachedIds(new Set(ids))
+    })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const loadBook = useCallback(
+    async (bookId: SixBookId, forceRefresh = false) => {
+      setLoading(true)
+      setErrorMsg(null)
+      try {
+        const res = await fetchSixBookHadiths(bookId, { forceRefresh })
+        setBookData({
+          bookId: res.bookId,
+          hadiths: res.hadiths,
+          sections: res.sections,
+          totalCount: res.totalCount,
+          fromCache: res.fromCache,
+        })
+        setCachedIds((prev) => {
+          const next = new Set(prev)
+          next.add(res.bookId)
+          return next
+        })
+        setSectionFilter(null)
+        setVisibleCount(PAGE_STEP)
+        onBookLoaded?.(res.bookId, res.totalCount)
+        if (!res.fromCache) {
+          onNotify?.(
+            `تم تحميل ${res.arabicName} (${res.totalCount.toLocaleString('ar-EG')} حديث) وحفظه محلياً`,
+            'success'
+          )
+        }
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'تعذر تحميل الكتاب من الشبكة. تأكد من اتصالك بالإنترنت ثم أعد المحاولة.'
+        )
+      } finally {
+        setLoading(false)
+      }
+    },
+    [onBookLoaded, onNotify]
+  )
+
+  useEffect(() => {
+    if (bookData?.bookId === activeBookId && bookData.hadiths.length > 0) return
+    void loadBook(activeBookId)
+  }, [activeBookId, bookData?.bookId, bookData?.hadiths.length, loadBook])
+
+  const activeSource = SIX_BOOK_SOURCE_MAP[activeBookId]
+
+  const sectionOptions = useMemo(() => {
+    if (!bookData || bookData.bookId !== activeBookId) return []
+    return Object.entries(bookData.sections)
+      .filter(([k, v]) => /^\d+$/.test(k) && Number(k) > 0 && v.trim().length > 0)
+      .map(([k, v]) => ({ num: Number(k), title: v }))
+      .sort((a, b) => a.num - b.num)
+  }, [bookData, activeBookId])
+
+  const searchResult = useMemo(() => {
+    if (!bookData || bookData.bookId !== activeBookId) {
+      return { totalMatches: 0, items: [] as RealHadithEntry[] }
+    }
+    return searchRealHadithsInBook(activeBookId, bookData.hadiths, query, {
+      limit: visibleCount,
+      sectionNumber: sectionFilter,
+    })
+  }, [bookData, activeBookId, query, visibleCount, sectionFilter])
+
+  const handleCopy = (entry: RealHadithEntry) => {
+    const key = `${activeBookId}-${entry.num}`
+    const txt = `${entry.text}\n[${activeSource.arabicName} · حديث رقم ${entry.num}]`
+    void navigator.clipboard.writeText(txt).then(() => {
+      setCopiedKey(key)
+      onNotify?.('نُسخ نص الحديث ورقمه بنجاح', 'success')
+      window.setTimeout(() => setCopiedKey(null), 1600)
+    })
+  }
+
+  return (
+    <div className="space-y-4 animate-fade-in-up">
+      {/* Book Selector Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        {SIX_BOOK_SOURCES.map((book) => {
+          const active = activeBookId === book.id
+          const isCached = cachedIds.has(book.id)
+          return (
+            <button
+              key={book.id}
+              type="button"
+              onClick={() => {
+                setActiveBookId(book.id)
+                setVisibleCount(PAGE_STEP)
+              }}
+              className="rounded-2xl p-3 text-right cursor-pointer transition-all flex flex-col gap-1.5 min-h-[78px]"
+              style={{
+                backgroundColor: active ? `${book.color}1E` : 'var(--bg-elevated)',
+                border: active ? `1.5px solid ${book.color}` : '1px solid var(--border-subtle)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-1.5 w-full">
+                <span
+                  className="text-xs font-bold truncate"
+                  style={{ color: active ? book.color : 'var(--text-primary)' }}
+                >
+                  {book.shortName}
+                </span>
+                {isCached ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" style={{ color: '#34D399' }} />
+                ) : (
+                  <Download className="w-3 h-3 shrink-0 opacity-50" style={{ color: 'var(--text-muted)' }} />
+                )}
+              </div>
+              <div className="text-[10px] leading-snug" style={{ color: 'var(--text-muted)' }}>
+                {book.deathYear} · ~{book.approxCount.toLocaleString('en-US')}
+              </div>
+              <div
+                className="text-[9.5px] font-medium mt-auto"
+                style={{ color: isCached ? '#34D399' : 'var(--text-muted)' }}
+              >
+                {isCached ? 'متاح دون إنترنت' : 'تحميل عند الفتح'}
+              </div>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Search & Chapter Filter Bar */}
+      <div
+        className="surface-card rounded-2xl p-3.5 sm:p-4 space-y-3"
+        style={{ border: '1px solid var(--border-subtle)' }}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+              style={{ backgroundColor: `${activeSource.color}20`, color: activeSource.color }}
+            >
+              <BookOpen className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+                {activeSource.arabicName}
+              </h2>
+              <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                {activeSource.author}
+                {bookData && bookData.bookId === activeBookId
+                  ? ` · ${bookData.totalCount.toLocaleString('en-US')} حديث حقيقي`
+                  : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {bookData && bookData.bookId === activeBookId && (
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-semibold"
+                style={{
+                  backgroundColor: 'rgba(52, 211, 153, 0.14)',
+                  color: '#34D399',
+                  border: '1px solid rgba(52, 211, 153, 0.32)',
+                }}
+              >
+                <CheckCircle2 className="w-3 h-3" />
+                <span>{bookData.fromCache ? 'من الذاكرة المحلية' : 'حُفظ في IndexedDB'}</span>
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => void loadBook(activeBookId, true)}
+              disabled={loading}
+              className="p-2 rounded-xl cursor-pointer transition-all hover:brightness-110 disabled:opacity-40"
+              style={{
+                backgroundColor: 'var(--bg-sunken)',
+                color: 'var(--text-secondary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+              title="تحديث بيانات الكتاب"
+              aria-label="تحديث بيانات الكتاب"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col md:flex-row gap-2.5">
+          <div
+            className="flex-1 flex items-center rounded-xl px-3.5 h-11"
+            style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}
+          >
+            <Search className="w-4 h-4 shrink-0 ml-2" style={{ color: 'var(--text-muted)' }} />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setVisibleCount(PAGE_STEP)
+              }}
+              placeholder="ابحث بكلمة، اسم راوٍ (مثل: عائشة، أبو هريرة، الزهري)، أو رقم الحديث..."
+              className="flex-1 bg-transparent text-xs sm:text-sm outline-none min-w-0"
+              style={{ color: 'var(--text-primary)' }}
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('')
+                  setVisibleCount(PAGE_STEP)
+                }}
+                className="p-1.5 cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+                aria-label="مسح البحث"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {sectionOptions.length > 0 && (
+            <select
+              value={sectionFilter ?? ''}
+              onChange={(e) => {
+                const v = e.target.value
+                setSectionFilter(v ? Number(v) : null)
+                setVisibleCount(PAGE_STEP)
+              }}
+              aria-label="تصفية حسب الباب"
+              className="h-11 rounded-xl px-3 text-xs outline-none md:max-w-[260px] cursor-pointer"
+              style={{
+                backgroundColor: 'var(--bg-sunken)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <option value="">كل الكتب والأبواب ({sectionOptions.length})</option>
+              {sectionOptions.map((sec) => (
+                <option key={sec.num} value={sec.num}>
+                  {sec.num}. {sec.title}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {/* Quick narrator/topic search chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+          {['إنما الأعمال', 'أبو هريرة', 'عائشة', 'ابن عمر', 'أنس بن مالك', 'الزهري', 'الرحمة', 'الصبر', 'الذكر'].map(
+            (chip) => {
+              const active = query.trim() === chip
+              return (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => {
+                    setQuery(active ? '' : chip)
+                    setVisibleCount(PAGE_STEP)
+                  }}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 cursor-pointer transition-all"
+                  style={{
+                    backgroundColor: active ? `${activeSource.color}22` : 'var(--bg-sunken)',
+                    color: active ? activeSource.color : 'var(--text-secondary)',
+                    border: active ? `1px solid ${activeSource.color}` : '1px solid var(--border-subtle)',
+                  }}
+                >
+                  {chip}
+                </button>
+              )
+            }
+          )}
+        </div>
+      </div>
+
+      {/* Loading State */}
+      {loading && (
+        <div className="surface-card rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
+          <Loader2 className="w-8 h-8 animate-spin" style={{ color: activeSource.color }} />
+          <div className="text-center space-y-1">
+            <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+              جارٍ تحميل {activeSource.arabicName} كاملاً من المصدر المفتوح...
+            </p>
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              يُحفظ تلقائياً في متصفحك (IndexedDB) ليفتح فوراً ودون إنترنت في المرات القادمة.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Error State */}
+      {!loading && errorMsg && (
+        <div
+          className="rounded-2xl p-6 text-center space-y-3"
+          style={{
+            backgroundColor: 'var(--badge-danger-bg)',
+            border: '1px solid var(--badge-danger-border)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <p className="text-sm font-semibold">{errorMsg}</p>
+          <button
+            type="button"
+            onClick={() => void loadBook(activeBookId, true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-primary-ink)' }}
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>إعادة المحاولة</span>
+          </button>
+        </div>
+      )}
+
+      {/* Results Header */}
+      {!loading && !errorMsg && bookData && bookData.bookId === activeBookId && (
+        <>
+          <div className="flex items-center justify-between gap-2 px-1 text-xs" style={{ color: 'var(--text-muted)' }}>
+            <span>
+              عرض <strong style={{ color: 'var(--text-primary)' }}>{searchResult.items.length}</strong> من أصل{' '}
+              <strong style={{ color: activeSource.color }}>
+                {searchResult.totalMatches.toLocaleString('en-US')}
+              </strong>{' '}
+              حديث {query.trim() ? `مطابق لـ «${query.trim()}»` : 'في الكتاب'}
+            </span>
+          </div>
+
+          {searchResult.items.length === 0 ? (
+            <div className="surface-card rounded-2xl p-10 text-center text-xs sm:text-sm" style={{ color: 'var(--text-muted)' }}>
+              لم يُعثر على أحاديث مطابقة لعبارة البحث في {activeSource.arabicName}. جرّب كلمة أخرى أو كتاباً آخر.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3">
+              {searchResult.items.map((entry) => {
+                const key = `${activeBookId}-${entry.num}`
+                const sectionTitle = entry.refBook ? bookData.sections[String(entry.refBook)] : undefined
+                return (
+                  <article
+                    key={key}
+                    className="surface-card rounded-2xl p-4 sm:p-5 space-y-3"
+                    style={{ border: '1px solid var(--border-subtle)' }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className="px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                          style={{
+                            backgroundColor: `${activeSource.color}20`,
+                            color: activeSource.color,
+                            border: `1px solid ${activeSource.color}55`,
+                          }}
+                        >
+                          {activeSource.shortName} · #{entry.num}
+                        </span>
+                        {entry.grade && (
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                            style={{
+                              backgroundColor: entry.grade.includes('صحيح')
+                                ? 'rgba(52, 211, 153, 0.14)'
+                                : entry.grade.includes('حسن')
+                                  ? 'rgba(56, 189, 248, 0.14)'
+                                  : 'var(--badge-warn-bg)',
+                              color: entry.grade.includes('صحيح')
+                                ? '#34D399'
+                                : entry.grade.includes('حسن')
+                                  ? '#38BDF8'
+                                  : 'var(--badge-warn-ink)',
+                            }}
+                          >
+                            {entry.grade}
+                          </span>
+                        )}
+                        {sectionTitle && (
+                          <span
+                            className="text-[10.5px] px-2 py-0.5 rounded-full"
+                            style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--text-muted)' }}
+                            dir="auto"
+                          >
+                            {sectionTitle}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <p
+                      className="font-reading text-base sm:text-[19px] leading-[2.0] text-right select-text"
+                      style={{ color: 'var(--text-primary)' }}
+                      dir="rtl"
+                    >
+                      {entry.text}
+                    </p>
+
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t"
+                      style={{ borderColor: 'var(--border-subtle)' }}
+                    >
+                      <span className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                        المصدر: {activeSource.arabicName} — رقم الحديث {entry.num}
+                        {entry.refBook && entry.refHadith ? ` (كتاب ${entry.refBook}، باب/حديث ${entry.refHadith})` : ''}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(entry)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer"
+                          style={{ backgroundColor: 'var(--bg-elevated-2)', color: 'var(--text-primary)' }}
+                        >
+                          {copiedKey === key ? (
+                            <Check className="w-3.5 h-3.5 text-[#34D399]" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          <span>{copiedKey === key ? 'نُسخ' : 'نسخ'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenStudio({
+                              quote: entry.text.length > 420 ? `${entry.text.slice(0, 417)}...` : entry.text,
+                              bookTitle: `${activeSource.arabicName} · حديث ${entry.num}`,
+                              author: activeSource.author,
+                              badgeLabel: entry.grade ?? 'من الكتب الستة',
+                              accent: 'gold',
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer"
+                          style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>بطاقة</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenAi({
+                              contextText: `${entry.text}\n(${activeSource.arabicName} · حديث رقم ${entry.num})`,
+                              contextTitle: `${activeSource.shortName} #${entry.num}`,
+                              autoPrompt: 'explain',
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer"
+                          style={{ backgroundColor: 'var(--accent-secondary-soft)', color: 'var(--accent-secondary)' }}
+                        >
+                          <Bot className="w-3.5 h-3.5" />
+                          <span>اسأل المُعين</span>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+
+          {searchResult.totalMatches > searchResult.items.length && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + PAGE_STEP)}
+                className="px-6 py-2.5 rounded-full text-xs font-semibold cursor-pointer transition-all hover:brightness-110"
+                style={{
+                  backgroundColor: 'var(--accent-primary-soft)',
+                  color: 'var(--accent-primary)',
+                  border: '1px solid var(--border-strong)',
+                }}
+              >
+                عرض المزيد ({(searchResult.totalMatches - searchResult.items.length).toLocaleString('en-US')} متبقٍ)
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
