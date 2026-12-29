@@ -35,7 +35,7 @@ const NAV_ITEMS: Array<{
   sublabel: string
   icon: React.ComponentType<{ className?: string }>
 }> = [
-  { id: 'home', label: 'الرئيسية والمرصد', sublabel: 'المواقيت ورسالة اليوم والقمر', icon: MoonStar },
+  { id: 'home', label: 'المرصد الكوني', sublabel: 'الأرض والقمر والأيام الفاضلة', icon: MoonStar },
   { id: 'quran', label: 'المصحف الشريف', sublabel: '١١٤ سورة · تلاوة وتخصيص', icon: BookOpen },
   { id: 'prayer', label: 'المواقيت والسنن', sublabel: 'مسار الشمس والقبلة', icon: Compass },
   { id: 'adhkar', label: 'محراب الأذكار', sublabel: 'أذكار موثقة ومسبحة', icon: Heart },

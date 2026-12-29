@@ -26,7 +26,7 @@ const PRIMARY_ITEMS: Array<{
   label: string
   icon: React.ComponentType<{ className?: string }>
 }> = [
-  { id: 'home', label: 'الرئيسية', icon: MoonStar },
+  { id: 'home', label: 'المرصد', icon: MoonStar },
   { id: 'quran', label: 'المصحف', icon: BookOpen },
   { id: 'prayer', label: 'المواقيت', icon: Compass },
   { id: 'adhkar', label: 'الأذكار', icon: Heart },

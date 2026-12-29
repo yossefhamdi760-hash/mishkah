@@ -514,6 +514,29 @@
   animation: slideUpSheet 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes welcomeBreath {
+  0%, 100% { opacity: 0.62; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-4px); }
+}
+.animate-welcome-breath {
+  animation: welcomeBreath 2.8s ease-in-out infinite;
+}
+
+@keyframes welcomeHalo {
+  0%, 100% { opacity: 0.48; transform: scale(1); }
+  50% { opacity: 0.78; transform: scale(1.045); }
+}
+.animate-welcome-halo {
+  animation: welcomeHalo 5.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-welcome-breath,
+  .animate-welcome-halo {
+    animation: none;
+  }
+}
+
 @keyframes pageFlipNext {
   from { opacity: 0; transform: translateX(-18px); }
   to { opacity: 1; transform: translateX(0); }

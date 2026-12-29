@@ -8,6 +8,7 @@ import { LunarHomeView } from './components/LunarHomeView'
 import { MobileBottomNav } from './components/MobileBottomNav'
 import { NotificationToggleButton } from './components/NotificationToggleButton'
 import { SmartReminderBar } from './components/SmartReminderBar'
+import { SmartWelcomeScreen } from './components/SmartWelcomeScreen'
 import { ThemeSwitcher } from './components/ThemeSwitcher'
 import { ToastContainer } from './components/Toast'
 import { UploadModal } from './components/UploadModal'
@@ -87,6 +88,15 @@ interface ActiveReaderState {
 
 export function App() {
   const [loading, setLoading] = useState(true)
+  const [welcomeOpen, setWelcomeOpen] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const target = params.get('section')
+      return !target
+    } catch {
+      return true
+    }
+  })
   const [activeSection, setActiveSection] = useState<AppSection>('home')
   const [librarySubTab, setLibrarySubTab] = useState<LibrarySubTab>('shelf')
   const [books, setBooks] = useState<Book[]>([])
@@ -192,8 +202,10 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme)
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', THEME_META_COLOR[settings.theme])
-  }, [settings.theme])
+    if (meta) {
+      meta.setAttribute('content', welcomeOpen ? '#07090C' : THEME_META_COLOR[settings.theme])
+    }
+  }, [settings.theme, welcomeOpen])
 
   const handleUpdateSettings = useCallback((patch: Partial<ReaderSettings>) => {
     setSettings((prev) => {
@@ -364,29 +376,25 @@ export function App() {
     [books, openBook]
   )
 
-  if (loading) {
-    return (
-      <div className="min-h-dvh flex flex-col items-center justify-center gap-4">
-        <div className="mishkah-ambient" />
-        <div className="mishkah-grain" />
-        <div className="relative z-10 flex flex-col items-center gap-4 animate-fade-in-up">
-          <BrandLogo />
-          <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-            <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: 'var(--accent-primary)' }} />
-            <span>نُهيّئ منصة مِشكاة...</span>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="min-h-dvh relative">
       {/* Ambient Aura & Tactile Grain */}
       <div className="mishkah-ambient" />
       <div className="mishkah-grain" />
 
-      <div className="relative z-10">
+      {loading ? (
+        <div className="min-h-dvh relative z-10 flex flex-col items-center justify-center gap-4">
+          <div className="flex flex-col items-center gap-4 animate-fade-in-up">
+            <BrandLogo />
+            <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+              <span>نُهيّئ منصة مِشكاة...</span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+        <div className="relative z-10">
         {readerState ? (
           <Suspense fallback={<div className="min-h-dvh flex items-center justify-center"><SectionFallback /></div>}>
           <ReaderView
@@ -750,6 +758,15 @@ export function App() {
         toasts={toasts}
         onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
       />
+        </>
+      )}
+
+      {/* Smartwatch-Style Full-Screen Welcome Overlay */}
+      {welcomeOpen && (
+        <SmartWelcomeScreen
+          onDismiss={() => setWelcomeOpen(false)}
+        />
+      )}
     </div>
   )
 }

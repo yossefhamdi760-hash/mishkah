@@ -8,8 +8,10 @@ import {
   Compass,
   Copy,
   Flame,
+  Heart,
   Loader2,
   Moon,
+  Network,
   Pin,
   PinOff,
   ShieldCheck,
@@ -32,7 +34,6 @@ import {
 import { computeWorshipStats, isTodayWhiteDay } from '../utils/worshipStats'
 import { ArtisticObservatory } from './ArtisticObservatory'
 import { MoonPhaseSvg } from './MoonPhaseSvg'
-import { QuickHomeDashboard } from './QuickHomeDashboard'
 
 // Lazy-load Three.js 3D observatory only when the user enables Realistic 3D mode
 const EarthMoonObservatory = lazy(() =>
@@ -84,7 +85,6 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
   const [copiedCalId, setCopiedCalId] = useState<string | null>(null)
   const [worshipLogs, setWorshipLogs] = useState<WorshipDayLog[]>([])
   const calCloseTimerRef = useRef<number | null>(null)
-  const observatorySectionRef = useRef<HTMLElement>(null)
 
   const getDisplayOccasions = useCallback((day: LunarCalendarDay): AuthenticHadithRef[] => {
     if (day.occasions.length > 0) return day.occasions
@@ -232,18 +232,6 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
   return (
     <div className="space-y-6 sm:space-y-8 pb-nav-safe animate-fade-in-up">
       {/* =========================================================
-          Quick Practical Home Dashboard (Welcome Screen)
-         ========================================================= */}
-      <QuickHomeDashboard
-        onNavigate={onNavigate}
-        onOpenStudio={onOpenStudio}
-        onNotify={onNotify}
-        onScrollToObservatory={() => {
-          observatorySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        }}
-      />
-
-      {/* =========================================================
           «نبض اليوم» Smart Ticker Bar
          ========================================================= */}
       <section className="flex flex-wrap items-center gap-2.5 sm:gap-3">
@@ -293,7 +281,7 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
       {/* =========================================================
           Interactive Cosmic Observatory (Artistic 2D / Realistic 3D)
          ========================================================= */}
-      <section ref={observatorySectionRef} className="space-y-4 scroll-mt-20">
+      <section className="space-y-4">
         {observatoryMode === 'artistic' ? (
           <ArtisticObservatory
             monthDays={monthDays}
@@ -396,13 +384,14 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
           </div>
         </div>
 
-        {/* Quick Pillars Secondary Strip (Verify & Library) — main shortcuts already sit cleanly at top */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        {/* Quick Pillars Navigation Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
           {[
-            { id: 'verify' as AppSection, title: 'مرصد التثبت', sub: 'منتشر ولا يصح', icon: ShieldCheck, color: '#E08A95' },
-            { id: 'wird' as AppSection, title: 'إنجازي ووردي', sub: 'خطة الختمة وسجل المداومة', icon: Flame, color: '#3BA385' },
             { id: 'quran' as AppSection, title: 'المصحف الشريف', sub: '١١٤ سورة بالرسم العثماني', icon: BookOpen, color: '#D4AF37' },
             { id: 'prayer' as AppSection, title: 'المواقيت والسنن', sub: 'مسار الشمس والقبلة', icon: Compass, color: '#5DA9FF' },
+            { id: 'adhkar' as AppSection, title: 'محراب الأذكار', sub: 'أذكار موثقة ومسبحة هادئة', icon: Heart, color: '#3BA385' },
+            { id: 'isnad' as AppSection, title: 'شبكة الأحاديث', sub: 'خريطة معرفية لـ 42 حديثاً صحيحاً', icon: Network, color: '#B48CE2' },
+            { id: 'verify' as AppSection, title: 'مرصد التثبت', sub: 'منتشر ولا يصح', icon: ShieldCheck, color: '#E08A95' },
           ].map((item) => {
             const Icon = item.icon
             return (
@@ -410,24 +399,24 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className="group flex items-center gap-3 p-3.5 rounded-2xl text-right cursor-pointer transition-all duration-200 hover:-translate-y-0.5 surface-glass"
+                className="group flex items-center gap-3 p-3.5 sm:p-4 rounded-2xl text-right cursor-pointer transition-all duration-200 hover:-translate-y-0.5 surface-glass"
                 style={{ border: '1px solid var(--border-subtle)' }}
               >
                 <span
-                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                   style={{
                     backgroundColor: `${item.color}1C`,
                     color: item.color,
                     border: `1px solid ${item.color}38`,
                   }}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-[18px] h-[18px]" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                  <div className="text-xs sm:text-[13px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
                     {item.title}
                   </div>
-                  <div className="text-[10px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  <div className="text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
                     {item.sub}
                   </div>
                 </div>
