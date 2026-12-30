@@ -220,6 +220,12 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   const interactEndTimerRef = useRef<number | null>(null)
   const isInteractingRef = useRef(false)
   const hoveredRef = useRef<string | null>(null)
+  const highlightStateRef = useRef<{
+    hasFocus: boolean
+    activeNodeIds: Set<string>
+    activeEdgeIds: Set<string>
+  }>({ hasFocus: false, activeNodeIds: new Set(), activeEdgeIds: new Set() })
+  const selectionRef = useRef<Selection>(null)
   const nebulaRef = useRef<{ canvas: HTMLCanvasElement; w: number; h: number } | null>(null)
   const labelWidthCacheRef = useRef<Map<string, number>>(new Map())
   const lastTapRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 })
@@ -760,10 +766,12 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     net,
   ])
 
-  // Redraw strictly on-demand when highlight state changes (0% idle CPU)
+  // Keep latest highlight & selection in refs so hover/click never recreate ResizeObserver
   useEffect(() => {
+    highlightStateRef.current = highlightState
+    selectionRef.current = selection
     scheduleDrawRef.current()
-  }, [highlightState])
+  }, [highlightState, selection])
 
   // Smooth animated camera fly-to
   const flyToWorld = useCallback(
@@ -901,9 +909,11 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       ctx.drawImage(nebulaRef.current.canvas, 0, 0, w, h)
 
       const cam = camRef.current
-      const isFocused = highlightState.hasFocus
-      const activeNodeIds = highlightState.activeNodeIds
-      const activeEdgeIds = highlightState.activeEdgeIds
+      const curHighlight = highlightStateRef.current
+      const curSelection = selectionRef.current
+      const isFocused = curHighlight.hasFocus
+      const activeNodeIds = curHighlight.activeNodeIds
+      const activeEdgeIds = curHighlight.activeEdgeIds
       const interacting = isInteractingRef.current
 
       const halfW = w / 2
@@ -1130,8 +1140,8 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         const isIntermediate = node.kind === 'narrator' && node.layer >= 2 && node.layer <= 6
         const isNodeActive = !isFocused || activeNodeIds.has(node.id)
         const isSelected =
-          (selection?.type === 'narrator' && selection.id === node.id) ||
-          (selection?.type === 'book' && `book:${selection.id}` === node.id)
+          (curSelection?.type === 'narrator' && curSelection.id === node.id) ||
+          (curSelection?.type === 'book' && `book:${curSelection.id}` === node.id)
         const isHovered = hoveredRef.current === node.id
 
         if (viewMode === 'simple' && isIntermediate && !isNodeActive && !isHovered && !isSelected) {
@@ -1293,7 +1303,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       ro.disconnect()
       scheduleDrawRef.current = () => {}
     }
-  }, [activeTab, layout, edgeBatches, simpleEdgeBatches, net.layers, viewMode, highlightState, selection])
+  }, [activeTab, layout, edgeBatches, simpleEdgeBatches, net.layers, viewMode])
 
   // Generous screen-space hit-testing (minimum 28px touch radius on mobile!)
   const pickNode = useCallback(
@@ -2705,7 +2715,9 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                         quote: selectedHadith.matn,
                         bookTitle: selectedHadith.sourceSummary,
                         author: selectedHadith.title,
-                        badgeLabel: selectedHadith.ruling,
+                        badgeLabel: selectedHadith.books.some(isSahihaynBook)
+                          ? `${selectedHadith.ruling} · من الصحيحين`
+                          : 'حديث مُسند — يُراجع حكمه',
                         accent: 'gold',
                       })
                     }

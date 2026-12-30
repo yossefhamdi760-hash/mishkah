@@ -165,7 +165,8 @@ function mapGradeArabic(rawGrade: string): string | undefined {
   if (!g) return undefined
   // Check negative/weak grades and compound grades BEFORE single tokens
   // so nuanced or weak rulings are never flattened to bare "صحيح".
-  if (/not\s+sahih|non[\s-]+sahih|unauthentic|fabricated|mawdu|batil/i.test(g)) return 'موضوع'
+  if (/fabricated|mawdu|batil/i.test(g)) return 'موضوع'
+  if (/not\s+sahih|non[\s-]+sahih|unauthentic/i.test(g)) return 'غير صحيح'
   if (/da'?if\s+jiddan|very\s+weak/i.test(g)) return 'ضعيف جداً'
   if (/da'?if|weak/i.test(g)) return 'ضعيف'
   if (/munkar/i.test(g)) return 'منكر'
