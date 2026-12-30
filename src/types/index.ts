@@ -187,6 +187,9 @@ export interface QuoteCardConfig {
   customBgBlur?: number
 }
 
+export type QuranVideoAspect = '16:9' | '9:16' | '1:1'
+export type QuranVideoThemeId = 'celestial-night' | 'ottoman-parchment' | 'emerald-calm'
+
 export interface StudioLaunchPayload {
   quote: string
   bookTitle: string
@@ -197,6 +200,12 @@ export interface StudioLaunchPayload {
   badgeLabel?: string
   spreadText?: string
   rulingLabel?: string
+  /** Optional launch mode for QuoteStudio ('card' default, 'video' opens Quran Video Clipper) */
+  initialMode?: 'card' | 'video'
+  surahNumber?: number
+  fromAyah?: number
+  toAyah?: number
+  reciter?: ReciterId
 }
 
 export interface NavigationIntent {

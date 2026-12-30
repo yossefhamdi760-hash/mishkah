@@ -704,7 +704,7 @@ export function App() {
       {studioModalData && (
         <Suspense fallback={null}>
           <QuoteStudio
-            key={`${studioModalData.template || 'dark'}-${studioModalData.bookTitle}-${studioModalData.quote.slice(0, 24)}`}
+            key={`${studioModalData.initialMode || 'card'}-${studioModalData.surahNumber || ''}-${studioModalData.fromAyah || ''}-${studioModalData.toAyah || ''}-${studioModalData.template || 'dark'}-${studioModalData.bookTitle}-${studioModalData.quote.slice(0, 24)}`}
             asModal
             initialData={studioModalData}
             highlights={highlights}

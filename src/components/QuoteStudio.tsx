@@ -11,6 +11,7 @@ import {
   Eraser,
   EyeOff,
   FileText,
+  Film,
   Frame,
   ImagePlus,
   LayoutGrid,
@@ -41,6 +42,7 @@ import type {
   QuoteTextureType,
   StudioLaunchPayload,
 } from '../types'
+import { QuranVideoStudio } from './QuranVideoStudio'
 import {
   copyQuoteCardToClipboard,
   ensureFontsLoaded,
@@ -335,6 +337,9 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
   const [mobileTab, setMobileTab] = useState<MobileTabId>('templates')
   const [mobilePanelExpanded, setMobilePanelExpanded] = useState(false)
   const [modalEntered, setModalEntered] = useState(!asModal)
+  const [studioMode, setStudioMode] = useState<'card' | 'video'>(
+    initialData?.initialMode === 'video' ? 'video' : 'card'
+  )
 
   const [config, setConfig] = useState<QuoteCardConfig>(() => buildInitialConfig(initialData))
 
@@ -377,6 +382,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
 
   // Render live WYSIWYG high-DPI canvas preview
   useEffect(() => {
+    if (studioMode !== 'card') return
     const opts = { isExport: false, customImageEl: customImgEl }
     if (desktopCanvasRef.current) {
       renderQuoteCardToCanvas(desktopCanvasRef.current, config, opts)
@@ -384,7 +390,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
     if (mobileCanvasRef.current) {
       renderQuoteCardToCanvas(mobileCanvasRef.current, config, opts)
     }
-  }, [config, fontsReady, customImgEl])
+  }, [config, fontsReady, customImgEl, studioMode])
 
   const handleCloseModal = () => {
     if (!asModal || !onClose) return
@@ -1335,11 +1341,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
      Desktop 3-Column Professional Design Workspace (lg+)
   --------------------------------------------------------- */
   const desktopWorkspace = (
-    <div
-      className={`hidden lg:flex w-full overflow-hidden ${
-        asModal ? 'h-full rounded-b-3xl' : 'h-[calc(100dvh-62px)]'
-      }`}
-    >
+    <div className="hidden lg:flex w-full h-full overflow-hidden">
       {/* RIGHT SIDEBAR (RTL start): Content & Artistic Templates */}
       <aside
         className="w-[320px] xl:w-[348px] shrink-0 h-full overflow-y-auto p-4 space-y-5 border-l"
@@ -1515,13 +1517,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
      Mobile Fixed Preview + Bottom Tabbed Dock (< lg)
   --------------------------------------------------------- */
   const mobileWorkspace = (
-    <div
-      className={`lg:hidden flex flex-col w-full overflow-hidden ${
-        asModal
-          ? 'h-full'
-          : 'h-[calc(100dvh-58px-74px-max(12px,env(safe-area-inset-bottom,0px)))]'
-      }`}
-    >
+    <div className="lg:hidden flex flex-col w-full h-full overflow-hidden">
       {/* Fixed Upper Preview Stage (always visible!) */}
       <div
         className="flex-1 min-h-0 flex flex-col relative overflow-hidden"
@@ -1713,12 +1709,98 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
     />
   )
 
+  const modeSwitcher = (
+    <div
+      className="inline-flex items-center gap-1 p-1 rounded-full shrink-0"
+      style={{
+        backgroundColor: 'var(--bg-sunken)',
+        border: '1px solid var(--border-subtle)',
+      }}
+      role="tablist"
+      aria-label="وضع الاستوديو"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={studioMode === 'card'}
+        onClick={() => setStudioMode('card')}
+        className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-[11.5px] font-bold cursor-pointer transition-all"
+        style={{
+          backgroundColor: studioMode === 'card' ? 'var(--accent-primary-soft)' : 'transparent',
+          color: studioMode === 'card' ? 'var(--accent-primary)' : 'var(--text-muted)',
+          boxShadow: studioMode === 'card' ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
+        }}
+      >
+        <Sparkles className="w-3.5 h-3.5" />
+        <span>بطاقة اقتباس</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={studioMode === 'video'}
+        onClick={() => setStudioMode('video')}
+        className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-[11.5px] font-bold cursor-pointer transition-all"
+        style={{
+          backgroundColor: studioMode === 'video' ? 'var(--accent-primary-soft)' : 'transparent',
+          color: studioMode === 'video' ? 'var(--accent-primary)' : 'var(--text-muted)',
+          boxShadow: studioMode === 'video' ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
+        }}
+      >
+        <Film className="w-3.5 h-3.5" />
+        <span>فيديو الآيات</span>
+      </button>
+    </div>
+  )
+
+  const videoStudioView = (
+    <QuranVideoStudio
+      initialSurahNumber={initialData?.surahNumber}
+      initialFromAyah={initialData?.fromAyah}
+      initialToAyah={initialData?.toAyah}
+      initialReciter={initialData?.reciter}
+      asModal={asModal}
+      onNotify={onNotify}
+    />
+  )
+
   if (!asModal) {
     return (
-      <div className="w-full">
+      <div className="w-full h-[calc(100dvh-58px-74px-max(12px,env(safe-area-inset-bottom,0px)))] lg:h-[calc(100dvh-62px)] flex flex-col overflow-hidden">
         {hiddenFileInput}
-        {desktopWorkspace}
-        {mobileWorkspace}
+        <div
+          className="shrink-0 h-[50px] px-3.5 sm:px-5 flex items-center justify-center sm:justify-between gap-3 border-b"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          <div className="hidden sm:flex items-center gap-2 min-w-0">
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: 'var(--accent-primary-soft)',
+                color: 'var(--accent-primary)',
+              }}
+            >
+              {studioMode === 'video' ? <Film className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
+            </span>
+            <span className="text-xs font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+              {studioMode === 'video' ? 'استوديو فيديو الآيات · بدون خوادم خارجية' : 'استوديو بطاقات مِشكاة'}
+            </span>
+          </div>
+          {modeSwitcher}
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-hidden">
+          {studioMode === 'video' ? (
+            videoStudioView
+          ) : (
+            <>
+              {desktopWorkspace}
+              {mobileWorkspace}
+            </>
+          )}
+        </div>
       </div>
     )
   }
@@ -1726,7 +1808,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
   return (
     <div
       className={`fixed inset-0 z-[100] mishkah-backdrop flex items-center justify-center lg:p-5 ${
-        modalEntered ? 'bg-black/78 opacity-100' : 'bg-black/0 opacity-0'
+        modalEntered ? 'bg-black/88 backdrop-blur-sm opacity-100' : 'bg-black/0 opacity-0'
       }`}
       onClick={handleCloseModal}
     >
@@ -1743,50 +1825,62 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="استوديو البطاقات"
+        aria-label={studioMode === 'video' ? 'استوديو فيديو الآيات' : 'استوديو البطاقات'}
       >
         {/* Compact Modal Header */}
         <div
-          className="shrink-0 flex items-center justify-between px-4 py-2.5 border-b"
+          className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 border-b"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-subtle)',
           }}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <span
-              className="w-8 h-8 rounded-xl flex items-center justify-center"
+              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
               style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
             >
-              <Sparkles className="w-4 h-4" />
+              {studioMode === 'video' ? <Film className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
             </span>
-            <div>
-              <h2 className="font-reading text-lg font-bold leading-none" style={{ color: 'var(--text-primary)' }}>
-                استوديو البطاقات
+            <div className="min-w-0">
+              <h2 className="font-reading text-base sm:text-lg font-bold leading-none truncate" style={{ color: 'var(--text-primary)' }}>
+                {studioMode === 'video' ? 'استوديو فيديو الآيات' : 'استوديو البطاقات'}
               </h2>
-              <p className="text-[10.5px] mt-0.5 hidden sm:block" style={{ color: 'var(--text-muted)' }}>
-                قوالب فنية ومعمارية عالية الدقة — مطابقة تماماً للصورة المُصدّرة
+              <p className="text-[10.5px] mt-0.5 hidden md:block truncate" style={{ color: 'var(--text-muted)' }}>
+                {studioMode === 'video'
+                  ? 'توليد وتحميل فيديو الآيات بالصوت والخط العثماني داخل المتصفح مباشرة'
+                  : 'قوالب فنية ومعمارية عالية الدقة — مطابقة تماماً للصورة المُصدّرة'}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleCloseModal}
-            className="p-2 rounded-xl cursor-pointer transition-colors hover:brightness-110"
-            style={{
-              backgroundColor: 'var(--bg-sunken)',
-              color: 'var(--text-secondary)',
-              border: '1px solid var(--border-subtle)',
-            }}
-            aria-label="إغلاق الاستوديو"
-          >
-            <X className="w-4 h-4" />
-          </button>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {modeSwitcher}
+            <button
+              type="button"
+              onClick={handleCloseModal}
+              className="p-2 rounded-xl cursor-pointer transition-colors hover:brightness-110"
+              style={{
+                backgroundColor: 'var(--bg-sunken)',
+                color: 'var(--text-secondary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+              aria-label="إغلاق الاستوديو"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex-1 min-h-0">
-          {desktopWorkspace}
-          {mobileWorkspace}
+        <div className="flex-1 min-h-0 overflow-hidden">
+          {studioMode === 'video' ? (
+            videoStudioView
+          ) : (
+            <>
+              {desktopWorkspace}
+              {mobileWorkspace}
+            </>
+          )}
         </div>
       </div>
     </div>

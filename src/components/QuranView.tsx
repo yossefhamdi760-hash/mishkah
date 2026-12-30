@@ -13,6 +13,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Film,
   Headphones,
   Loader2,
   Palette,
@@ -331,6 +332,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
   // Global Quran audio player context (persists across scroll & section changes)
   const {
+    reciter,
     playingSurah,
     activePlayingGlobal,
     isPlaying,
@@ -1330,6 +1332,42 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   <span className="hidden sm:inline">تلاوة السورة</span>
                 </button>
               )}
+
+              {/* Quick Shortcut to Quran Video Clipper for active Surah / page */}
+              <button
+                type="button"
+                onClick={() => {
+                  const pageAyahs =
+                    readingLayout === 'book' && currentBookPage && currentBookPage.ayahs.length > 0
+                      ? currentBookPage.ayahs
+                      : null
+                  const fromNum = pageAyahs ? pageAyahs[0].numberInSurah : 1
+                  const toNum = pageAyahs
+                    ? pageAyahs[pageAyahs.length - 1].numberInSurah
+                    : Math.min(7, activeSurah.meta.numberOfAyahs)
+                  onOpenStudio({
+                    quote: '',
+                    bookTitle: activeSurah.meta.name,
+                    author: `القرآن الكريم`,
+                    initialMode: 'video',
+                    surahNumber: activeSurah.surahNumber,
+                    fromAyah: fromNum,
+                    toAyah: toNum,
+                    reciter,
+                  })
+                }}
+                title="إنشاء فيديو للآيات بصوت القارئ"
+                aria-label="فيديو الآيات"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer hover:brightness-110 transition-all"
+                style={{
+                  backgroundColor: 'var(--accent-secondary-soft)',
+                  color: 'var(--accent-secondary)',
+                  border: '1px solid color-mix(in srgb, var(--accent-secondary) 38%, transparent)',
+                }}
+              >
+                <Film className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">فيديو</span>
+              </button>
 
               {/* 3-Mode Layout Switcher: Book / Continuous / List */}
               <div
@@ -2357,6 +2395,30 @@ export const QuranView: React.FC<QuranViewProps> = ({
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>بطاقة</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenStudio({
+                  quote: stripLeadingBismillah(activeSurah.surahNumber, selectedAyah.numberInSurah, selectedAyah.text),
+                  bookTitle: activeSurah.meta.name,
+                  author: `القرآن الكريم · الآية ${toArabicDigits(selectedAyah.numberInSurah)}`,
+                  initialMode: 'video',
+                  surahNumber: activeSurah.surahNumber,
+                  fromAyah: selectedAyah.numberInSurah,
+                  toAyah: selectedAyah.numberInSurah,
+                  reciter,
+                })
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer hover:brightness-110"
+              style={{
+                backgroundColor: 'var(--accent-secondary-soft)',
+                color: 'var(--accent-secondary)',
+                border: '1px solid color-mix(in srgb, var(--accent-secondary) 38%, transparent)',
+              }}
+            >
+              <Film className="w-3.5 h-3.5" />
+              <span>فيديو</span>
             </button>
             <button
               type="button"
