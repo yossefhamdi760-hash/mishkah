@@ -7,23 +7,33 @@ import {
   Eye,
   Film,
   Headphones,
+  List,
   Loader2,
+  Minus,
+  Plus,
   RectangleHorizontal,
   RectangleVertical,
   RotateCcw,
+  Search,
   Square,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react'
 import { SURAH_INDEX } from '../data/surahIndex'
-import { fetchSurahUthmani, RECITERS, toArabicDigits } from '../services/quranApi'
+import {
+  fetchSurahUthmani,
+  RECITERS,
+  stripLeadingBismillah,
+  toArabicDigits,
+} from '../services/quranApi'
 import type {
   CachedSurah,
   QuranVideoAspect,
   QuranVideoThemeId,
   ReciterId,
 } from '../types'
+import { arabicIncludes } from '../utils/arabicNormalize'
 import { ensureFontsLoaded } from '../utils/quoteCanvas'
 import {
   detectSupportedVideoMime,
@@ -78,6 +88,37 @@ function formatAyahCountLabel(count: number): string {
   return `${toArabicDigits(count)} ${count <= 10 ? 'آيات' : 'آية'}`
 }
 
+const ARABIC_INDIC_DIGIT_MAP: Record<string, string> = {
+  '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
+  '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+  '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4',
+  '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
+}
+
+function sanitizeNumericInput(raw: string): string {
+  let ascii = ''
+  for (const ch of raw) {
+    ascii += ARABIC_INDIC_DIGIT_MAP[ch] ?? ch
+  }
+  return ascii.replace(/\D/g, '')
+}
+
+function clampAyahNumber(value: number, maxAyahs: number): number {
+  return Math.max(1, Math.min(maxAyahs, Math.round(value)))
+}
+
+function getAyahSnippet(
+  surahNumber: number,
+  ayahNumber: number,
+  text: string,
+  maxWords = 8
+): string {
+  const clean = stripLeadingBismillah(surahNumber, ayahNumber, text).trim()
+  const words = clean.split(/\s+/).filter(Boolean)
+  if (words.length <= maxWords) return clean
+  return `${words.slice(0, maxWords).join(' ')}...`
+}
+
 function getAspectIcon(aspect: QuranVideoAspect) {
   if (aspect === '9:16') return RectangleVertical
   if (aspect === '1:1') return Square
@@ -102,20 +143,21 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
     [safeInitialSurah]
   )
 
+  const initialFrom = Math.max(1, Math.min(initialMeta.ayahs, initialFromAyah ?? 1))
+  const initialTo =
+    initialToAyah !== undefined
+      ? Math.max(1, Math.min(initialMeta.ayahs, initialToAyah))
+      : initialFromAyah !== undefined
+        ? Math.max(1, Math.min(initialMeta.ayahs, initialFromAyah))
+        : Math.min(7, initialMeta.ayahs)
+
   const [surahNumber, setSurahNumber] = useState<number>(safeInitialSurah)
-  const [fromAyah, setFromAyah] = useState<number>(() => {
-    const raw = initialFromAyah ?? 1
-    return Math.max(1, Math.min(initialMeta.ayahs, raw))
-  })
-  const [toAyah, setToAyah] = useState<number>(() => {
-    if (initialToAyah !== undefined) {
-      return Math.max(1, Math.min(initialMeta.ayahs, initialToAyah))
-    }
-    if (initialFromAyah !== undefined) {
-      return Math.max(1, Math.min(initialMeta.ayahs, initialFromAyah))
-    }
-    return Math.min(7, initialMeta.ayahs)
-  })
+  const [fromAyah, setFromAyah] = useState<number>(initialFrom)
+  const [toAyah, setToAyah] = useState<number>(initialTo)
+  const [fromInput, setFromInput] = useState<string>(() => String(initialFrom))
+  const [toInput, setToInput] = useState<string>(() => String(initialTo))
+  const [pickerTarget, setPickerTarget] = useState<'from' | 'to' | null>(null)
+  const [pickerQuery, setPickerQuery] = useState<string>('')
   const [reciterId, setReciterId] = useState<ReciterId>(() => {
     if (initialReciter && RECITERS.some((r) => r.id === initialReciter)) {
       return initialReciter
@@ -144,6 +186,9 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
   const abortControllerRef = useRef<AbortController | null>(null)
   const monitorGainRef = useRef<GainNode | null>(null)
   const resultUrlRef = useRef<string | null>(null)
+  const selectOnMouseUpRef = useRef<{ from: boolean; to: boolean }>({ from: false, to: false })
+  const activePickerItemRef = useRef<HTMLButtonElement | null>(null)
+  const pickerSearchInputRef = useRef<HTMLInputElement>(null)
 
   const supportedMime = useMemo(() => detectSupportedVideoMime(), [])
   const exportSupported = useMemo(() => isVideoExportSupported(), [])
@@ -172,6 +217,39 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
       (a) => a.numberInSurah >= normalizedFrom && a.numberInSurah <= normalizedTo
     )
   }, [surahData, surahNumber, normalizedFrom, normalizedTo])
+
+  const activeSurahAyahs = useMemo(
+    () => (surahData && surahData.surahNumber === surahNumber ? surahData.ayahs : []),
+    [surahData, surahNumber]
+  )
+
+  const fromAyahObj = useMemo(
+    () => activeSurahAyahs.find((a) => a.numberInSurah === normalizedFrom) ?? null,
+    [activeSurahAyahs, normalizedFrom]
+  )
+
+  const toAyahObj = useMemo(
+    () => activeSurahAyahs.find((a) => a.numberInSurah === normalizedTo) ?? null,
+    [activeSurahAyahs, normalizedTo]
+  )
+
+  const filteredPickerAyahs = useMemo(() => {
+    if (!pickerTarget) return []
+    const trimmed = pickerQuery.trim()
+    if (!trimmed) return activeSurahAyahs
+    const digitsOnly = sanitizeNumericInput(trimmed)
+    const isNumericSearch = digitsOnly.length > 0 && /^[\d٠-٩۰-۹\s]+$/.test(trimmed)
+    return activeSurahAyahs.filter((a) => {
+      if (isNumericSearch) {
+        return String(a.numberInSurah).includes(digitsOnly)
+      }
+      if (digitsOnly && String(a.numberInSurah) === digitsOnly) {
+        return true
+      }
+      const clean = stripLeadingBismillah(surahNumber, a.numberInSurah, a.text)
+      return arabicIncludes(clean, trimmed)
+    })
+  }, [pickerTarget, pickerQuery, activeSurahAyahs, surahNumber])
 
   // Keep live monitor gain in sync with mute toggle during active recording
   useEffect(() => {
@@ -204,6 +282,26 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
       active = false
     }
   }, [options.aspect])
+
+  // Close ayah picker on Escape and auto-scroll to the active ayah when opened
+  useEffect(() => {
+    if (!pickerTarget) return
+    const raf = window.requestAnimationFrame(() => {
+      activePickerItemRef.current?.scrollIntoView({ block: 'center', behavior: 'auto' })
+    })
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        setPickerTarget(null)
+        setPickerQuery('')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [pickerTarget])
 
   // Fetch active surah text (uses IndexedDB cache immediately when available)
   useEffect(() => {
@@ -281,11 +379,135 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
     options,
   ])
 
+  const applyRange = useCallback(
+    (nextFrom: number, nextTo: number) => {
+      const clampedFrom = clampAyahNumber(nextFrom, activeSurahMeta.ayahs)
+      const clampedTo = clampAyahNumber(nextTo, activeSurahMeta.ayahs)
+      setFromAyah(clampedFrom)
+      setToAyah(clampedTo)
+      setFromInput(String(clampedFrom))
+      setToInput(String(clampedTo))
+      if (exportResult) setShowResultVideo(false)
+    },
+    [activeSurahMeta.ayahs, exportResult]
+  )
+
+  const commitBound = useCallback(
+    (bound: 'from' | 'to', rawText: string) => {
+      const digits = sanitizeNumericInput(rawText)
+      if (!digits) {
+        if (bound === 'from') setFromInput(String(fromAyah))
+        else setToInput(String(toAyah))
+        return { from: normalizedFrom, to: normalizedTo }
+      }
+      const parsed = clampAyahNumber(parseInt(digits, 10), activeSurahMeta.ayahs)
+      if (bound === 'from') {
+        const nextTo = parsed > toAyah ? parsed : toAyah
+        applyRange(parsed, nextTo)
+        return { from: parsed, to: nextTo }
+      }
+      const nextFrom = parsed < fromAyah ? parsed : fromAyah
+      applyRange(nextFrom, parsed)
+      return { from: nextFrom, to: parsed }
+    },
+    [activeSurahMeta.ayahs, applyRange, fromAyah, normalizedFrom, normalizedTo, toAyah]
+  )
+
+  const resolvePendingRange = useCallback(() => {
+    const fDigits = sanitizeNumericInput(fromInput)
+    const tDigits = sanitizeNumericInput(toInput)
+    const parsedFrom = fDigits ? clampAyahNumber(parseInt(fDigits, 10), activeSurahMeta.ayahs) : fromAyah
+    const parsedTo = tDigits ? clampAyahNumber(parseInt(tDigits, 10), activeSurahMeta.ayahs) : toAyah
+
+    const fromChanged = parsedFrom !== fromAyah
+    const toChanged = parsedTo !== toAyah
+
+    let finalFrom = parsedFrom
+    let finalTo = parsedTo
+    if (finalFrom > finalTo) {
+      if (fromChanged && !toChanged) {
+        finalTo = finalFrom
+      } else if (toChanged && !fromChanged) {
+        finalFrom = finalTo
+      } else {
+        finalTo = finalFrom
+      }
+    }
+
+    if (finalFrom !== fromAyah || finalTo !== toAyah || fromInput !== String(finalFrom) || toInput !== String(finalTo)) {
+      setFromAyah(finalFrom)
+      setToAyah(finalTo)
+      setFromInput(String(finalFrom))
+      setToInput(String(finalTo))
+    }
+
+    return { from: finalFrom, to: finalTo }
+  }, [activeSurahMeta.ayahs, fromAyah, fromInput, toAyah, toInput])
+
+  const handleRangeFocus = (e: React.FocusEvent<HTMLInputElement>, bound: 'from' | 'to') => {
+    selectOnMouseUpRef.current[bound] = true
+    const el = e.currentTarget
+    el.select()
+    window.requestAnimationFrame(() => {
+      try {
+        el.select()
+      } catch {
+        // Ignore selection errors on detached inputs
+      }
+    })
+  }
+
+  const handleRangeMouseUp = (e: React.MouseEvent<HTMLInputElement>, bound: 'from' | 'to') => {
+    if (selectOnMouseUpRef.current[bound]) {
+      selectOnMouseUpRef.current[bound] = false
+      e.preventDefault()
+    }
+  }
+
+  const handleStepBound = (bound: 'from' | 'to', delta: -1 | 1) => {
+    if (isExporting) return
+    const current = resolvePendingRange()
+    if (bound === 'from') {
+      const nextFrom = clampAyahNumber(current.from + delta, activeSurahMeta.ayahs)
+      const nextTo = nextFrom > current.to ? nextFrom : current.to
+      applyRange(nextFrom, nextTo)
+    } else {
+      const nextTo = clampAyahNumber(current.to + delta, activeSurahMeta.ayahs)
+      const nextFrom = nextTo < current.from ? nextTo : current.from
+      applyRange(nextFrom, nextTo)
+    }
+  }
+
+  const handleOpenPicker = (target: 'from' | 'to') => {
+    if (isExporting) return
+    resolvePendingRange()
+    setPickerQuery('')
+    setPickerTarget(target)
+  }
+
+  const handleSelectFromPicker = (ayahNumber: number) => {
+    if (!pickerTarget) return
+    if (pickerTarget === 'from') {
+      const nextTo = ayahNumber > toAyah ? ayahNumber : toAyah
+      applyRange(ayahNumber, nextTo)
+    } else {
+      const nextFrom = ayahNumber < fromAyah ? ayahNumber : fromAyah
+      applyRange(nextFrom, ayahNumber)
+    }
+    setPickerTarget(null)
+    setPickerQuery('')
+  }
+
   const handleSurahChange = (nextSurah: number) => {
     const meta = SURAH_INDEX.find((s) => s.number === nextSurah) ?? SURAH_INDEX[0]
+    const nextTo = Math.min(7, meta.ayahs)
     setSurahNumber(nextSurah)
     setFromAyah(1)
-    setToAyah(Math.min(7, meta.ayahs))
+    setToAyah(nextTo)
+    setFromInput('1')
+    setToInput(String(nextTo))
+    setPickerTarget(null)
+    setPickerQuery('')
     clearPreviousResult()
   }
 
@@ -297,7 +519,14 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
       setExportError('متصفحك الحالي لا يدعم تصدير الفيديو داخل المتصفح. جرّب Chrome أو Edge أو Safari حديث.')
       return
     }
-    if (!surahData || surahData.surahNumber !== surahNumber || selectedAyahs.length === 0) {
+    const resolved = resolvePendingRange()
+    const ayahsToExport =
+      surahData && surahData.surahNumber === surahNumber
+        ? surahData.ayahs.filter(
+            (a) => a.numberInSurah >= resolved.from && a.numberInSurah <= resolved.to
+          )
+        : []
+    if (!surahData || surahData.surahNumber !== surahNumber || ayahsToExport.length === 0) {
       onNotify('انتظر لحظة حتى يكتمل تحميل نص السورة المختارة.', 'info')
       return
     }
@@ -318,7 +547,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
         surahEnglishName: surahData.meta.englishName,
         reciterId,
         reciterName: activeReciter.name,
-        ayahs: selectedAyahs,
+        ayahs: ayahsToExport,
         options,
         monitorAudio,
         onMonitorGainRef: (gainNode) => {
@@ -387,10 +616,15 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
 
   const handleReset = () => {
     if (isExporting) return
+    const resetTo = Math.min(7, initialMeta.ayahs)
     setOptions(DEFAULT_DISPLAY_OPTIONS)
     setSurahNumber(safeInitialSurah)
     setFromAyah(1)
-    setToAyah(Math.min(7, initialMeta.ayahs))
+    setToAyah(resetTo)
+    setFromInput('1')
+    setToInput(String(resetTo))
+    setPickerTarget(null)
+    setPickerQuery('')
     clearPreviousResult()
     onNotify('أُعيد ضبط إعدادات الفيديو', 'info')
   }
@@ -471,66 +705,150 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
           ))}
         </select>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <label className="space-y-1">
-            <span className="text-[10.5px] font-medium block" style={{ color: 'var(--text-muted)' }}>
-              من آية
-            </span>
-            <input
-              type="number"
-              min={1}
-              max={activeSurahMeta.ayahs}
-              disabled={isExporting}
-              value={fromAyah}
-              onChange={(e) => {
-                if (e.target.value === '') {
-                  setFromAyah(1)
-                  return
-                }
-                const raw = parseInt(e.target.value, 10)
-                if (Number.isNaN(raw)) return
-                setFromAyah(Math.max(1, Math.min(activeSurahMeta.ayahs, raw)))
-                if (exportResult) setShowResultVideo(false)
-              }}
-              onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-xl px-3 py-2 text-xs font-bold tabular-nums outline-none disabled:opacity-55"
+        <div className="flex flex-col gap-2.5 min-w-0">
+          {(
+            [
+              {
+                key: 'from' as const,
+                label: 'من آية',
+                inputValue: fromInput,
+                committedValue: normalizedFrom,
+                ayahObj: fromAyahObj,
+                disableDec: normalizedFrom <= 1,
+                disableInc: normalizedFrom >= activeSurahMeta.ayahs,
+                pickerLabel: 'اختيار البداية',
+              },
+              {
+                key: 'to' as const,
+                label: 'إلى آية',
+                inputValue: toInput,
+                committedValue: normalizedTo,
+                ayahObj: toAyahObj,
+                disableDec: normalizedTo <= 1,
+                disableInc: normalizedTo >= activeSurahMeta.ayahs,
+                pickerLabel: 'اختيار النهاية',
+              },
+            ]
+          ).map((field) => (
+            <div
+              key={field.key}
+              className="rounded-xl p-2.5 space-y-2 min-w-0"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--text-primary)',
                 border: '1px solid var(--border-subtle)',
               }}
-            />
-          </label>
+            >
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <label
+                  htmlFor={`quran-video-ayah-${field.key}`}
+                  className="text-[11px] font-bold"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {field.label}
+                </label>
+                <button
+                  type="button"
+                  disabled={isExporting || activeSurahAyahs.length === 0}
+                  onClick={() => handleOpenPicker(field.key)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer transition-all hover:brightness-110 active:scale-95 disabled:opacity-45 shrink-0"
+                  style={{
+                    backgroundColor: 'var(--accent-primary-soft)',
+                    color: 'var(--accent-primary)',
+                    border: '1px solid color-mix(in srgb, var(--accent-primary) 28%, transparent)',
+                  }}
+                >
+                  <List className="w-3 h-3 shrink-0" />
+                  <span>{field.pickerLabel}</span>
+                </button>
+              </div>
 
-          <label className="space-y-1">
-            <span className="text-[10.5px] font-medium block" style={{ color: 'var(--text-muted)' }}>
-              إلى آية
-            </span>
-            <input
-              type="number"
-              min={1}
-              max={activeSurahMeta.ayahs}
-              disabled={isExporting}
-              value={toAyah}
-              onChange={(e) => {
-                if (e.target.value === '') {
-                  setToAyah(fromAyah)
-                  return
-                }
-                const raw = parseInt(e.target.value, 10)
-                if (Number.isNaN(raw)) return
-                setToAyah(Math.max(1, Math.min(activeSurahMeta.ayahs, raw)))
-                if (exportResult) setShowResultVideo(false)
-              }}
-              onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-xl px-3 py-2 text-xs font-bold tabular-nums outline-none disabled:opacity-55"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--text-primary)',
-                border: '1px solid var(--border-subtle)',
-              }}
-            />
-          </label>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <button
+                  type="button"
+                  disabled={isExporting || field.disableDec}
+                  onClick={() => handleStepBound(field.key, -1)}
+                  aria-label={`إنقاص رقم ${field.label}`}
+                  className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 cursor-pointer transition-all hover:brightness-110 active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed"
+                  style={{
+                    backgroundColor: 'var(--bg-sunken)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+
+                <input
+                  id={`quran-video-ayah-${field.key}`}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  dir="ltr"
+                  disabled={isExporting}
+                  value={field.inputValue}
+                  placeholder={String(field.committedValue)}
+                  onChange={(e) => {
+                    const cleaned = sanitizeNumericInput(e.target.value)
+                    if (field.key === 'from') setFromInput(cleaned)
+                    else setToInput(cleaned)
+                  }}
+                  onFocus={(e) => handleRangeFocus(e, field.key)}
+                  onMouseUp={(e) => handleRangeMouseUp(e, field.key)}
+                  onBlur={(e) => commitBound(field.key, e.currentTarget.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      commitBound(field.key, e.currentTarget.value)
+                      e.currentTarget.blur()
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault()
+                      handleStepBound(field.key, 1)
+                    } else if (e.key === 'ArrowDown') {
+                      e.preventDefault()
+                      handleStepBound(field.key, -1)
+                    }
+                  }}
+                  aria-label={field.label}
+                  className="flex-1 min-w-0 h-11 rounded-xl px-2 text-center text-base font-bold tabular-nums outline-none transition-colors focus:ring-2 focus:ring-[var(--accent-primary)] disabled:opacity-55"
+                  style={{
+                    backgroundColor: 'var(--bg-sunken)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                />
+
+                <button
+                  type="button"
+                  disabled={isExporting || field.disableInc}
+                  onClick={() => handleStepBound(field.key, 1)}
+                  aria-label={`زيادة رقم ${field.label}`}
+                  className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 cursor-pointer transition-all hover:brightness-110 active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed"
+                  style={{
+                    backgroundColor: 'var(--bg-sunken)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+
+              {field.ayahObj && (
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => handleOpenPicker(field.key)}
+                  className="w-full text-right text-[11.5px] font-quran truncate px-1 pt-0.5 cursor-pointer hover:opacity-100 opacity-85 transition-opacity disabled:opacity-45"
+                  style={{ color: 'var(--text-muted)' }}
+                  title="اضغط لاختيار آية أخرى من القائمة"
+                >
+                  ﴿ {getAyahSnippet(surahNumber, field.ayahObj.numberInSurah, field.ayahObj.text, 7)} ﴾
+                </button>
+              )}
+            </div>
+          ))}
         </div>
 
         {/* Quick range helpers */}
@@ -555,11 +873,18 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                 type="button"
                 disabled={isExporting}
                 onClick={() => {
-                  setFromAyah(preset.from)
-                  setToAyah(preset.to)
-                  if (exportResult) setShowResultVideo(false)
+                  const base = resolvePendingRange().from
+                  if (preset.id === 'full') {
+                    applyRange(1, activeSurahMeta.ayahs)
+                  } else if (preset.id === 'one') {
+                    applyRange(base, base)
+                  } else if (preset.id === 'five') {
+                    applyRange(base, Math.min(activeSurahMeta.ayahs, base + 4))
+                  } else {
+                    applyRange(base, Math.min(activeSurahMeta.ayahs, base + 9))
+                  }
                 }}
-                className="py-1.5 px-1 rounded-lg text-[10px] font-semibold cursor-pointer transition-all truncate disabled:opacity-50"
+                className="py-2 px-1 rounded-lg text-[10px] font-semibold cursor-pointer transition-all truncate disabled:opacity-50"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
                   color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
@@ -1236,6 +1561,180 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
           </div>
         )}
       </footer>
+
+      {/* Visual Searchable Ayah Picker Sheet (Mobile Bottom Sheet / Desktop Dialog) */}
+      {pickerTarget && (
+        <div
+          className="fixed inset-0 z-[120] bg-black/72 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
+          onClick={() => {
+            setPickerTarget(null)
+            setPickerQuery('')
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={pickerTarget === 'from' ? 'اختر آية البداية' : 'اختر آية النهاية'}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-lg max-h-[82dvh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden animate-slide-up"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border-strong)',
+              boxShadow: 'var(--shadow-float)',
+            }}
+          >
+            {/* Header */}
+            <div
+              className="shrink-0 px-4 py-3 flex items-center justify-between gap-2 border-b"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="min-w-0">
+                <h3
+                  className="text-sm font-bold leading-snug truncate"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {pickerTarget === 'from' ? 'اختر آية البداية' : 'اختر آية النهاية'} ·{' '}
+                  {activeSurahMeta.name}
+                </h3>
+                <p className="text-[10.5px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  اضغط على الآية للاختيار المباشر ({toArabicDigits(activeSurahMeta.ayahs)} آية)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPickerTarget(null)
+                  setPickerQuery('')
+                }}
+                aria-label="إغلاق منتقي الآيات"
+                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 cursor-pointer transition-colors hover:brightness-110"
+                style={{
+                  backgroundColor: 'var(--bg-sunken)',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Search Input */}
+            <div
+              className="shrink-0 px-4 py-2.5 border-b"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              <div
+                className="flex items-center gap-2 px-3 h-10 rounded-xl"
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+                <input
+                  ref={pickerSearchInputRef}
+                  type="text"
+                  value={pickerQuery}
+                  onChange={(e) => setPickerQuery(e.target.value)}
+                  placeholder="ابحث برقم الآية (مثل ٥ أو 5) أو بكلمة من نصها..."
+                  className="flex-1 min-w-0 bg-transparent text-xs outline-none"
+                  style={{ color: 'var(--text-primary)' }}
+                />
+                {pickerQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickerQuery('')
+                      pickerSearchInputRef.current?.focus()
+                    }}
+                    aria-label="مسح البحث"
+                    className="p-1 rounded-md cursor-pointer"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Scrollable Ayah List */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] space-y-1.5">
+              {filteredPickerAyahs.length === 0 ? (
+                <div
+                  className="py-10 px-4 text-center text-xs"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  لا توجد آية مطابقة للبحث «{pickerQuery}».
+                </div>
+              ) : (
+                filteredPickerAyahs.map((ayah) => {
+                  const isTargetActive =
+                    pickerTarget === 'from'
+                      ? ayah.numberInSurah === normalizedFrom
+                      : ayah.numberInSurah === normalizedTo
+                  const inSelectedRange =
+                    ayah.numberInSurah >= normalizedFrom && ayah.numberInSurah <= normalizedTo
+                  return (
+                    <button
+                      key={ayah.numberInSurah}
+                      ref={isTargetActive ? activePickerItemRef : undefined}
+                      type="button"
+                      onClick={() => handleSelectFromPicker(ayah.numberInSurah)}
+                      className="w-full px-3 py-2.5 rounded-xl flex items-center gap-3 text-right cursor-pointer transition-all hover:brightness-110 active:scale-[0.99]"
+                      style={{
+                        backgroundColor: isTargetActive
+                          ? 'var(--accent-primary-soft)'
+                          : inSelectedRange
+                            ? 'color-mix(in srgb, var(--accent-secondary-soft) 65%, var(--bg-sunken))'
+                            : 'var(--bg-sunken)',
+                        border: isTargetActive
+                          ? '1.5px solid var(--accent-primary)'
+                          : inSelectedRange
+                            ? '1px solid color-mix(in srgb, var(--accent-secondary) 32%, transparent)'
+                            : '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <span
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold tabular-nums shrink-0"
+                        style={{
+                          backgroundColor: isTargetActive
+                            ? 'var(--accent-primary)'
+                            : 'var(--bg-elevated)',
+                          color: isTargetActive
+                            ? 'var(--accent-primary-ink)'
+                            : 'var(--accent-primary)',
+                          border: isTargetActive
+                            ? 'none'
+                            : '1px solid var(--border-strong)',
+                        }}
+                      >
+                        {toArabicDigits(ayah.numberInSurah)}
+                      </span>
+                      <span
+                        className="flex-1 min-w-0 font-quran text-[15px] leading-relaxed truncate"
+                        style={{
+                          color: isTargetActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+                        }}
+                      >
+                        {getAyahSnippet(surahNumber, ayah.numberInSurah, ayah.text, 11)}
+                      </span>
+                      {isTargetActive && (
+                        <Check
+                          className="w-4 h-4 shrink-0 stroke-[2.5]"
+                          style={{ color: 'var(--accent-primary)' }}
+                        />
+                      )}
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
