@@ -108,11 +108,11 @@ export interface ReaderSettings {
   readingMode: ReadingMode
 }
 
-export type QuoteTemplate = 'dark' | 'paper' | 'gradient' | 'lunar' | 'verify'
+export type QuoteTemplate = 'dark' | 'paper' | 'gradient' | 'lunar' | 'minimal' | 'glass' | 'verify'
 export type QuoteFormat = 'square' | 'portrait' | 'landscape' | 'story'
 export type QuoteAccent = 'gold' | 'emerald' | 'terracotta' | 'sapphire' | 'rose'
-export type QuoteFrameStyle = 'geometric' | 'arch' | 'editorial' | 'manuscript'
-export type QuoteFontFamily = 'amiri' | 'scheherazade' | 'quran' | 'ibm'
+export type QuoteFrameStyle = 'none' | 'thin' | 'geometric' | 'arch' | 'editorial' | 'manuscript'
+export type QuoteFontFamily = 'quran' | 'amiri' | 'naskh' | 'ruqaa' | 'ibm' | 'scheherazade'
 export type QuoteBgPreset =
   | 'template-default'
   | 'midnight-gold'
@@ -124,6 +124,8 @@ export type QuoteBgPreset =
   | 'sage-mist'
   | 'aurora-plum'
   | 'amber-glow'
+  | 'pure-ivory'
+  | 'mist-slate'
 export type QuoteTextAlign = 'right' | 'center' | 'left'
 
 export interface QuoteCardConfig {
@@ -144,9 +146,11 @@ export interface QuoteCardConfig {
   accent: QuoteAccent
   frameStyle?: QuoteFrameStyle
   fontFamily?: QuoteFontFamily
+  customBgColor?: string
   customTextColor?: string
   customAccentColor?: string
   fontSize: number
+  lineHeightMultiplier?: number
   textAlign: QuoteTextAlign
   showOrnament: boolean
   showQuoteMarks: boolean

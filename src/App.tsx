@@ -504,16 +504,18 @@ export function App() {
               </div>
             </header>
 
-            {/* Main Content Canvas (full-bleed for cosmic network, spacious full-width container for other views) */}
+            {/* Main Content Canvas (full-bleed for cosmic network & card studio, spacious full-width container for other views) */}
             <main
               className={
-                activeSection === 'isnad'
+                activeSection === 'isnad' || activeSection === 'studio'
                   ? 'flex-1 w-full max-w-none px-0 pt-0 overflow-x-clip'
                   : 'flex-1 w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 overflow-x-clip'
               }
             >
-              {/* Dynamic Contextual Smart Reminder Bar (hidden on full-screen cosmic network) */}
-              {activeSection !== 'isnad' && <SmartReminderBar onNavigate={switchSection} />}
+              {/* Dynamic Contextual Smart Reminder Bar (hidden on full-screen cosmic network & studio) */}
+              {activeSection !== 'isnad' && activeSection !== 'studio' && (
+                <SmartReminderBar onNavigate={switchSection} />
+              )}
 
               {activeSection === 'home' && (
                 <LunarHomeView

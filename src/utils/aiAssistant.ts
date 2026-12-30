@@ -215,7 +215,7 @@ function generateSmartDemoReply(userPrompt: string, actions: AiActionLink[]): st
   if (lower.includes('منشور') || lower.includes('إكس') || lower.includes('فيسبوك') || lower.includes('صُغ') || lower.includes('فيس')) {
     const body = snippet
       ? `«${snippet.slice(0, 200)}${snippet.length > 200 ? '...' : ''}»`
-      : `«ليس الصمت عجزاً عن الكلام، بل هو تربية النفس على ألا تنطق إلا بما يُضيء معنىً أو يُصلح وهماً.»`
+      : `«أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ»`
     return [
       `### مسودة منشور موثّق (فيسبوك / إكس)`,
       ``,
