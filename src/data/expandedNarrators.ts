@@ -1,12 +1,12 @@
-import type { NetworkNarrator, SixBookId } from './hadithNetworkLoader'
+import type { NetworkNarrator, HadithBookId } from './hadithNetworkLoader'
 
 export interface ExtendedNarratorRecord extends NetworkNarrator {
   /** Historical approximate total narrations (used for proportional cosmic star radius & glow) */
   narrationCount: number
-  /** Arabic isnad search terms to match real hadiths in Six Books CDN JSON */
+  /** Arabic isnad search terms to match real hadiths in Nine Books JSON */
   searchTerms?: string[]
   /** Direct book gateways this narrator connects into (for layer 6 sheikhs & major hubs) */
-  bookGateways?: SixBookId[]
+  bookGateways?: HadithBookId[]
 }
 
 /**
@@ -15,7 +15,7 @@ export interface ExtendedNarratorRecord extends NetworkNarrator {
  */
 export const CORE_NARRATOR_ENRICHMENT: Record<
   string,
-  { narrationCount: number; searchTerms?: string[]; bookGateways?: SixBookId[] }
+  { narrationCount: number; searchTerms?: string[]; bookGateways?: HadithBookId[] }
 > = {
   prophet: { narrationCount: 34000, searchTerms: ['رسول الله', 'النبي'] },
   // Layer 1 — المكثرون من الصحابة وأعيانهم (counts approximate classic Musnad/Sahih totals)
@@ -94,7 +94,7 @@ export const CORE_NARRATOR_ENRICHMENT: Record<
   abdullah_mubarak: { narrationCount: 620, searchTerms: ['عبد الله بن المبارك', 'ابن المبارك'] },
   ibn_wahb: { narrationCount: 710, searchTerms: ['ابن وهب'] },
 
-  // Layer 6 — شيوخ الأئمة الستة
+  // Layer 6 — شيوخ الأئمة
   qutaybah: { narrationCount: 860, searchTerms: ['قتيبة بن سعيد', 'قتيبة'], bookGateways: ['bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai'] },
   ibn_abishaiba: { narrationCount: 920, searchTerms: ['ابن ابي شيبة', 'ابو بكر بن ابي شيبة'], bookGateways: ['muslim', 'abudawud', 'ibnmajah'] },
   ahmad: { narrationCount: 1100, searchTerms: ['احمد بن حنبل', 'احمد'], bookGateways: ['bukhari', 'muslim', 'abudawud'] },
@@ -120,7 +120,7 @@ type NarratorTuple = [
   era: string,
   count: number,
   teachers: string[],
-  books?: SixBookId[],
+  books?: HadithBookId[],
   searchTerms?: string[],
 ]
 
@@ -128,7 +128,7 @@ type NarratorTuple = [
  * 180+ additional historically authentic narrators spanning Layers 1..6 across
  * Medina, Mecca, Kufa, Basra, Levant, Egypt, Yemen, Khorasan, Baghdad & Wasit.
  * Combined with the 80 core narrators in `hadithNetwork.json`, this forms a
- * 260+ node cosmic constellation converging into the Six Books gateways.
+ * 260+ node cosmic constellation converging into the Nine Books gateways.
  */
 const EXTRA_TUPLES: NarratorTuple[] = [
   // ── Layer 1: الصحابة رضوان الله عليهم (includes Aisha رضي الله عنها!) ──
@@ -322,7 +322,7 @@ const EXTRA_TUPLES: NarratorTuple[] = [
   ['yahya_saeed_umawi', 'إسماعيل بن علية', 'إسماعيل بن إبراهيم بن علية', 5, 'البصرة', 'ت 193 هـ', 690, ['ayyub_sakhtiyani', 'humayd_tawil', 'yunus_yazid']],
   ['muhammad_bakr', 'محمد بن بكر البرساني', 'محمد بن بكر البرساني', 5, 'البصرة', 'ت 203 هـ', 280, ['ibn_jurayj', 'said_abi_arubah']],
 
-  // ── Layer 6: شيوخ الأئمة الستة (linked into the Six Books portals!) ──
+  // ── Layer 6: شيوخ الأئمة (linked into the Nine Books portals!) ──
   ['muhammad_muthanna', 'محمد بن المثنى (الزمن)', 'محمد بن المثنى العنزي', 6, 'البصرة', 'ت 252 هـ', 820, ['muhammad_jafar_ghundar', 'yahya_qattan', 'abdurrahman_mahdi'], ['bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah'], ['محمد بن المثنى']],
   ['zuhayr_harb', 'زهير بن حرب (أبو خيثمة)', 'أبو خيثمة زهير بن حرب', 6, 'بغداد', 'ت 234 هـ', 790, ['sufyan_uyaynah', 'jarir_abdulhamid', 'waki'], ['bukhari', 'muslim', 'abudawud', 'nasai', 'ibnmajah'], ['زهير بن حرب', 'ابو خيثمة']],
   ['abu_kuraib', 'أبو كريب', 'محمد بن العلاء بن كريب', 6, 'الكوفة', 'ت 248 هـ', 810, ['abu_usama', 'abu_muawiyah', 'abdullah_numayr'], ['bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah'], ['ابو كريب', 'ابي كريب']],
@@ -384,7 +384,7 @@ export const EXPANDED_NARRATORS: ExtendedNarratorRecord[] = EXTRA_TUPLES.map(
       layer === 1
         ? 'صحابي جليل — الصحابة كلهم عدول'
         : layer === 6
-          ? 'ثقة حافظ من شيوخ أئمة الكتب الستة'
+          ? 'ثقة حافظ من شيوخ أئمة الحديث'
           : layer === 5
             ? 'ثقة ثبت إمام من كبار أتباع التابعين'
             : 'ثقة من أعلام رواة الحديث النبوي',
@@ -399,7 +399,7 @@ export const EXPANDED_NARRATORS: ExtendedNarratorRecord[] = EXTRA_TUPLES.map(
               ? 'الرابعة (صغار التابعين)'
               : layer === 5
                 ? 'الخامسة (أتباع التابعين)'
-                : 'السادسة (شيوخ الأئمة الستة)'
+                : 'السادسة (شيوخ الأئمة)'
     } في ${city}.`,
     teachers: teachers.filter((t) => !t.endsWith('_dummy')),
     students: [],

@@ -502,7 +502,7 @@ export async function saveKhatmahPlan(plan: KhatmahPlan | null): Promise<void> {
 }
 
 /* =========================================================
-   Six Books Real Hadith IndexedDB Cache
+   Nine Books Real Hadith IndexedDB Cache
    ========================================================= */
 
 export async function getCachedHadithBook(bookId: string): Promise<CachedHadithBook | undefined> {

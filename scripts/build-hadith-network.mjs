@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 /**
  * Builds a compact, real-data `src/data/hadith-network.json` directly from
- * the complete Six Books JSON files in `raw-hadith-data/`:
- *   bukhari.json, muslim.json, abudawud.json, tirmidhi.json, nasai.json, ibnmajah.json
+ * the Nine Books JSON files in `raw-hadith-data/`:
+ *   bukhari.json, muslim.json, abudawud.json, tirmidhi.json, nasai.json,
+ *   ibnmajah.json, malik.json, ahmed.json, darimi.json
+ *
+ * Also exports compact explorer payloads for `ahmed` and `darimi` to
+ * `public/hadith-data/` (since they are not hosted on fawazahmed0/hadith-api).
  *
  * Usage:
  *   node scripts/build-hadith-network.mjs
@@ -18,15 +22,21 @@ const RAW_DIR = path.join(ROOT, 'raw-hadith-data')
 const SEED_NETWORK_PATH = path.join(ROOT, 'src', 'data', 'hadithNetwork.json')
 const EXPANDED_PATH = path.join(ROOT, 'src', 'data', 'expandedNarrators.ts')
 const OUTPUT_PATH = path.join(ROOT, 'src', 'data', 'hadith-network.json')
+const PUBLIC_EXPLORER_DIR = path.join(ROOT, 'public', 'hadith-data')
 
-const SIX_BOOKS = [
+const NINE_BOOKS = [
   { id: 'bukhari', file: 'bukhari.json', color: '#34D399' },
   { id: 'muslim', file: 'muslim.json', color: '#38BDF8' },
   { id: 'abudawud', file: 'abudawud.json', color: '#F2C94C' },
   { id: 'tirmidhi', file: 'tirmidhi.json', color: '#A78BFA' },
   { id: 'nasai', file: 'nasai.json', color: '#F472B6' },
   { id: 'ibnmajah', file: 'ibnmajah.json', color: '#FB923C' },
+  { id: 'malik', file: 'malik.json', color: '#2DD4BF' },
+  { id: 'ahmed', file: 'ahmed.json', color: '#E879F9' },
+  { id: 'darimi', file: 'darimi.json', color: '#60A5FA' },
 ]
+
+const LOCAL_EXPLORER_BOOK_IDS = new Set(['ahmed', 'darimi'])
 
 const MAX_SAMPLES_PER_NARRATOR = 8
 const MAX_SAMPLES_PER_BOOK = 40
@@ -208,8 +218,8 @@ function loadExpandedData() {
           reliability:
             layer === 1
               ? 'صحابي جليل — الصحابة كلهم عدول'
-              : layer === 6
-                ? 'ثقة حافظ من شيوخ أئمة الكتب الستة'
+                : layer === 6
+                ? 'ثقة حافظ من شيوخ أئمة الحديث'
                 : layer === 5
                   ? 'ثقة ثبت إمام من كبار أتباع التابعين'
                   : 'ثقة من أعلام رواة الحديث النبوي',
@@ -224,7 +234,7 @@ function loadExpandedData() {
                     ? 'صغار التابعين'
                     : layer === 5
                       ? 'أتباع التابعين'
-                      : 'شيوخ الأئمة الستة'
+                      : 'شيوخ الأئمة'
           } في ${city}.`,
           teachers: Array.isArray(teachers) ? teachers.filter((t) => !t.endsWith('_dummy')) : [],
           bookGateways: Array.isArray(bookGateways) ? bookGateways : undefined,
@@ -241,7 +251,7 @@ function loadExpandedData() {
 
 /**
  * Curated disambiguation aliases (normalized Arabic) to ensure high precision
- * when matching Arabic isnads from the Six Books.
+ * when matching Arabic isnads from the Nine Books.
  */
 const STRICT_ALIASES = {
   // Prevent false substring matches for very short or ambiguous names
@@ -468,7 +478,7 @@ function extractIsnadPrefix(normalizedText) {
 
 /**
  * Builds a fast inverted token index: first/key Arabic word -> candidate matchers.
- * Scanning 34,178 hadiths × ~300 narrators runs in ~1–2 seconds!
+ * Scanning 40,800+ hadiths × ~300 narrators runs in ~1–2 seconds!
  */
 function buildFastMatcher(narrators) {
   // Each phrase rule: { narratorId, layer, phrase, tokens, firstToken, length }
@@ -609,7 +619,7 @@ function main() {
     return id
   }
 
-  for (const bookDef of SIX_BOOKS) {
+  for (const bookDef of NINE_BOOKS) {
     const filePath = path.join(RAW_DIR, bookDef.file)
     if (!fs.existsSync(filePath)) {
       console.warn(`⚠️ Missing file: ${filePath}`)
@@ -617,12 +627,41 @@ function main() {
     }
     const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'))
     const chapterMap = new Map()
+    const sections = {}
     for (const ch of raw.chapters ?? []) {
-      chapterMap.set(ch.id, cleanDisplayText(ch.arabic ?? ''))
+      const chTitle = cleanDisplayText(ch.arabic ?? '')
+      chapterMap.set(ch.id, chTitle)
+      if (ch.id > 0 && chTitle) sections[String(ch.id)] = chTitle
     }
-    const hadiths = raw.hadiths ?? []
+    const allRawHadiths = raw.hadiths ?? []
+    const hadiths = allRawHadiths.filter((h) => cleanDisplayText(h.arabic ?? '').length > 0)
     totalHadithsScanned += hadiths.length
     sampleIdsByBook[bookDef.id] = []
+
+    if (LOCAL_EXPLORER_BOOK_IDS.has(bookDef.id)) {
+      fs.mkdirSync(PUBLIC_EXPLORER_DIR, { recursive: true })
+      const explorerPayload = {
+        metadata: {
+          name: raw.metadata?.arabic?.title ?? bookDef.id,
+          sections,
+        },
+        hadiths: hadiths.map((h, i) => {
+          const num = h.idInBook ?? h.id ?? i + 1
+          const entry = {
+            hadithnumber: num,
+            text: cleanDisplayText(h.arabic ?? ''),
+          }
+          if (h.chapterId !== undefined && h.chapterId > 0) {
+            entry.reference = { book: h.chapterId, hadith: num }
+          }
+          return entry
+        }),
+      }
+      const explorerOut = path.join(PUBLIC_EXPLORER_DIR, `${bookDef.id}.json`)
+      fs.writeFileSync(explorerOut, JSON.stringify(explorerPayload))
+      const expMB = (fs.statSync(explorerOut).size / 1024 / 1024).toFixed(2)
+      console.log(`📦 Exported explorer JSON: ${path.relative(ROOT, explorerOut)} (${expMB} MB, ${hadiths.length} hadiths)`)
+    }
 
     // Spread book sample evenly across chapters
     const bookSampleStride = Math.max(1, Math.floor(hadiths.length / MAX_SAMPLES_PER_BOOK))
@@ -817,7 +856,7 @@ function main() {
     )
   }
 
-  // Prophet total real count = total scanned across all 6 books
+  // Prophet total real count = total Arabic entries scanned across all 9 books
   realCountByNarrator.set('prophet', totalHadithsScanned)
   const prophetBooks = {}
   for (const b of booksMeta) prophetBooks[b.id] = b.realCount
@@ -921,7 +960,7 @@ function main() {
   activeNarrators.sort((a, b) => a.layer - b.layer || b.narrationCount - a.narrationCount)
 
   // Print Top 12 real Companions & Top 10 Tabi'un/Imams for verification
-  console.log('\n🏆 Top 12 Companions by REAL count in Six Books:')
+  console.log('\n🏆 Top 12 Companions by REAL count in Nine Books:')
   for (const n of activeNarrators.filter((x) => x.layer === 1).slice(0, 12)) {
     console.log(`   - ${n.shortName.padEnd(20)} : ${n.narrationCount.toLocaleString('en-US')} hadiths`)
   }
@@ -948,12 +987,12 @@ function main() {
   })
 
   const output = {
-    schemaVersion: '3.1-six-books',
+    schemaVersion: '4.0-nine-books',
     generatedAt: new Date().toISOString(),
-    source: 'دواوين الكتب الستة المسندة (raw-hadith-data)',
-    title: 'شبكة الأحاديث والرواة الكبرى — الكتب الستة المسندة',
+    source: 'دواوين الكتب التسعة المسندة (raw-hadith-data)',
+    title: 'شبكة الأحاديث والرواة الكبرى — الكتب التسعة المسندة',
     description:
-      'أسانيد ومرويات مستخرجة من دواوين الكتب الستة: صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، وسنن ابن ماجه — مع التمييز المنهجي بين الصحيحين والسنن الأربعة.',
+      'أسانيد ومرويات مستخرجة من دواوين الكتب التسعة: صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، موطأ مالك، مسند الإمام أحمد (مقتطف 1,374 حديثاً حالياً)، وسنن الدارمي — مع التمييز المنهجي بين الصحيحين والسنن والمسانيد.',
     totalHadithsScanned,
     totalNarratorsMatched: matchedCount,
     layers: seed.layers,

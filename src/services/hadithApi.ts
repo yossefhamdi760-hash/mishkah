@@ -5,99 +5,146 @@ import {
   type CachedHadithBook,
   type RealHadithEntry,
 } from '../db/database'
-import type { SixBookId } from '../data/hadithNetworkLoader'
+import type { HadithBookId } from '../data/hadithNetworkLoader'
 import { normalizeArabic } from '../utils/arabicNormalize'
 
 export interface HadithBookSource {
-  id: SixBookId
+  id: HadithBookId
   edition: string
   url: string
+  sourceType: 'cdn' | 'local'
   arabicName: string
   shortName: string
   author: string
   deathYear: string
   color: string
   approxCount: number
+  isPartial?: boolean
 }
 
 const CDN_BASE = 'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions'
+const LOCAL_BASE = `${import.meta.env.BASE_URL}hadith-data`
 
-export const SIX_BOOK_SOURCES: HadithBookSource[] = [
+export const HADITH_BOOK_SOURCES: HadithBookSource[] = [
   {
     id: 'bukhari',
     edition: 'ara-bukhari',
     url: `${CDN_BASE}/ara-bukhari.min.json`,
+    sourceType: 'cdn',
     arabicName: 'صحيح البخاري',
     shortName: 'البخاري',
     author: 'الإمام محمد بن إسماعيل البخاري',
     deathYear: '256 هـ',
     color: '#34D399',
-    approxCount: 7589,
+    approxCount: 7277,
   },
   {
     id: 'muslim',
     edition: 'ara-muslim',
     url: `${CDN_BASE}/ara-muslim.min.json`,
+    sourceType: 'cdn',
     arabicName: 'صحيح مسلم',
     shortName: 'مسلم',
     author: 'الإمام مسلم بن الحجاج النيسابوري',
     deathYear: '261 هـ',
     color: '#38BDF8',
-    approxCount: 7563,
+    approxCount: 7459,
   },
   {
     id: 'abudawud',
     edition: 'ara-abudawud',
     url: `${CDN_BASE}/ara-abudawud.min.json`,
+    sourceType: 'cdn',
     arabicName: 'سنن أبي داود',
     shortName: 'أبو داود',
     author: 'الإمام سليمان بن الأشعث السجستاني',
     deathYear: '275 هـ',
     color: '#F2C94C',
-    approxCount: 5274,
+    approxCount: 5276,
   },
   {
     id: 'tirmidhi',
     edition: 'ara-tirmidhi',
     url: `${CDN_BASE}/ara-tirmidhi.min.json`,
+    sourceType: 'cdn',
     arabicName: 'جامع الترمذي',
     shortName: 'الترمذي',
     author: 'الإمام محمد بن عيسى الترمذي',
     deathYear: '279 هـ',
     color: '#A78BFA',
-    approxCount: 3998,
+    approxCount: 4053,
   },
   {
     id: 'nasai',
     edition: 'ara-nasai',
     url: `${CDN_BASE}/ara-nasai.min.json`,
+    sourceType: 'cdn',
     arabicName: 'سنن النسائي',
     shortName: 'النسائي',
     author: 'الإمام أحمد بن شعيب النسائي',
     deathYear: '303 هـ',
     color: '#F472B6',
-    approxCount: 5765,
+    approxCount: 5768,
   },
   {
     id: 'ibnmajah',
     edition: 'ara-ibnmajah',
     url: `${CDN_BASE}/ara-ibnmajah.min.json`,
+    sourceType: 'cdn',
     arabicName: 'سنن ابن ماجه',
     shortName: 'ابن ماجه',
     author: 'الإمام محمد بن يزيد بن ماجه القزويني',
     deathYear: '273 هـ',
     color: '#FB923C',
-    approxCount: 4343,
+    approxCount: 4345,
+  },
+  {
+    id: 'malik',
+    edition: 'ara-malik',
+    url: `${CDN_BASE}/ara-malik.min.json`,
+    sourceType: 'cdn',
+    arabicName: 'موطأ مالك',
+    shortName: 'موطأ مالك',
+    author: 'الإمام مالك بن أنس الأصبحي',
+    deathYear: '179 هـ',
+    color: '#2DD4BF',
+    approxCount: 1860,
+  },
+  {
+    id: 'ahmed',
+    edition: 'local-ahmed',
+    url: `${LOCAL_BASE}/ahmed.json`,
+    sourceType: 'local',
+    arabicName: 'مسند الإمام أحمد',
+    shortName: 'مسند أحمد',
+    author: 'الإمام أحمد بن محمد بن حنبل الشيباني',
+    deathYear: '241 هـ',
+    color: '#E879F9',
+    approxCount: 1374,
+    isPartial: true,
+  },
+  {
+    id: 'darimi',
+    edition: 'local-darimi',
+    url: `${LOCAL_BASE}/darimi.json`,
+    sourceType: 'local',
+    arabicName: 'سنن الدارمي',
+    shortName: 'الدارمي',
+    author: 'الإمام عبد الله بن عبد الرحمن الدارمي',
+    deathYear: '255 هـ',
+    color: '#60A5FA',
+    approxCount: 3406,
   },
 ]
 
-export const SIX_BOOK_SOURCE_MAP: Record<SixBookId, HadithBookSource> = SIX_BOOK_SOURCES.reduce(
-  (acc, item) => {
-    acc[item.id] = item
-    return acc
-  },
-  {} as Record<SixBookId, HadithBookSource>
-)
+export const HADITH_BOOK_SOURCE_MAP: Record<HadithBookId, HadithBookSource> =
+  HADITH_BOOK_SOURCES.reduce(
+    (acc, item) => {
+      acc[item.id] = item
+      return acc
+    },
+    {} as Record<HadithBookId, HadithBookSource>
+  )
 
 interface RawFawazHadith {
   hadithnumber?: number
@@ -116,12 +163,12 @@ interface RawFawazResponse {
 }
 
 export interface LoadedHadithBookResult extends CachedHadithBook {
-  bookId: SixBookId
+  bookId: HadithBookId
   fromCache: boolean
 }
 
 export interface RealHadithMatch {
-  bookId: SixBookId
+  bookId: HadithBookId
   bookName: string
   bookShortName: string
   bookColor: string
@@ -129,11 +176,11 @@ export interface RealHadithMatch {
 }
 
 // Fast in-memory cache (avoids re-reading IndexedDB on every narrator click)
-const memoryBookCache = new Map<SixBookId, CachedHadithBook>()
-const memoryNormIndex = new Map<SixBookId, string[]>()
-const inflightFetches = new Map<SixBookId, Promise<LoadedHadithBookResult>>()
+const memoryBookCache = new Map<HadithBookId, CachedHadithBook>()
+const memoryNormIndex = new Map<HadithBookId, string[]>()
+const inflightFetches = new Map<HadithBookId, Promise<LoadedHadithBookResult>>()
 
-function buildNormIndex(bookId: SixBookId, hadiths: RealHadithEntry[]): string[] {
+function buildNormIndex(bookId: HadithBookId, hadiths: RealHadithEntry[]): string[] {
   const cached = memoryNormIndex.get(bookId)
   if (cached && cached.length === hadiths.length) return cached
   const norm = hadiths.map((h) => normalizeArabic(h.text))
@@ -200,14 +247,14 @@ function pickBestGrade(grades?: Array<{ name?: string; grade?: string }>): strin
   return `حكم ${grader}: ${label}`
 }
 
-export async function getCachedSixBookIds(): Promise<SixBookId[]> {
-  const validIds = new Set<string>(SIX_BOOK_SOURCES.map((s) => s.id))
+export async function getCachedHadithBookIdsList(): Promise<HadithBookId[]> {
+  const validIds = new Set<string>(HADITH_BOOK_SOURCES.map((s) => s.id))
   const inMemory = Array.from(memoryBookCache.keys())
   try {
     const dbKeys = await getCachedHadithBookIds()
-    const merged = new Set<SixBookId>(inMemory)
+    const merged = new Set<HadithBookId>(inMemory)
     for (const k of dbKeys) {
-      if (validIds.has(k)) merged.add(k as SixBookId)
+      if (validIds.has(k)) merged.add(k as HadithBookId)
     }
     return Array.from(merged)
   } catch {
@@ -215,19 +262,20 @@ export async function getCachedSixBookIds(): Promise<SixBookId[]> {
   }
 }
 
-export function getLoadedBookFromMemory(bookId: SixBookId): CachedHadithBook | null {
+export function getLoadedBookFromMemory(bookId: HadithBookId): CachedHadithBook | null {
   return memoryBookCache.get(bookId) ?? null
 }
 
 /**
- * Fetches a complete Arabic book from IndexedDB cache or jsDelivr CDN (fawazahmed0/hadith-api).
+ * Fetches an Arabic book from IndexedDB cache, jsDelivr CDN (fawazahmed0/hadith-api),
+ * or bundled local JSON (`/hadith-data/{bookId}.json` for Ahmad & Darimi).
  * Deduplicates concurrent calls for the same book.
  */
-export async function fetchSixBookHadiths(
-  bookId: SixBookId,
+export async function fetchHadithBook(
+  bookId: HadithBookId,
   options?: { forceRefresh?: boolean; signal?: AbortSignal }
 ): Promise<LoadedHadithBookResult> {
-  const source = SIX_BOOK_SOURCE_MAP[bookId]
+  const source = HADITH_BOOK_SOURCE_MAP[bookId]
   if (!options?.forceRefresh) {
     const mem = memoryBookCache.get(bookId)
     if (mem && mem.hadiths.length > 0) {
@@ -318,7 +366,7 @@ export async function fetchSixBookHadiths(
  * Uses cached normalized Arabic strings for instant sub-15ms search across 7,500+ hadiths.
  */
 export function searchRealHadithsInBook(
-  bookId: SixBookId,
+  bookId: HadithBookId,
   hadiths: RealHadithEntry[],
   query: string,
   options?: { limit?: number; sectionNumber?: number | null }
@@ -365,7 +413,7 @@ export function searchRealHadithsInBook(
  * Returns both total matched count and paginated preview list.
  */
 export function matchHadithsForNarrator(
-  bookId: SixBookId,
+  bookId: HadithBookId,
   hadiths: RealHadithEntry[],
   searchTerms: string[],
   extraFilterQuery = '',
@@ -405,7 +453,7 @@ export function matchHadithsForNarrator(
 
 /**
  * Builds clean search aliases for a narrator so clicking any node in the cosmic map
- * matches authentic Arabic isnad mentions in the Six Books.
+ * matches authentic Arabic isnad mentions in the Nine Books.
  */
 export function buildNarratorSearchTerms(
   name: string,

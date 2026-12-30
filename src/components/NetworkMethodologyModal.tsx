@@ -106,12 +106,17 @@ export const NetworkMethodologyModal: React.FC<NetworkMethodologyModalProps> = (
           <section className="rounded-2xl p-4 bg-white/[0.03] border border-white/[0.08] space-y-1.5">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-[#F2C94C] shrink-0" />
-              <span>أولاً: مصدر البيانات (الكتب الستة)</span>
+              <span>أولاً: مصدر البيانات (الكتب التسعة)</span>
             </h3>
             <p>
-              تعتمد «شبكة الأحاديث والرواة» ومستكشف الكتب على نصوص دواوين الكتب الستة المسندة من قواعد بيانات حديثية مفتوحة:
-              <strong className="text-slate-100"> صحيح البخاري، وصحيح مسلم، وسنن أبي داود، وجامع الترمذي، وسنن النسائي (المجتبى)، وسنن ابن ماجه</strong>.
-              وتُعرض الأسانيد والمتون كما وردت في أصول النسخ الرقمية.
+              تعتمد «شبكة الأحاديث والرواة» ومستكشف الكتب على نصوص دواوين الكتب التسعة المسندة:
+              <strong className="text-slate-100">
+                {' '}صحيح البخاري، وصحيح مسلم، وسنن أبي داود، وجامع الترمذي، وسنن النسائي (المجتبى)، وسنن ابن ماجه، وموطأ مالك، ومسند الإمام أحمد، وسنن الدارمي
+              </strong>
+              . وتُعرض الأسانيد والمتون كما وردت في أصول النسخ الرقمية.
+            </p>
+            <p className="text-[11.5px] text-slate-400 pt-1">
+              ملاحظة توثيقية: النسخة المحلية المفهرسة من مسند الإمام أحمد تحتوي حالياً على <strong className="text-slate-200">1,374 حديثاً</strong> (مقتطف أولي وليس كامل المسند)، كما أن موطأ مالك يضم <strong className="text-slate-200">1,860 نصاً عربياً</strong> مفهرساً من أصل ملف المصدر.
             </p>
           </section>
 
@@ -122,7 +127,7 @@ export const NetworkMethodologyModal: React.FC<NetworkMethodologyModalProps> = (
               <span>ثانياً: آلية استخراج الروابط بين الرواة</span>
             </h3>
             <p>
-              تُستخلص مسارات الرواية وأعداد المرويات برمجياً عبر فحص صدور الأسانيد العربية بعد تطبيع الحروف وتجريد التشكيل، ثم مطابقة أسماء الرواة وفق معجم مضبوط لتجنب التداخل بين الأسماء والكُنى المتشابهة، وبناء الروابط من الشيخ إلى التلميذ انتهاءً بالصحابي وبوابات الكتب الستة.
+              تُستخلص مسارات الرواية وأعداد المرويات برمجياً عبر فحص صدور الأسانيد العربية بعد تطبيع الحروف وتجريد التشكيل، ثم مطابقة أسماء الرواة وفق معجم مضبوط لتجنب التداخل بين الأسماء والكُنى المتشابهة، وبناء الروابط من الشيخ إلى التلميذ انتهاءً بالصحابي وبوابات الكتب التسعة.
             </p>
             <p className="text-[11.5px] text-slate-400 pt-1">
               ونظراً لطبيعة الاستخراج الآلي في بعض الكُنى المشتركة أو الأسانيد المختصرة (مثل التحويل بـ «ح» أو إهمال اسم الأب)، فإن هذه الأرقام والمسارات أداةُ استكشافٍ بصريةٍ ومعرفيةٍ ولا تُغني عن كتب التراجم والأطراف والتحف المحققة.
@@ -133,7 +138,7 @@ export const NetworkMethodologyModal: React.FC<NetworkMethodologyModalProps> = (
           <section className="rounded-2xl p-4 bg-white/[0.03] border border-white/[0.08] space-y-2.5">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-[#34D399] shrink-0" />
-              <span>ثالثاً: الفرق المنهجي بين الصحيحين والسنن الأربعة</span>
+              <span>ثالثاً: الفرق المنهجي بين الصحيحين والسنن والمسانيد</span>
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div className="rounded-xl p-3 bg-[#34D399]/10 border border-[#34D399]/25 space-y-1">
@@ -149,10 +154,10 @@ export const NetworkMethodologyModal: React.FC<NetworkMethodologyModalProps> = (
               <div className="rounded-xl p-3 bg-slate-500/10 border border-slate-400/25 space-y-1">
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200">
                   <AlertCircle className="w-3.5 h-3.5 text-[#FDBA74]" />
-                  <span>السنن الأربعة</span>
+                  <span>السنن والمسانيد والموطأ (7 كتب)</span>
                 </div>
                 <p className="text-[11.5px] leading-relaxed text-slate-300">
-                  أبو داود والترمذي والنسائي وابن ماجه تجمع بين الصحيح والحسن والضعيف. يُعرض حكم الإمام المصنِّف أو المحدِّث إن وجد صريحاً وموثّقاً ومُنسَباً إليه، وإلا عُرضت حصراً بشارة{' '}
+                  أبو داود والترمذي والنسائي وابن ماجه وموطأ مالك ومسند أحمد وسنن الدارمي تجمع بين الصحيح والحسن والضعيف. يُعرض حكم الإمام المصنِّف أو المحدِّث إن وجد صريحاً وموثّقاً ومُنسَباً إليه، وإلا عُرضت حصراً بشارة{' '}
                   <strong className="text-slate-100">«حديث مُسند — يُراجع حكمه»</strong> دون الجزم بالصحة.
                 </p>
               </div>

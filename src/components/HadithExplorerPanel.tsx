@@ -16,19 +16,20 @@ import {
   X,
 } from 'lucide-react'
 import type { RealHadithEntry } from '../db/database'
-import type { SixBookId } from '../data/hadithNetworkLoader'
+import type { HadithBookId } from '../data/hadithNetworkLoader'
 import {
-  fetchSixBookHadiths,
-  getCachedSixBookIds,
+  fetchHadithBook,
+  getCachedHadithBookIdsList,
   getLoadedBookFromMemory,
+  HADITH_BOOK_SOURCE_MAP,
+  HADITH_BOOK_SOURCES,
   searchRealHadithsInBook,
-  SIX_BOOK_SOURCE_MAP,
-  SIX_BOOK_SOURCES,
 } from '../services/hadithApi'
 import type { AiLaunchPayload, StudioLaunchPayload } from '../types'
 import {
   classifyHadithStatus,
   COLLECTION_SCOPE_OPTIONS,
+  getBookShortGroupLabel,
   isSahihaynBook,
   matchesCollectionScope,
   SAHIHAYN_METHOD_NOTE,
@@ -37,13 +38,13 @@ import {
 } from '../utils/hadithScholarship'
 
 interface HadithExplorerPanelProps {
-  initialBookId?: SixBookId
+  initialBookId?: HadithBookId
   initialQuery?: string
   initialCollectionScope?: BookCollectionScope
   onOpenStudio: (payload: StudioLaunchPayload) => void
   onOpenAi: (payload: AiLaunchPayload) => void
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void
-  onBookLoaded?: (bookId: SixBookId, totalCount: number) => void
+  onBookLoaded?: (bookId: HadithBookId, totalCount: number) => void
   onOpenMethodology?: () => void
 }
 
@@ -60,16 +61,16 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
   onOpenMethodology,
 }) => {
   const [collectionScope, setCollectionScope] = useState<BookCollectionScope>(initialCollectionScope)
-  const [activeBookId, setActiveBookId] = useState<SixBookId>(() =>
+  const [activeBookId, setActiveBookId] = useState<HadithBookId>(() =>
     matchesCollectionScope(initialBookId, initialCollectionScope)
       ? initialBookId
       : initialCollectionScope === 'sunan'
         ? 'abudawud'
         : 'bukhari'
   )
-  const [cachedIds, setCachedIds] = useState<Set<SixBookId>>(() => new Set())
+  const [cachedIds, setCachedIds] = useState<Set<HadithBookId>>(() => new Set())
   const [bookData, setBookData] = useState<{
-    bookId: SixBookId
+    bookId: HadithBookId
     hadiths: RealHadithEntry[]
     sections: Record<string, string>
     totalCount: number
@@ -101,14 +102,14 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
   }, [initialBookId])
 
   const visibleBooks = useMemo(
-    () => SIX_BOOK_SOURCES.filter((b) => matchesCollectionScope(b.id, collectionScope)),
+    () => HADITH_BOOK_SOURCES.filter((b) => matchesCollectionScope(b.id, collectionScope)),
     [collectionScope]
   )
 
   const handleScopeChange = (nextScope: BookCollectionScope) => {
     setCollectionScope(nextScope)
     if (!matchesCollectionScope(activeBookId, nextScope)) {
-      const first = SIX_BOOK_SOURCES.find((b) => matchesCollectionScope(b.id, nextScope))
+      const first = HADITH_BOOK_SOURCES.find((b) => matchesCollectionScope(b.id, nextScope))
       if (first) {
         setActiveBookId(first.id)
         setVisibleCount(PAGE_STEP)
@@ -122,7 +123,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
 
   useEffect(() => {
     let mounted = true
-    void getCachedSixBookIds().then((ids) => {
+    void getCachedHadithBookIdsList().then((ids) => {
       if (mounted) setCachedIds(new Set(ids))
     })
     return () => {
@@ -131,11 +132,11 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
   }, [])
 
   const loadBook = useCallback(
-    async (bookId: SixBookId, forceRefresh = false) => {
+    async (bookId: HadithBookId, forceRefresh = false) => {
       setLoading(true)
       setErrorMsg(null)
       try {
-        const res = await fetchSixBookHadiths(bookId, { forceRefresh })
+        const res = await fetchHadithBook(bookId, { forceRefresh })
         setBookData({
           bookId: res.bookId,
           hadiths: res.hadiths,
@@ -175,7 +176,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
     void loadBook(activeBookId)
   }, [activeBookId, bookData?.bookId, bookData?.hadiths.length, loadBook])
 
-  const activeSource = SIX_BOOK_SOURCE_MAP[activeBookId]
+  const activeSource = HADITH_BOOK_SOURCE_MAP[activeBookId]
 
   const sectionOptions = useMemo(() => {
     if (!bookData || bookData.bookId !== activeBookId) return []
@@ -207,7 +208,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      {/* Smart Scholarly Collection Filter: Sahihayn vs Four Sunan vs All Six Books */}
+      {/* Smart Scholarly Collection Filter: Sahihayn vs Sunan & Masanid vs All Nine Books */}
       <div
         className="surface-card rounded-2xl p-2.5 sm:p-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5"
         style={{ border: '1px solid var(--border-subtle)' }}
@@ -276,9 +277,9 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
         className={`grid gap-2 ${
           visibleBooks.length === 2
             ? 'grid-cols-2 max-w-xl'
-            : visibleBooks.length === 4
-              ? 'grid-cols-2 sm:grid-cols-4'
-              : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+            : visibleBooks.length === 7
+              ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+              : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
         }`}
       >
         {visibleBooks.map((book) => {
@@ -320,7 +321,8 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                     color: sahihBook ? '#34D399' : 'var(--text-muted)',
                   }}
                 >
-                  {sahihBook ? 'من الصحيحين' : 'من السنن'}
+                  {getBookShortGroupLabel(book.id)}
+                  {book.isPartial ? ' · جزئي' : ''}
                 </span>
               </div>
               <div className="text-[10px] leading-snug" style={{ color: 'var(--text-muted)' }}>
@@ -375,7 +377,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                   ) : (
                     <>
                       <AlertCircle className="w-3 h-3 opacity-80" />
-                      <span>من السنن الأربعة</span>
+                      <span>من السنن والمسانيد</span>
                     </>
                   )}
                 </span>
@@ -383,8 +385,10 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
               <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
                 {activeSource.author}
                 {bookData && bookData.bookId === activeBookId
-                  ? ` · ${bookData.totalCount.toLocaleString('en-US')} حديث مُسند`
-                  : ''}
+                  ? ` · ${bookData.totalCount.toLocaleString('en-US')} حديث مُسند${activeSource.isPartial ? ' (نسخة مختارة)' : ''}`
+                  : activeSource.isPartial
+                    ? ' · نسخة مختارة (1,374 حديثاً)'
+                    : ''}
               </p>
             </div>
           </div>
@@ -535,7 +539,9 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
           <Loader2 className="w-8 h-8 animate-spin" style={{ color: activeSource.color }} />
           <div className="text-center space-y-1">
             <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-              جارٍ تحميل {activeSource.arabicName} كاملاً من المصدر المفتوح...
+              {activeSource.sourceType === 'local'
+                ? `جارٍ تحميل ${activeSource.arabicName} من بيانات المنصة المحلية...`
+                : `جارٍ تحميل ${activeSource.arabicName} كاملاً من المصدر المفتوح...`}
             </p>
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
               يُحفظ تلقائياً في متصفحك (IndexedDB) ليفتح فوراً ودون إنترنت في المرات القادمة.

@@ -5,13 +5,16 @@ import { matchesCollectionScope, type BookCollectionScope } from '../utils/hadit
 
 export type NetworkLayer = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
-export type SixBookId =
+export type HadithBookId =
   | 'bukhari'
   | 'muslim'
   | 'abudawud'
   | 'tirmidhi'
   | 'nasai'
   | 'ibnmajah'
+  | 'malik'
+  | 'ahmed'
+  | 'darimi'
 
 export type HadithThemeKey =
   | 'iman'
@@ -30,8 +33,8 @@ export interface NetworkLayerMeta {
   radiusRatio: number
 }
 
-export interface SixBookMeta {
-  id: SixBookId
+export interface HadithBookMeta {
+  id: HadithBookId
   name: string
   shortName: string
   author: string
@@ -57,8 +60,8 @@ export interface NetworkThemeMeta {
 export interface RealNetworkHadith {
   /** Compact numeric index inside `hadithPool` */
   i: number
-  /** Book ID (`bukhari` .. `ibnmajah`) */
-  b: SixBookId
+  /** Book ID (`bukhari` .. `darimi`) */
+  b: HadithBookId
   /** Hadith number in book (`idInBook`) */
   n: number
   /** Arabic chapter name */
@@ -83,14 +86,14 @@ export interface NetworkNarrator {
   bio: string
   teachers?: string[]
   students?: string[]
-  /** Extracted occurrence count from the Six Books JSON files */
+  /** Extracted occurrence count from the Nine Books JSON files */
   narrationCount: number
-  /** Per-book breakdown extracted from the Six Books */
-  bookCounts?: Partial<Record<SixBookId, number>>
+  /** Per-book breakdown extracted from the Nine Books */
+  bookCounts?: Partial<Record<HadithBookId, number>>
   /** Custom Arabic search terms used for remote full-book search */
   searchTerms?: string[]
   /** Direct book gateways for layer-6 sheikhs */
-  bookGateways?: SixBookId[]
+  bookGateways?: HadithBookId[]
   /** Indexed sample hadith IDs into `hadithPool` */
   sampleIds?: number[]
 }
@@ -102,7 +105,7 @@ export interface NetworkHadith {
   themeId: HadithThemeKey
   ruling: string
   sourceSummary: string
-  books: SixBookId[]
+  books: HadithBookId[]
   companionId: string
   chains: string[][]
   explanation: string
@@ -115,7 +118,7 @@ export interface HadithNetworkPack {
   title: string
   description?: string
   layers?: NetworkLayerMeta[]
-  books?: SixBookMeta[]
+  books?: HadithBookMeta[]
   themes?: NetworkThemeMeta[]
   narrators: NetworkNarrator[]
   hadiths: NetworkHadith[]
@@ -126,12 +129,12 @@ interface RawRealEdge {
   f: string
   /** to narrator id or `book:<bookId>` */
   t: string
-  /** real co-occurrence weight in Six Books */
+  /** real co-occurrence weight in Nine Books */
   w: number
   /** 'i' = isnad, 'b' = book gateway */
   k: 'i' | 'b'
   /** books carrying this transmission link */
-  b: SixBookId[]
+  b: HadithBookId[]
 }
 
 interface RawRealNetworkFile {
@@ -144,7 +147,7 @@ interface RawRealNetworkFile {
   totalNarratorsMatched: number
   layers: NetworkLayerMeta[]
   themes: NetworkThemeMeta[]
-  books: SixBookMeta[]
+  books: HadithBookMeta[]
   narrators: NetworkNarrator[]
   edges: RawRealEdge[]
   hadithPool: RealNetworkHadith[]
@@ -157,7 +160,7 @@ export interface HadithNetworkEdge {
   weight: number
   kind: 'isnad' | 'book'
   hadithIds: string[]
-  bookIds: SixBookId[]
+  bookIds: HadithBookId[]
 }
 
 export interface HadithNetworkStats {
@@ -182,16 +185,16 @@ export interface LoadedHadithNetwork {
   title: string
   description: string
   layers: NetworkLayerMeta[]
-  books: SixBookMeta[]
+  books: HadithBookMeta[]
   themes: NetworkThemeMeta[]
   narrators: NetworkNarrator[]
   narratorsById: Map<string, NetworkNarrator>
-  booksById: Map<SixBookId, SixBookMeta>
+  booksById: Map<HadithBookId, HadithBookMeta>
   themesById: Map<HadithThemeKey, NetworkThemeMeta>
   /** Curated annotated hadiths (for thematic index & deep links) */
   hadiths: NetworkHadith[]
   hadithsById: Map<string, NetworkHadith>
-  /** Compact deduplicated pool of extracted hadiths from the Six Books */
+  /** Compact deduplicated pool of extracted hadiths from the Nine Books */
   hadithPool: RealNetworkHadith[]
   hadithPoolById: Map<number, RealNetworkHadith>
   /** Directed transmission edges extracted programmatically from Arabic isnads */
@@ -199,7 +202,7 @@ export interface LoadedHadithNetwork {
   teachersOf: Map<string, Set<string>>
   studentsOf: Map<string, Set<string>>
   hadithsOfNarrator: Map<string, Set<string>>
-  hadithsOfBook: Map<SixBookId, Set<string>>
+  hadithsOfBook: Map<HadithBookId, Set<string>>
   companionCounts: Map<string, number>
   stats: HadithNetworkStats
 }
@@ -209,7 +212,7 @@ function buildLoadedNetwork(
   curated: HadithNetworkPack
 ): LoadedHadithNetwork {
   const narratorsById = new Map<string, NetworkNarrator>()
-  const booksById = new Map<SixBookId, SixBookMeta>()
+  const booksById = new Map<HadithBookId, HadithBookMeta>()
   const themesById = new Map<HadithThemeKey, NetworkThemeMeta>()
   const hadithsById = new Map<string, NetworkHadith>()
   const hadithPoolById = new Map<number, RealNetworkHadith>()
@@ -245,7 +248,7 @@ function buildLoadedNetwork(
   const teachersOf = new Map<string, Set<string>>()
   const studentsOf = new Map<string, Set<string>>()
   const hadithsOfNarrator = new Map<string, Set<string>>()
-  const hadithsOfBook = new Map<SixBookId, Set<string>>()
+  const hadithsOfBook = new Map<HadithBookId, Set<string>>()
   const companionCounts = new Map<string, number>()
 
   const ensureSet = <K, V>(map: Map<K, Set<V>>, key: K): Set<V> => {
@@ -313,7 +316,7 @@ function buildLoadedNetwork(
     students: Array.from(studentsOf.get(n.id) ?? []),
   }))
 
-  // Top Companion strictly from REAL counts in Six Books
+  // Top Companion strictly from REAL counts in Nine Books
   let topCompanion: HadithNetworkStats['topCompanion'] = null
   for (const n of narrators) {
     if (n.layer !== 1) continue
@@ -376,9 +379,9 @@ export const HADITH_NETWORK: LoadedHadithNetwork = buildLoadedNetwork(
  */
 export function getLocalSampleHadiths(
   net: LoadedHadithNetwork,
-  target: { type: 'narrator'; id: string } | { type: 'book'; id: SixBookId },
+  target: { type: 'narrator'; id: string } | { type: 'book'; id: HadithBookId },
   options: {
-    bookFilter?: SixBookId | 'all'
+    bookFilter?: HadithBookId | 'all'
     collectionScope?: BookCollectionScope
     query?: string
     limit?: number
@@ -448,7 +451,7 @@ export function getNarratorCountForScope(
   if (!bc) return 0
   let sum = 0
   for (const [bId, count] of Object.entries(bc)) {
-    if (typeof count === 'number' && matchesCollectionScope(bId as SixBookId, scope)) {
+    if (typeof count === 'number' && matchesCollectionScope(bId as HadithBookId, scope)) {
       sum += count
     }
   }

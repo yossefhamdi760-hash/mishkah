@@ -30,13 +30,13 @@ import {
   type NetworkHadith,
   type NetworkNarrator,
   type RealNetworkHadith,
-  type SixBookId,
-  type SixBookMeta,
+  type HadithBookId,
+  type HadithBookMeta,
 } from '../data/hadithNetworkLoader'
 import {
-  getCachedSixBookIds,
-  SIX_BOOK_SOURCE_MAP,
-  SIX_BOOK_SOURCES,
+  getCachedHadithBookIdsList,
+  HADITH_BOOK_SOURCE_MAP,
+  HADITH_BOOK_SOURCES,
 } from '../services/hadithApi'
 import type { AiLaunchPayload, StudioLaunchPayload } from '../types'
 import { arabicIncludes } from '../utils/arabicNormalize'
@@ -67,9 +67,11 @@ interface IsnadTreeViewProps {
 
 type ActiveTab = 'map' | 'explorer'
 
+type FocusMode = 'none' | 'filter' | 'entity'
+
 type Selection =
   | { type: 'narrator'; id: string }
-  | { type: 'book'; id: SixBookId }
+  | { type: 'book'; id: HadithBookId }
   | { type: 'hadith'; id: string }
   | null
 
@@ -88,7 +90,7 @@ interface CanvasNode {
   hitRadius: number
   weight: number
   linkedHadithsCount: number
-  bookId?: SixBookId
+  bookId?: HadithBookId
   isHub: boolean
 }
 
@@ -105,7 +107,7 @@ interface EdgeRecord {
   weight: number
   kind: 'isnad' | 'book'
   color: string
-  bookIds: SixBookId[]
+  bookIds: HadithBookId[]
 }
 
 interface SimpleEdgeRecord {
@@ -120,7 +122,7 @@ interface SimpleEdgeRecord {
   maxY: number
   weight: number
   color: string
-  bookId?: SixBookId
+  bookId?: HadithBookId
 }
 
 interface EdgeBatch {
@@ -164,7 +166,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   const containerRef = useRef<HTMLDivElement>(null)
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('map')
-  const [explorerSeed, setExplorerSeed] = useState<{ bookId: SixBookId; query: string }>({
+  const [explorerSeed, setExplorerSeed] = useState<{ bookId: HadithBookId; query: string }>({
     bookId: 'bukhari',
     query: '',
   })
@@ -172,7 +174,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   const [isExpanded, setIsExpanded] = useState(false)
   const [activeTheme, setActiveTheme] = useState<HadithThemeKey | 'all'>('all')
   const [collectionScope, setCollectionScope] = useState<BookCollectionScope>('all')
-  const [activeBookFilter, setActiveBookFilter] = useState<SixBookId | 'all'>('all')
+  const [activeBookFilter, setActiveBookFilter] = useState<HadithBookId | 'all'>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [selection, setSelection] = useState<Selection>(null)
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null)
@@ -181,10 +183,10 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   const [zoomDisplay, setZoomDisplay] = useState(45)
   const [methodologyOpen, setMethodologyOpen] = useState(false)
 
-  // Local indexed Six Books side panel filter state
-  const [panelBookFilter, setPanelBookFilter] = useState<SixBookId | 'all'>('all')
-  const [loadedCounts, setLoadedCounts] = useState<Partial<Record<SixBookId, number>>>(() => {
-    const init: Partial<Record<SixBookId, number>> = {}
+  // Local indexed Nine Books side panel filter state
+  const [panelBookFilter, setPanelBookFilter] = useState<HadithBookId | 'all'>('all')
+  const [loadedCounts, setLoadedCounts] = useState<Partial<Record<HadithBookId, number>>>(() => {
+    const init: Partial<Record<HadithBookId, number>> = {}
     for (const b of net.books) {
       if (b.realCount) init[b.id] = b.realCount
     }
@@ -222,9 +224,10 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   const hoveredRef = useRef<string | null>(null)
   const highlightStateRef = useRef<{
     hasFocus: boolean
+    focusMode: FocusMode
     activeNodeIds: Set<string>
     activeEdgeIds: Set<string>
-  }>({ hasFocus: false, activeNodeIds: new Set(), activeEdgeIds: new Set() })
+  }>({ hasFocus: false, focusMode: 'none', activeNodeIds: new Set(), activeEdgeIds: new Set() })
   const selectionRef = useRef<Selection>(null)
   const nebulaRef = useRef<{ canvas: HTMLCanvasElement; w: number; h: number } | null>(null)
   const labelWidthCacheRef = useRef<Map<string, number>>(new Map())
@@ -279,7 +282,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   }, [stopCameraMotion])
 
   useEffect(() => {
-    void getCachedSixBookIds()
+    void getCachedHadithBookIdsList()
   }, [])
 
   // Handle fullscreen body scroll lock and Escape key
@@ -436,7 +439,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     const bookCount = net.books.length
     net.books.forEach((book, idx) => {
       const angle = -Math.PI / 2 + (idx / bookCount) * Math.PI * 2
-      const src = SIX_BOOK_SOURCE_MAP[book.id]
+      const src = HADITH_BOOK_SOURCE_MAP[book.id]
       const realCount = book.realCount ?? loadedCounts[book.id] ?? src?.approxCount ?? 0
       const bNode: CanvasNode = {
         id: `book:${book.id}`,
@@ -645,12 +648,17 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   }, [net, searchQuery])
 
   // Active highlight set computed from selection / hover / active filters
+  // - focusMode === 'entity': single hadith, single narrator, narrator hover, or narrow search
+  //   -> gently highlights connected pathway & labels
+  // - focusMode === 'filter': collection scope (Sahihayn / Sunan & Masanid), single book,
+  //   book hover/selection, theme filter, or broad search
+  //   -> preserves calm default line thickness, alpha, LOD culling & zoom-gated label rules
   const highlightState = useMemo(() => {
     const activeNodeIds = new Set<string>()
     const activeEdgeIds = new Set<string>()
-    let hasFocus = false
+    let focusMode: FocusMode = 'none'
 
-    const focusHadith = (h: NetworkHadith) => {
+    const focusHadith = (h: NetworkHadith, respectBookFilter = false) => {
       for (const chain of h.chains) {
         for (let i = 0; i < chain.length; i++) {
           activeNodeIds.add(chain[i])
@@ -659,6 +667,10 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         const last = chain[chain.length - 1]
         if (last) {
           for (const bId of h.books) {
+            if (respectBookFilter) {
+              if (activeBookFilter !== 'all' && bId !== activeBookFilter) continue
+              if (activeBookFilter === 'all' && !matchesCollectionScope(bId, collectionScope)) continue
+            }
             activeNodeIds.add(`book:${bId}`)
             activeEdgeIds.add(`book:${last}->${bId}`)
           }
@@ -669,11 +681,11 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     if (selection?.type === 'hadith') {
       const h = net.hadithsById.get(selection.id)
       if (h) {
-        hasFocus = true
+        focusMode = 'entity'
         focusHadith(h)
       }
     } else if (selection?.type === 'narrator') {
-      hasFocus = true
+      focusMode = 'entity'
       activeNodeIds.add(selection.id)
       const hs = net.hadithsOfNarrator.get(selection.id)
       if (hs) {
@@ -698,23 +710,44 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         }
       }
     } else if (selection?.type === 'book') {
-      hasFocus = true
-      activeNodeIds.add(`book:${selection.id}`)
+      focusMode = 'filter'
+      const targetBookNodeId = `book:${selection.id}`
+      activeNodeIds.add(targetBookNodeId)
       for (const e of edgeRecords) {
-        if (e.to.id === `book:${selection.id}` || e.bookIds.includes(selection.id)) {
+        const matches =
+          e.kind === 'book'
+            ? e.to.id === targetBookNodeId
+            : e.bookIds.includes(selection.id)
+        if (matches) {
           activeEdgeIds.add(e.id)
           activeNodeIds.add(e.from.id)
           activeNodeIds.add(e.to.id)
         }
       }
     } else if (hoveredNodeId) {
-      hasFocus = true
+      const isBookHover = hoveredNodeId.startsWith('book:')
+      focusMode = isBookHover ? 'filter' : 'entity'
       activeNodeIds.add(hoveredNodeId)
-      for (const e of edgeRecords) {
-        if (e.from.id === hoveredNodeId || e.to.id === hoveredNodeId) {
-          activeEdgeIds.add(e.id)
-          activeNodeIds.add(e.from.id)
-          activeNodeIds.add(e.to.id)
+      if (isBookHover) {
+        const bookId = hoveredNodeId.slice(5) as HadithBookId
+        for (const e of edgeRecords) {
+          const matches =
+            e.kind === 'book'
+              ? e.to.id === hoveredNodeId
+              : e.bookIds.includes(bookId)
+          if (matches) {
+            activeEdgeIds.add(e.id)
+            activeNodeIds.add(e.from.id)
+            activeNodeIds.add(e.to.id)
+          }
+        }
+      } else {
+        for (const e of edgeRecords) {
+          if (e.from.id === hoveredNodeId || e.to.id === hoveredNodeId) {
+            activeEdgeIds.add(e.id)
+            activeNodeIds.add(e.from.id)
+            activeNodeIds.add(e.to.id)
+          }
         }
       }
     } else if (
@@ -723,36 +756,86 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       collectionScope !== 'all' ||
       searchQuery.trim().length > 0
     ) {
-      hasFocus = true
-      for (const h of filteredHadiths) focusHadith(h)
-      for (const n of matchedNarrators) activeNodeIds.add(n.id)
-      if (activeBookFilter !== 'all') {
-        activeNodeIds.add(`book:${activeBookFilter}`)
+      const hasNarrowCriteria = activeTheme !== 'all' || searchQuery.trim().length > 0
+      if (hasNarrowCriteria) {
+        for (const h of filteredHadiths) focusHadith(h, true)
+        for (const n of matchedNarrators) activeNodeIds.add(n.id)
+        focusMode =
+          activeTheme === 'all' &&
+          activeBookFilter === 'all' &&
+          collectionScope === 'all' &&
+          activeNodeIds.size <= 24
+            ? 'entity'
+            : 'filter'
+      } else if (activeBookFilter !== 'all') {
+        focusMode = 'filter'
+        const targetBookNodeId = `book:${activeBookFilter}`
+        activeNodeIds.add(targetBookNodeId)
         for (const e of edgeRecords) {
-          if (e.to.id === `book:${activeBookFilter}` || e.bookIds.includes(activeBookFilter)) {
+          const matches =
+            e.kind === 'book'
+              ? e.to.id === targetBookNodeId
+              : e.bookIds.includes(activeBookFilter)
+          if (matches) {
             activeEdgeIds.add(e.id)
             activeNodeIds.add(e.from.id)
+            activeNodeIds.add(e.to.id)
           }
         }
       } else if (collectionScope !== 'all') {
+        focusMode = 'filter'
         for (const b of net.books) {
           if (matchesCollectionScope(b.id, collectionScope)) {
             activeNodeIds.add(`book:${b.id}`)
           }
         }
         for (const e of edgeRecords) {
-          if (e.bookIds.some((bId) => matchesCollectionScope(bId, collectionScope))) {
+          const matches =
+            e.kind === 'book'
+              ? matchesCollectionScope(e.to.bookId ?? e.bookIds[0], collectionScope)
+              : e.bookIds.some((bId) => matchesCollectionScope(bId, collectionScope))
+          if (matches) {
             activeEdgeIds.add(e.id)
             activeNodeIds.add(e.from.id)
-            if (e.kind !== 'book' || matchesCollectionScope((e.to.bookId ?? e.bookIds[0]), collectionScope)) {
-              activeNodeIds.add(e.to.id)
-            }
+            activeNodeIds.add(e.to.id)
           }
         }
       }
     }
 
-    return { hasFocus, activeNodeIds, activeEdgeIds }
+    // Keep Simple Mode edge selection strictly consistent with active book/scope filters
+    if (focusMode !== 'none') {
+      const restrictByBookOrScope =
+        focusMode === 'filter' && (selection?.type === 'book' || activeBookFilter !== 'all' || collectionScope !== 'all')
+      for (let i = 0; i < simpleEdges.length; i++) {
+        const se = simpleEdges[i]
+        if (se.bookId && restrictByBookOrScope) {
+          if (selection?.type === 'book' && se.bookId !== selection.id) continue
+          if (selection?.type !== 'book' && activeBookFilter !== 'all' && se.bookId !== activeBookFilter) continue
+          if (
+            selection?.type !== 'book' &&
+            activeBookFilter === 'all' &&
+            collectionScope !== 'all' &&
+            !matchesCollectionScope(se.bookId, collectionScope)
+          ) {
+            continue
+          }
+        }
+        if (hoveredNodeId?.startsWith('book:') && se.bookId && `book:${se.bookId}` !== hoveredNodeId) {
+          continue
+        }
+        if (activeNodeIds.has(se.from.id) && activeNodeIds.has(se.to.id)) {
+          activeEdgeIds.add(se.id)
+        }
+      }
+    }
+
+    return {
+      hasFocus: focusMode !== 'none',
+      focusMode,
+      activeNodeIds,
+      activeEdgeIds,
+    }
   }, [
     selection,
     hoveredNodeId,
@@ -763,6 +846,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     filteredHadiths,
     matchedNarrators,
     edgeRecords,
+    simpleEdges,
     net,
   ])
 
@@ -911,7 +995,10 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       const cam = camRef.current
       const curHighlight = highlightStateRef.current
       const curSelection = selectionRef.current
+      const focusMode = curHighlight.focusMode
       const isFocused = curHighlight.hasFocus
+      const isEntityFocus = focusMode === 'entity'
+      const isFilterMode = focusMode === 'filter'
       const activeNodeIds = curHighlight.activeNodeIds
       const activeEdgeIds = curHighlight.activeEdgeIds
       const interacting = isInteractingRef.current
@@ -943,10 +1030,10 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         ctx.strokeStyle = isSimpleDim
           ? 'rgba(148, 163, 184, 0.04)'
           : layerMeta.layer === 1
-            ? isFocused
+            ? isEntityFocus
               ? 'rgba(52, 211, 153, 0.10)'
               : 'rgba(52, 211, 153, 0.21)'
-            : isFocused
+            : isEntityFocus
               ? 'rgba(148, 163, 184, 0.05)'
               : 'rgba(148, 163, 184, 0.10)'
         ctx.lineWidth = (layerMeta.layer === 1 ? 1.3 : 0.8) * invZoom
@@ -957,7 +1044,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         if (layerMeta.layer % 2 === 0 && !interacting) ctx.setLineDash([])
 
         if (showRingLabels && (!isSimpleDim || layerMeta.layer === 1) && -r >= vMinY && -r <= vMaxY) {
-          ctx.globalAlpha = isFocused ? 0.42 : 0.92
+          ctx.globalAlpha = isEntityFocus ? 0.42 : 0.92
           const fs = clamp(11 / Math.max(cam.zoom, 0.58), 9.5, 16)
           ctx.font = `600 ${fs.toFixed(1)}px "IBM Plex Sans Arabic", sans-serif`
           ctx.textAlign = 'center'
@@ -984,13 +1071,13 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       // Outer celestial gateway ring
       ctx.beginPath()
       ctx.arc(0, 0, BOOK_RING_RADIUS, 0, Math.PI * 2)
-      ctx.strokeStyle = isFocused ? 'rgba(242, 201, 76, 0.14)' : 'rgba(242, 201, 76, 0.26)'
+      ctx.strokeStyle = isEntityFocus ? 'rgba(242, 201, 76, 0.14)' : 'rgba(242, 201, 76, 0.26)'
       ctx.lineWidth = 1.8 * invZoom
       ctx.stroke()
 
       // 3) Path-Batched Edges (single beginPath() + stroke() per color/tier bucket!)
       if (viewMode === 'simple') {
-        const activeByColor = isFocused ? new Map<string, SimpleEdgeRecord[]>() : null
+        const activeByColor = isEntityFocus ? new Map<string, SimpleEdgeRecord[]>() : null
 
         for (let bi = 0; bi < simpleEdgeBatches.length; bi++) {
           const batch = simpleEdgeBatches[bi]
@@ -1000,7 +1087,16 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           for (let i = 0; i < edges.length; i++) {
             const e = edges[i]
             if (e.maxX < vMinX || e.minX > vMaxX || e.maxY < vMinY || e.minY > vMaxY) continue
-            if (activeByColor && activeNodeIds.has(e.from.id) && activeNodeIds.has(e.to.id)) {
+            if (isFilterMode) {
+              // In filter mode, hide non-matching edges & draw matching ones softly like default view
+              if (!activeEdgeIds.has(e.id)) continue
+              if (interacting && cam.zoom < 0.36 && batch.isBook && e.weight < 2) continue
+              ctx.moveTo(e.from.x, e.from.y)
+              ctx.quadraticCurveTo(e.cx, e.cy, e.to.x, e.to.y)
+              hasPath = true
+              continue
+            }
+            if (activeByColor && activeEdgeIds.has(e.id)) {
               let list = activeByColor.get(e.color)
               if (!list) {
                 list = []
@@ -1020,7 +1116,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           if (hasPath) {
             ctx.strokeStyle = batch.color
             const idleAlpha = batch.isBook ? 0.2 : 0.24
-            ctx.globalAlpha = isFocused ? idleAlpha * 0.18 : idleAlpha
+            ctx.globalAlpha = isEntityFocus ? idleAlpha * 0.18 : idleAlpha
             ctx.lineWidth = (batch.isBook ? 1.1 : 1.25) * invZoom
             ctx.stroke()
           }
@@ -1056,12 +1152,35 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
               : cam.zoom < 0.85
                 ? 1
                 : 0
-        const activeByColor = isFocused ? new Map<string, EdgeRecord[]>() : null
+        const activeByColor = isEntityFocus ? new Map<string, EdgeRecord[]>() : null
 
         for (let bi = 0; bi < edgeBatches.length; bi++) {
           const batch = edgeBatches[bi]
+          if (isFilterMode) {
+            // Preserve the exact calm default thinness, alpha & LOD culling for filtered sets
+            if (batch.tier < minTierIdle) continue
+            const edges = batch.edges
+            let hasPath = false
+            ctx.beginPath()
+            for (let i = 0; i < edges.length; i++) {
+              const e = edges[i]
+              if (e.maxX < vMinX || e.minX > vMaxX || e.maxY < vMinY || e.minY > vMaxY) continue
+              if (!activeEdgeIds.has(e.id)) continue
+              ctx.moveTo(e.from.x, e.from.y)
+              ctx.quadraticCurveTo(e.cx, e.cy, e.to.x, e.to.y)
+              hasPath = true
+            }
+            if (hasPath) {
+              ctx.strokeStyle = batch.color
+              ctx.globalAlpha = batch.idleAlpha
+              ctx.lineWidth = batch.lineWidthBase * invZoom
+              ctx.stroke()
+            }
+            continue
+          }
+
           const skipIdleForBatch =
-            batch.tier < minTierIdle || (isFocused && batch.tier === 0)
+            batch.tier < minTierIdle || (isEntityFocus && batch.tier === 0)
           if (skipIdleForBatch && !activeByColor) continue
 
           const edges = batch.edges
@@ -1082,21 +1201,21 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             }
             if (skipIdleForBatch) continue
             // Hide faintest links when zoomed far out even inside higher tiers
-            if (isFocused && e.kind === 'isnad' && e.weight < 8) continue
+            if (isEntityFocus && e.kind === 'isnad' && e.weight < 8) continue
             ctx.moveTo(e.from.x, e.from.y)
             ctx.quadraticCurveTo(e.cx, e.cy, e.to.x, e.to.y)
             hasPath = true
           }
 
           if (hasPath) {
-            ctx.strokeStyle = isFocused ? '#64748B' : batch.color
-            ctx.globalAlpha = isFocused ? batch.idleAlpha * 0.2 : batch.idleAlpha
+            ctx.strokeStyle = isEntityFocus ? '#64748B' : batch.color
+            ctx.globalAlpha = isEntityFocus ? batch.idleAlpha * 0.2 : batch.idleAlpha
             ctx.lineWidth = batch.lineWidthBase * invZoom
             ctx.stroke()
           }
         }
 
-        // Batched luminous highlighted isnad pathways (2 strokes per color max)
+        // Batched luminous highlighted isnad pathways (single narrator/hadith focus only!)
         if (activeByColor) {
           for (const [color, list] of activeByColor) {
             ctx.beginPath()
@@ -1148,7 +1267,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           continue
         }
 
-        const nodeAlpha = isNodeActive || isHovered || isSelected ? 1 : 0.2
+        const nodeAlpha = isNodeActive || isHovered || isSelected ? 1 : isFilterMode ? 0.14 : 0.2
         ctx.globalAlpha = nodeAlpha
 
         // Central Sun: Prophet ﷺ (static cached corona — zero pulsing loop)
@@ -1222,7 +1341,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         const r = node.radius + (isSelected ? 4.5 : isHovered ? 3 : 0)
         if (
           (isSelected || isHovered) ||
-          (drawNodeGlows && (node.isHub || (isFocused && isNodeActive)))
+          (drawNodeGlows && isNodeActive && (node.isHub || isEntityFocus))
         ) {
           const sprite = getGlowSprite(node.color)
           const gR = Math.max(node.glowRadius, r * 2.5) * (isSelected || isHovered ? 1.2 : 1)
@@ -1245,14 +1364,14 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           ctx.stroke()
         }
 
-        // Progressive Arabic Labels: hidden during far zoom-out & secondary ones hidden while panning
+        // Progressive Arabic Labels: never force all names on filter; keep zoom-out clean!
         const showLabel =
           isSelected ||
           isHovered ||
-          (isFocused && isNodeActive && (node.isHub || node.layer === 1 || (!interacting && cam.zoom >= 0.72))) ||
-          (!interacting && node.isHub && cam.zoom >= labelThresholdHub) ||
-          (!interacting && node.layer === 1 && cam.zoom >= labelThresholdCompanion) ||
-          (!interacting && cam.zoom >= labelThresholdAll)
+          (isEntityFocus && isNodeActive && (node.isHub || node.layer === 1 || (!interacting && cam.zoom >= 0.72))) ||
+          (isNodeActive && !interacting && node.isHub && cam.zoom >= labelThresholdHub) ||
+          (isNodeActive && !interacting && node.layer === 1 && cam.zoom >= labelThresholdCompanion) ||
+          (isNodeActive && !interacting && cam.zoom >= labelThresholdAll)
 
         if (showLabel) {
           const fs = clamp((node.isHub ? 12 : 10) / Math.max(cam.zoom, 0.54), 9.5, 15.5)
@@ -1586,7 +1705,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   // Selected entities
   const selectedNarrator: NetworkNarrator | null =
     selection?.type === 'narrator' ? net.narratorsById.get(selection.id) ?? null : null
-  const selectedBook: SixBookMeta | null =
+  const selectedBook: HadithBookMeta | null =
     selection?.type === 'book' ? net.booksById.get(selection.id) ?? null : null
   const selectedHadith: NetworkHadith | null =
     selection?.type === 'hadith' ? net.hadithsById.get(selection.id) ?? null : null
@@ -1614,8 +1733,8 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     return { totalSamples: 0, items: [] as RealNetworkHadith[] }
   }, [net, selectedNarrator, selectedBook, panelBookFilter, collectionScope, panelQuery, panelVisibleLimit])
 
-  const totalSixBooksReal = useMemo(
-    () => net.stats.totalRealHadiths || SIX_BOOK_SOURCES.reduce((sum, b) => sum + b.approxCount, 0),
+  const totalNineBooksReal = useMemo(
+    () => net.stats.totalRealHadiths || HADITH_BOOK_SOURCES.reduce((sum, b) => sum + b.approxCount, 0),
     [net.stats.totalRealHadiths]
   )
 
@@ -1636,7 +1755,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   )
 
   const handleCopyRealHadith = (entry: RealNetworkHadith) => {
-    const src = SIX_BOOK_SOURCE_MAP[entry.b]
+    const src = HADITH_BOOK_SOURCE_MAP[entry.b]
     const key = `real-${entry.b}-${entry.n}`
     void navigator.clipboard
       .writeText(`${entry.t}\n[${src.arabicName} · ${entry.c ? `${entry.c} · ` : ''}حديث رقم ${entry.n}]`)
@@ -1655,7 +1774,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     })
   }
 
-  const openInExplorer = (bookId: SixBookId, query = '') => {
+  const openInExplorer = (bookId: HadithBookId, query = '') => {
     setIsExpanded(false)
     setExplorerSeed({ bookId, query })
     setActiveTab('explorer')
@@ -1663,7 +1782,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   }
 
   // =========================================================================
-  // TAB 2: Full Real Six Books Hadith Explorer (spacious standard container)
+  // TAB 2: Full Real Nine Books Hadith Explorer (spacious standard container)
   // =========================================================================
   if (activeTab === 'explorer') {
     return (
@@ -1679,10 +1798,10 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
               }}
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>مستكشف الكتب الستة الكامل</span>
+              <span>مستكشف الكتب التسعة الكامل</span>
             </div>
             <h1 className="font-reading text-2xl sm:text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
-              تصفح {totalSixBooksReal.toLocaleString('en-US')} حديثاً مُسنداً
+              تصفح {totalNineBooksReal.toLocaleString('en-US')} حديثاً مُسنداً
             </h1>
           </div>
 
@@ -1725,7 +1844,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
 
         <NetworkMethodologyModal
           open={methodologyOpen}
-          totalHadiths={totalSixBooksReal}
+          totalHadiths={totalNineBooksReal}
           totalNarrators={net.stats.totalNarrators}
           totalPaths={net.stats.totalPaths}
           onClose={() => setMethodologyOpen(false)}
@@ -1799,7 +1918,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
               style={{ color: 'rgba(226, 232, 240, 0.78)' }}
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">مستكشف الكتب الستة</span>
+              <span className="hidden sm:inline">مستكشف الكتب التسعة</span>
               <span className="sm:hidden">المستكشف</span>
             </button>
             <button
@@ -1913,7 +2032,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             <span className="opacity-30">•</span>
             <span>{net.stats.totalPaths.toLocaleString('en-US')} مسار إسناد</span>
             <span className="opacity-30">•</span>
-            <span>{totalSixBooksReal.toLocaleString('en-US')} مروية في الكتب الستة</span>
+            <span>{totalNineBooksReal.toLocaleString('en-US')} مروية في الكتب التسعة</span>
           </div>
         </div>
 
@@ -2044,7 +2163,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             </div>
           )}
 
-          {/* Smart Scholarly Collection Filter: All Six Books vs Sahihayn Only vs Four Sunan */}
+          {/* Smart Scholarly Collection Filter: All Nine Books vs Sahihayn Only vs Sunan & Masanid */}
           <div
             className="pointer-events-auto flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-2xl max-w-full w-fit"
             style={{
@@ -2213,7 +2332,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                           {collectionScope === 'sahihayn'
                             ? 'مروية في الصحيحين'
                             : collectionScope === 'sunan'
-                              ? 'مروية في السنن'
+                              ? 'مروية في السنن والمسانيد'
                               : 'مروية مستخرجة'}
                         </span>
                       )}
@@ -2234,7 +2353,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                         className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full"
                         style={{ backgroundColor: `${selectedBook.color}28`, color: selectedBook.color }}
                       >
-                        بوابة من الكتب الستة · {selectedBook.deathYear}
+                        بوابة من الكتب التسعة · {selectedBook.deathYear}
                       </span>
                       <span
                         className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full"
@@ -2256,7 +2375,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                         ) : (
                           <>
                             <AlertCircle className="w-3 h-3 opacity-80" />
-                            <span>من السنن الأربعة</span>
+                            <span>من السنن والمسانيد</span>
                           </>
                         )}
                       </span>
@@ -2395,12 +2514,12 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-[11.5px] font-bold flex items-center gap-1.5 text-white">
                     <BookOpen className="w-3.5 h-3.5 text-[#F2C94C]" />
-                    <span>مروياته في الكتب الستة</span>
+                    <span>مروياته في الكتب التسعة</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      const targetBook: SixBookId =
+                      const targetBook: HadithBookId =
                         selectedBook?.id ?? (panelBookFilter !== 'all' ? panelBookFilter : 'bukhari')
                       const seedQ =
                         selectedNarrator && selectedNarrator.id !== 'prophet'
@@ -2429,12 +2548,12 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                         color: panelBookFilter === 'all' ? '#F7DC88' : '#94A3B8',
                       }}
                     >
-                      <span>{collectionScope === 'sahihayn' ? 'الصحيحان' : collectionScope === 'sunan' ? 'السنن' : 'الكل'}</span>
+                      <span>{collectionScope === 'sahihayn' ? 'الصحيحان' : collectionScope === 'sunan' ? 'السنن والمسانيد' : 'الكل'}</span>
                       <span className="tabular-nums opacity-80">
                         ({getNarratorCountForScope(selectedNarrator, collectionScope).toLocaleString('en-US')})
                       </span>
                     </button>
-                    {SIX_BOOK_SOURCES.filter((b) => matchesCollectionScope(b.id, collectionScope)).map((b) => {
+                    {HADITH_BOOK_SOURCES.filter((b) => matchesCollectionScope(b.id, collectionScope)).map((b) => {
                       const bookRealCount = selectedNarrator.bookCounts?.[b.id] ?? 0
                       if (bookRealCount === 0 && panelBookFilter !== b.id) return null
                       const active = panelBookFilter === b.id
@@ -2523,7 +2642,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                 ) : (
                   <div className="space-y-2">
                     {localPanelMatches.items.map((entry) => {
-                      const src = SIX_BOOK_SOURCE_MAP[entry.b]
+                      const src = HADITH_BOOK_SOURCE_MAP[entry.b]
                       const copyKey = `real-${entry.b}-${entry.n}`
                       const status = classifyHadithStatus(entry.b, entry.t, entry.g)
                       return (
@@ -2864,7 +2983,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
 
       <NetworkMethodologyModal
         open={methodologyOpen}
-        totalHadiths={totalSixBooksReal}
+        totalHadiths={totalNineBooksReal}
         totalNarrators={net.stats.totalNarrators}
         totalPaths={net.stats.totalPaths}
         onClose={() => setMethodologyOpen(false)}

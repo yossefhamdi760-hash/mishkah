@@ -1,14 +1,22 @@
-import type { SixBookId } from '../data/hadithNetworkLoader'
+import type { HadithBookId } from '../data/hadithNetworkLoader'
 
 export type BookCollectionScope = 'all' | 'sahihayn' | 'sunan'
 
-export const SAHIHAYN_IDS: readonly SixBookId[] = ['bukhari', 'muslim']
-export const SUNAN_IDS: readonly SixBookId[] = ['abudawud', 'tirmidhi', 'nasai', 'ibnmajah']
+export const SAHIHAYN_IDS: readonly HadithBookId[] = ['bukhari', 'muslim']
+export const OTHER_BOOKS_IDS: readonly HadithBookId[] = [
+  'abudawud',
+  'tirmidhi',
+  'nasai',
+  'ibnmajah',
+  'malik',
+  'ahmed',
+  'darimi',
+]
 
-const SAHIHAYN_SET = new Set<SixBookId>(SAHIHAYN_IDS)
+const SAHIHAYN_SET = new Set<HadithBookId>(SAHIHAYN_IDS)
 
 export const SUNAN_REVIEW_NOTE =
-  'تنبيه منهجي: تجمع السنن الأربعة بين الصحيح والحسن والضعيف، ويُرجع في الحكم التفصيلي إلى كتب التخريج وأقوال أهل العلم.'
+  'تنبيه منهجي: تجمع دواوين السنن والمسانيد والموطأ بين الصحيح والحسن والضعيف، ويُرجع في الحكم التفصيلي إلى كتب التخريج وأقوال أهل العلم.'
 
 export const SAHIHAYN_METHOD_NOTE =
   'من الصحيحين: أخرج الإمامان البخاري ومسلم ما صحّ عندهما بالإسناد المتصل، وقد تلقتهما الأمة بالقبول.'
@@ -21,40 +29,48 @@ export const COLLECTION_SCOPE_OPTIONS: Array<{
 }> = [
   {
     id: 'all',
-    label: 'الكتب الستة كاملة',
-    shortLabel: 'الكتب الستة',
-    description: 'عرض دواوين الصحيحين والسنن الأربعة مع التمييز المنهجي لكل مروية',
+    label: 'الكتب التسعة كاملة',
+    shortLabel: 'الكتب التسعة',
+    description: 'عرض دواوين الصحيحين والسنن والمسانيد والموطأ مع التمييز المنهجي لكل مروية',
   },
   {
     id: 'sahihayn',
-    label: 'الصحيحين فقط (البخاري ومسلم)',
+    label: 'الصحيحان فقط (البخاري ومسلم)',
     shortLabel: 'الصحيحان فقط',
     description: 'حصر العرض في الصحيحين (صحيح البخاري وصحيح مسلم)',
   },
   {
     id: 'sunan',
-    label: 'السنن الأربعة',
-    shortLabel: 'السنن الأربعة',
-    description: 'أبو داود والترمذي والنسائي وابن ماجه (تجمع بين الصحيح والحسن والضعيف)',
+    label: 'السنن والمسانيد',
+    shortLabel: 'السنن والمسانيد',
+    description:
+      'أبو داود والترمذي والنسائي وابن ماجه وموطأ مالك ومسند أحمد (نسخة مختارة: 1,374 حديثاً) وسنن الدارمي — تجمع بين الصحيح والحسن والضعيف',
   },
 ]
 
-export function isSahihaynBook(bookId: SixBookId): boolean {
+export function isSahihaynBook(bookId: HadithBookId): boolean {
   return SAHIHAYN_SET.has(bookId)
 }
 
-export function isSunanBook(bookId: SixBookId): boolean {
+export function isSunanBook(bookId: HadithBookId): boolean {
   return !SAHIHAYN_SET.has(bookId)
 }
 
-export function matchesCollectionScope(bookId: SixBookId, scope: BookCollectionScope): boolean {
+export function matchesCollectionScope(bookId: HadithBookId, scope: BookCollectionScope): boolean {
   if (scope === 'all') return true
   if (scope === 'sahihayn') return isSahihaynBook(bookId)
   return isSunanBook(bookId)
 }
 
-export function getBookGroupLabel(bookId: SixBookId): string {
-  return isSahihaynBook(bookId) ? 'من الصحيحين' : 'من السنن الأربعة'
+export function getBookGroupLabel(bookId: HadithBookId): string {
+  return isSahihaynBook(bookId) ? 'من الصحيحين' : 'من السنن والمسانيد'
+}
+
+export function getBookShortGroupLabel(bookId: HadithBookId): string {
+  if (isSahihaynBook(bookId)) return 'من الصحيحين'
+  if (bookId === 'malik') return 'من الموطأ'
+  if (bookId === 'ahmed') return 'من المسند'
+  return 'من السنن'
 }
 
 const TASHKEEL_RE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED\u0640\u200E\u200F\u202A-\u202E]/g
@@ -74,7 +90,7 @@ function stripDiacritics(raw: string): string {
  * Preserves key qualifications (e.g. "ليس إسناده بذاك القائم") so nuanced
  * classical gradings are never flattened into a misleading bare label.
  */
-export function extractCompilerRulingFromText(bookId: SixBookId, rawText: string): string | undefined {
+export function extractCompilerRulingFromText(bookId: HadithBookId, rawText: string): string | undefined {
   if (!rawText || isSahihaynBook(bookId)) return undefined
   const clean = stripDiacritics(rawText)
 
@@ -194,7 +210,7 @@ function resolveToneForRuling(label: string): HadithRulingTone {
 }
 
 /**
- * Only accepts an explicit grade string for the Four Sunan when it carries
+ * Only accepts an explicit grade string for non-Sahihayn books when it carries
  * a documented scholar/compiler attribution (never bare "صحيح" or vague
  * unattributed labels).
  */
@@ -208,17 +224,18 @@ function isDocumentedSunanRuling(grade?: string): boolean {
 }
 
 /**
- * Classifies any hadith from the Six Books according to strict scholarly ethics:
+ * Classifies any hadith from the Nine Books according to strict scholarly ethics:
  * - Sahih al-Bukhari & Sahih Muslim: clearly badged as «من الصحيحين · صحيح».
- * - Four Sunan WITH an explicit, documented ruling (attributed scholar grade
- *   from API `grades` or explicit compiler statement in the Arabic text):
- *   displays the attributed ruling clearly without conflating it with the Sahihayn.
- * - Four Sunan WITHOUT an explicit, documented ruling:
+ * - Remaining 7 books (Sunan, Muwatta, Musnad) WITH an explicit, documented ruling
+ *   (attributed scholar grade from API `grades` or explicit compiler statement
+ *   in the Arabic text): displays the attributed ruling clearly without conflating
+ *   it with the Sahihayn.
+ * - Remaining 7 books WITHOUT an explicit, documented ruling:
  *   NEVER describes it as sahih — displays strictly «حديث مُسند — يُراجع حكمه»
  *   with a clear methodological note.
  */
 export function classifyHadithStatus(
-  bookId: SixBookId,
+  bookId: HadithBookId,
   text?: string,
   explicitGrade?: string
 ): HadithScholarlyStatus {
@@ -296,7 +313,7 @@ export function classifyHadithStatus(
 
     return {
       tier: 'sunan_graded',
-      collectionLabel: 'من السنن الأربعة',
+      collectionLabel: 'من السنن والمسانيد',
       badgeLabel: resolvedRuling,
       rulingText: resolvedRuling,
       tone,
@@ -308,7 +325,7 @@ export function classifyHadithStatus(
 
   return {
     tier: 'sunan_ungraded',
-    collectionLabel: 'من السنن الأربعة',
+    collectionLabel: 'من السنن والمسانيد',
     badgeLabel: 'حديث مُسند — يُراجع حكمه',
     tone: 'review',
     needsReviewNote: true,
