@@ -1765,7 +1765,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
 
   if (!asModal) {
     return (
-      <div className="w-full h-[calc(100dvh-58px-74px-max(12px,env(safe-area-inset-bottom,0px)))] lg:h-[calc(100dvh-62px)] flex flex-col overflow-hidden">
+      <div className="w-full h-[calc(100dvh-58px-76px-max(12px,env(safe-area-inset-bottom,0px)))] md:h-[calc(100dvh-62px)] flex flex-col overflow-hidden">
         {hiddenFileInput}
         <div
           className="shrink-0 h-[50px] px-3.5 sm:px-5 flex items-center justify-center sm:justify-between gap-3 border-b"
@@ -1814,7 +1814,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
     >
       {hiddenFileInput}
       <div
-        className={`relative w-full h-dvh lg:h-[min(90dvh,880px)] lg:max-w-[1320px] lg:rounded-3xl flex flex-col overflow-hidden mishkah-popover ${
+        className={`relative w-full h-dvh min-h-0 lg:h-[min(90dvh,880px)] lg:max-w-[1320px] lg:rounded-3xl flex flex-col overflow-hidden mishkah-popover ${
           modalEntered ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-5 scale-[0.98]'
         }`}
         style={{
@@ -1843,7 +1843,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
               {studioMode === 'video' ? <Film className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
             </span>
             <div className="min-w-0">
-              <h2 className="font-reading text-base sm:text-lg font-bold leading-none truncate" style={{ color: 'var(--text-primary)' }}>
+              <h2 className="font-reading text-base sm:text-lg font-bold leading-normal py-0.5 truncate" style={{ color: 'var(--text-primary)' }}>
                 {studioMode === 'video' ? 'استوديو فيديو الآيات' : 'استوديو البطاقات'}
               </h2>
               <p className="text-[10.5px] mt-0.5 hidden md:block truncate" style={{ color: 'var(--text-muted)' }}>
