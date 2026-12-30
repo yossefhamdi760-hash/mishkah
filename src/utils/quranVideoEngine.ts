@@ -1,3 +1,4 @@
+import { ArrayBufferTarget, Muxer } from 'mp4-muxer'
 import { getAyahAudioCorsUrl, stripLeadingBismillah, toArabicDigits } from '../services/quranApi'
 import type {
   QuranAyah,
@@ -5,6 +6,12 @@ import type {
   QuranVideoThemeId,
   ReciterId,
 } from '../types'
+import {
+  detectContainerFormat,
+  inspectMp4Summary,
+  patchWebmDuration,
+  remuxToFaststartMp4,
+} from './mp4ContainerFixer'
 import { drawOrnateArabesqueDivider, drawTextureOverlay } from './quoteArtworks'
 import { ensureFontsLoaded } from './quoteCanvas'
 
@@ -139,7 +146,24 @@ export interface VideoMimeSelection {
   label: string
 }
 
-export type VideoExportPhase = 'idle' | 'fetching' | 'decoding' | 'recording' | 'finalizing' | 'done'
+export type VideoExportEngine = 'webcodecs-mp4' | 'mediarecorder-mp4-remux' | 'mediarecorder-webm'
+
+export interface VideoExportCapability {
+  supported: boolean
+  mode: VideoExportEngine | 'unsupported'
+  extension: 'mp4' | 'webm'
+  label: string
+  isFastEncode: boolean
+}
+
+export type VideoExportPhase =
+  | 'idle'
+  | 'fetching'
+  | 'decoding'
+  | 'encoding'
+  | 'recording'
+  | 'finalizing'
+  | 'done'
 
 export interface VideoExportProgress {
   phase: VideoExportPhase
@@ -161,6 +185,10 @@ export interface VideoExportResult {
   durationSeconds: number
   fileSizeBytes: number
   posterDataUrl?: string
+  exportEngine: VideoExportEngine
+  isFastStartMp4: boolean
+  isWebmFallback: boolean
+  warningMessage?: string
 }
 
 export interface QuranVideoClipParams {
@@ -210,9 +238,158 @@ export function detectSupportedVideoMime(): VideoMimeSelection | null {
 
 export function isVideoExportSupported(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false
+  if (hasWebCodecsPrimitives()) return true
   if (typeof MediaRecorder === 'undefined') return false
   const probe = document.createElement('canvas')
   return typeof probe.captureStream === 'function' && detectSupportedVideoMime() !== null
+}
+
+/* =========================================================
+   WebCodecs Support Detection (H.264 Main/High/Baseline + AAC-LC)
+   ========================================================= */
+
+interface WebCodecsMp4Support {
+  videoConfig: VideoEncoderConfig
+  audioConfig: AudioEncoderConfig
+}
+
+const VIDEO_FPS = 30
+const VIDEO_KEYFRAME_INTERVAL_FRAMES = VIDEO_FPS * 2 // Keyframe every 2 seconds (optimal for Facebook / WhatsApp)
+const AUDIO_CHUNK_FRAMES = 1024 // Standard AAC-LC frame length
+
+const H264_CODEC_CANDIDATES = [
+  'avc1.4d002a', // Main Profile Level 4.2 (1080p / 9:16 1080x1920 @ 30fps)
+  'avc1.4d0028', // Main Profile Level 4.0
+  'avc1.64002a', // High Profile Level 4.2
+  'avc1.640028', // High Profile Level 4.0
+  'avc1.42002a', // Baseline Profile Level 4.2
+  'avc1.420028', // Baseline Profile Level 4.0
+  'avc1.42E01E', // Constrained Baseline Level 3.0
+]
+
+const AAC_CONFIG_CANDIDATES: Array<{ sampleRate: number; numberOfChannels: number; bitrate: number }> = [
+  { sampleRate: 48000, numberOfChannels: 2, bitrate: 128_000 },
+  { sampleRate: 44100, numberOfChannels: 2, bitrate: 128_000 },
+  { sampleRate: 48000, numberOfChannels: 1, bitrate: 96_000 },
+  { sampleRate: 44100, numberOfChannels: 1, bitrate: 96_000 },
+]
+
+function hasWebCodecsPrimitives(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof VideoEncoder !== 'undefined' &&
+    typeof AudioEncoder !== 'undefined' &&
+    typeof VideoFrame !== 'undefined' &&
+    typeof AudioData !== 'undefined'
+  )
+}
+
+async function probeWebCodecsMp4Support(
+  width: number,
+  height: number,
+  videoBitrate: number
+): Promise<WebCodecsMp4Support | null> {
+  if (!hasWebCodecsPrimitives()) return null
+
+  let chosenVideo: VideoEncoderConfig | null = null
+  const hwPrefs: HardwareAcceleration[] = ['prefer-hardware', 'no-preference']
+
+  for (const codec of H264_CODEC_CANDIDATES) {
+    for (const hardwareAcceleration of hwPrefs) {
+      const candidate: VideoEncoderConfig = {
+        codec,
+        width,
+        height,
+        bitrate: videoBitrate,
+        framerate: VIDEO_FPS,
+        avc: { format: 'avc' },
+        hardwareAcceleration,
+      }
+      try {
+        const res = await VideoEncoder.isConfigSupported(candidate)
+        if (res.supported) {
+          chosenVideo = res.config ?? candidate
+          // Guarantee avc format is preserved for mp4-muxer
+          chosenVideo = { ...chosenVideo, avc: { format: 'avc' } }
+          break
+        }
+      } catch {
+        // Continue trying next candidate
+      }
+    }
+    if (chosenVideo) break
+  }
+
+  if (!chosenVideo) return null
+
+  let chosenAudio: AudioEncoderConfig | null = null
+  for (const preset of AAC_CONFIG_CANDIDATES) {
+    const candidate: AudioEncoderConfig = {
+      codec: 'mp4a.40.2',
+      sampleRate: preset.sampleRate,
+      numberOfChannels: preset.numberOfChannels,
+      bitrate: preset.bitrate,
+    }
+    try {
+      const res = await AudioEncoder.isConfigSupported(candidate)
+      if (res.supported) {
+        chosenAudio = res.config ?? candidate
+        break
+      }
+    } catch {
+      // Continue trying next candidate
+    }
+  }
+
+  if (!chosenAudio) return null
+  return { videoConfig: chosenVideo, audioConfig: chosenAudio }
+}
+
+export async function detectVideoExportCapability(
+  aspect: QuranVideoAspect
+): Promise<VideoExportCapability> {
+  const spec = getAspectSpec(aspect)
+  const webCodecs = await probeWebCodecsMp4Support(spec.width, spec.height, spec.videoBitsPerSecond)
+  if (webCodecs) {
+    return {
+      supported: true,
+      mode: 'webcodecs-mp4',
+      extension: 'mp4',
+      label: 'MP4 قياسي · FastStart',
+      isFastEncode: true,
+    }
+  }
+
+  const mime = detectSupportedVideoMime()
+  const probe = typeof document !== 'undefined' ? document.createElement('canvas') : null
+  const canCapture = Boolean(probe && typeof probe.captureStream === 'function' && mime)
+  if (!canCapture || !mime) {
+    return {
+      supported: false,
+      mode: 'unsupported',
+      extension: 'mp4',
+      label: 'غير مدعوم',
+      isFastEncode: false,
+    }
+  }
+
+  if (mime.extension === 'mp4') {
+    return {
+      supported: true,
+      mode: 'mediarecorder-mp4-remux',
+      extension: 'mp4',
+      label: 'MP4 قياسي · FastStart',
+      isFastEncode: false,
+    }
+  }
+
+  return {
+    supported: true,
+    mode: 'mediarecorder-webm',
+    extension: 'webm',
+    label: 'WebM بديل',
+    isFastEncode: false,
+  }
 }
 
 export function buildVideoFilename(
@@ -1470,13 +1647,654 @@ function getAudioContextCtor(): typeof AudioContext {
 }
 
 /* =========================================================
-   Main Export Pipeline (Canvas 2D + Web Audio API + MediaRecorder)
+   Main Export Pipeline:
+   1. WebCodecs (H.264 + AAC-LC) + mp4-muxer (fastStart: 'in-memory')
+   2. MediaRecorder (video/mp4) + Pure-TS non-fragmented faststart remuxer
+   3. MediaRecorder (video/webm) + Pure-TS EBML duration patcher (.webm)
    ========================================================= */
 
 const INTRO_PAD_SECONDS = 0.35
 const AYAH_GAP_SECONDS = 0.14
 const OUTRO_PAD_SECONDS = 0.65
 const MAX_FULL_PREDECODE_BYTES = 15 * 1024 * 1024 // decode all upfront up to ~15MB MP3; stream-decode huge full-surah clips to avoid OOM
+const WEBM_FALLBACK_WARNING =
+  'متصفحك الحالي لا يدعم تصدير MP4 قياسي مباشرة، لذا حُفظ الفيديو بصيغة WebM الحقيقية مع ضبط المدة بدقة. لنشر الحالات/القصص على فيسبوك وواتساب يُنصح باستخدام Chrome أو Edge أو Safari حديث للحصول على ملف MP4 متوافق.'
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, 0))
+}
+
+function getOfflineAudioContextCtor(): typeof OfflineAudioContext {
+  const win = window as Window & { webkitOfflineAudioContext?: typeof OfflineAudioContext }
+  const Ctor = window.OfflineAudioContext ?? win.webkitOfflineAudioContext
+  if (!Ctor) {
+    throw new Error('متصفحك لا يدعم OfflineAudioContext المطلوب لمعالجة الصوت.')
+  }
+  return Ctor
+}
+
+async function resampleAudioBuffer(
+  source: AudioBuffer,
+  targetChannels: number,
+  targetSampleRate: number
+): Promise<AudioBuffer> {
+  if (source.sampleRate === targetSampleRate && source.numberOfChannels === targetChannels) {
+    return source
+  }
+  const targetLength = Math.max(1, Math.round(source.duration * targetSampleRate))
+  const OfflineCtor = getOfflineAudioContextCtor()
+  const offline = new OfflineCtor(targetChannels, targetLength, targetSampleRate)
+  const srcNode = offline.createBufferSource()
+  srcNode.buffer = source
+  srcNode.connect(offline.destination)
+  srcNode.start(0)
+  return await offline.startRendering()
+}
+
+async function waitEncoderBackpressure(
+  getQueueSize: () => number,
+  maxQueue: number,
+  signal: AbortSignal,
+  getError: () => unknown
+): Promise<void> {
+  while (getQueueSize() > maxQueue) {
+    if (signal.aborted) throw new DOMException('تم إلغاء إنشاء الفيديو', 'AbortError')
+    const err = getError()
+    if (err) throw err instanceof Error ? err : new Error(String(err))
+    await new Promise((resolve) => window.setTimeout(resolve, 4))
+  }
+}
+
+async function encodeSilenceSamples(params: {
+  audioEncoder: AudioEncoder
+  totalSamples: number
+  startSampleOffset: number
+  sampleRate: number
+  numberOfChannels: number
+  signal: AbortSignal
+  getError: () => unknown
+}): Promise<number> {
+  const {
+    audioEncoder,
+    totalSamples,
+    sampleRate,
+    numberOfChannels,
+    signal,
+    getError,
+  } = params
+  let offset = params.startSampleOffset
+  let remaining = totalSamples
+  const maxChunk = Math.min(AUDIO_CHUNK_FRAMES * 4, Math.max(1, totalSamples))
+  const zeros = new Float32Array(maxChunk * numberOfChannels)
+
+  while (remaining > 0) {
+    if (signal.aborted) throw new DOMException('تم إلغاء إنشاء الفيديو', 'AbortError')
+    const err = getError()
+    if (err) throw err instanceof Error ? err : new Error(String(err))
+    await waitEncoderBackpressure(() => audioEncoder.encodeQueueSize, 24, signal, getError)
+
+    const frames = Math.min(AUDIO_CHUNK_FRAMES, remaining)
+    const slice =
+      frames * numberOfChannels === zeros.length
+        ? zeros
+        : zeros.subarray(0, frames * numberOfChannels)
+    const timestampUs = Math.round((offset / sampleRate) * 1_000_000)
+
+    const audioData = new AudioData({
+      format: 'f32-planar',
+      sampleRate,
+      numberOfFrames: frames,
+      numberOfChannels,
+      timestamp: timestampUs,
+      data: slice,
+    })
+    try {
+      audioEncoder.encode(audioData)
+    } finally {
+      audioData.close()
+    }
+
+    offset += frames
+    remaining -= frames
+  }
+
+  return offset
+}
+
+async function encodeAudioBufferSamples(params: {
+  audioEncoder: AudioEncoder
+  buffer: AudioBuffer
+  startSampleOffset: number
+  sampleRate: number
+  numberOfChannels: number
+  signal: AbortSignal
+  getError: () => unknown
+}): Promise<number> {
+  const {
+    audioEncoder,
+    buffer,
+    sampleRate,
+    numberOfChannels,
+    signal,
+    getError,
+  } = params
+  let offset = params.startSampleOffset
+  const totalFrames = buffer.length
+  const channels: Float32Array[] = []
+  for (let ch = 0; ch < numberOfChannels; ch++) {
+    channels.push(buffer.getChannelData(Math.min(ch, buffer.numberOfChannels - 1)))
+  }
+
+  const reusable = new Float32Array(AUDIO_CHUNK_FRAMES * numberOfChannels)
+  let pos = 0
+
+  while (pos < totalFrames) {
+    if (signal.aborted) throw new DOMException('تم إلغاء إنشاء الفيديو', 'AbortError')
+    const err = getError()
+    if (err) throw err instanceof Error ? err : new Error(String(err))
+    await waitEncoderBackpressure(() => audioEncoder.encodeQueueSize, 24, signal, getError)
+
+    const frames = Math.min(AUDIO_CHUNK_FRAMES, totalFrames - pos)
+    const planar =
+      frames === AUDIO_CHUNK_FRAMES
+        ? reusable
+        : new Float32Array(frames * numberOfChannels)
+
+    for (let ch = 0; ch < numberOfChannels; ch++) {
+      planar.set(channels[ch].subarray(pos, pos + frames), ch * frames)
+    }
+
+    const timestampUs = Math.round((offset / sampleRate) * 1_000_000)
+    const audioData = new AudioData({
+      format: 'f32-planar',
+      sampleRate,
+      numberOfFrames: frames,
+      numberOfChannels,
+      timestamp: timestampUs,
+      data: planar,
+    })
+    try {
+      audioEncoder.encode(audioData)
+    } finally {
+      audioData.close()
+    }
+
+    pos += frames
+    offset += frames
+  }
+
+  return offset
+}
+
+function resolveSlideVisualState(
+  timeline: AyahSlideTiming[],
+  nowTime: number,
+  outroStartTime: number,
+  firstAyahLayout: AyahSlideLayout,
+  firstAyahNum: number
+): { activeSlide: AyahSlideTiming; textAlpha: number; textOffsetY: number } {
+  let activeSlide: AyahSlideTiming | null = null
+  let lastStartedSlide: AyahSlideTiming | null = null
+
+  for (let i = 0; i < timeline.length; i++) {
+    const sl = timeline[i]
+    if (nowTime >= sl.startTime) {
+      lastStartedSlide = sl
+    }
+    if (nowTime >= sl.startTime && nowTime <= sl.endTime) {
+      activeSlide = sl
+      break
+    }
+  }
+
+  if (activeSlide) {
+    const dur = Math.max(0.15, activeSlide.endTime - activeSlide.startTime)
+    const fadeDur = Math.min(0.42, dur * 0.22)
+    const into = nowTime - activeSlide.startTime
+    const left = activeSlide.endTime - nowTime
+    if (into < fadeDur) {
+      const p = easeOutCubic(into / fadeDur)
+      return { activeSlide, textAlpha: p, textOffsetY: (1 - p) * 12 }
+    }
+    if (left < fadeDur) {
+      const p = easeInCubic(left / fadeDur)
+      return { activeSlide, textAlpha: p, textOffsetY: (1 - p) * -6 }
+    }
+    return { activeSlide, textAlpha: 1, textOffsetY: 0 }
+  }
+
+  if (timeline.length > 0 && nowTime > outroStartTime) {
+    const last = timeline[timeline.length - 1]
+    const after = nowTime - outroStartTime
+    return {
+      activeSlide: last,
+      textAlpha: Math.max(0, 1 - easeInCubic(after / OUTRO_PAD_SECONDS)) * 0.9,
+      textOffsetY: 0,
+    }
+  }
+
+  if (lastStartedSlide) {
+    return { activeSlide: lastStartedSlide, textAlpha: 0, textOffsetY: 0 }
+  }
+
+  return {
+    activeSlide: {
+      ayahIndex: 0,
+      ayahNumberInSurah: firstAyahNum,
+      startTime: INTRO_PAD_SECONDS,
+      endTime: INTRO_PAD_SECONDS + 1,
+      layout: firstAyahLayout,
+    },
+    textAlpha: 0,
+    textOffsetY: 0,
+  }
+}
+
+/* =========================================================
+   Tier 1: WebCodecs (H.264 + AAC-LC) + mp4-muxer (fastStart: 'in-memory')
+   Non-fragmented standard MP4, exact mvhd/tkhd/mdhd duration, faster than real-time
+   ========================================================= */
+
+async function generateWithWebCodecsMp4(params: {
+  canvas: HTMLCanvasElement
+  ctx: CanvasRenderingContext2D
+  aspectSpec: VideoAspectSpec
+  surahNumber: number
+  surahName: string
+  surahEnglishName?: string
+  reciterName: string
+  ayahs: QuranAyah[]
+  rawBuffers: ArrayBuffer[]
+  ayahSlideSets: Array<Array<{ text: string; layout: AyahSlideLayout; charWeight: number }>>
+  options: QuranVideoDisplayOptions
+  posterDataUrl?: string
+  support: WebCodecsMp4Support
+  onProgress: (progress: VideoExportProgress) => void
+  signal: AbortSignal
+}): Promise<VideoExportResult> {
+  const {
+    canvas,
+    ctx,
+    aspectSpec,
+    surahNumber,
+    surahName,
+    surahEnglishName,
+    reciterName,
+    ayahs,
+    rawBuffers,
+    ayahSlideSets,
+    options,
+    posterDataUrl,
+    support,
+    onProgress,
+    signal,
+  } = params
+
+  const abortError = () => new DOMException('تم إلغاء إنشاء الفيديو', 'AbortError')
+  const sampleRate = support.audioConfig.sampleRate
+  const numberOfChannels = support.audioConfig.numberOfChannels
+
+  // Estimate initial total duration from MP3 byte sizes (128kbps = 16KB/s) for progress reporting
+  let estimatedTotalDuration =
+    INTRO_PAD_SECONDS +
+    OUTRO_PAD_SECONDS +
+    rawBuffers.reduce((sum, b) => sum + b.byteLength / 16_000, 0) +
+    Math.max(0, ayahs.length - 1) * AYAH_GAP_SECONDS
+
+  // Build initial marker fractions estimate
+  const markerFractions: number[] = []
+  {
+    let c = INTRO_PAD_SECONDS
+    for (let i = 0; i < rawBuffers.length; i++) {
+      if (i > 0) markerFractions.push(Math.min(0.99, c / Math.max(0.1, estimatedTotalDuration)))
+      c += rawBuffers[i].byteLength / 16_000
+      if (i < rawBuffers.length - 1) c += AYAH_GAP_SECONDS
+    }
+  }
+
+  const target = new ArrayBufferTarget()
+  const muxer = new Muxer({
+    target,
+    video: {
+      codec: 'avc',
+      width: aspectSpec.width,
+      height: aspectSpec.height,
+      frameRate: VIDEO_FPS,
+    },
+    audio: {
+      codec: 'aac',
+      numberOfChannels,
+      sampleRate,
+    },
+    fastStart: 'in-memory',
+    firstTimestampBehavior: 'offset',
+  })
+
+  let videoError: unknown = null
+  let audioError: unknown = null
+
+  const videoEncoder = new VideoEncoder({
+    output: (chunk, meta) => {
+      try {
+        muxer.addVideoChunk(chunk, meta)
+      } catch (err) {
+        videoError = err
+      }
+    },
+    error: (err) => {
+      videoError = err
+    },
+  })
+
+  const audioEncoder = new AudioEncoder({
+    output: (chunk, meta) => {
+      try {
+        muxer.addAudioChunk(chunk, meta)
+      } catch (err) {
+        audioError = err
+      }
+    },
+    error: (err) => {
+      audioError = err
+    },
+  })
+
+  const AudioCtxCtor = getAudioContextCtor()
+  const decodeCtx = new AudioCtxCtor()
+
+  const closeAll = () => {
+    try {
+      if (videoEncoder.state !== 'closed') videoEncoder.close()
+    } catch {
+      // Ignore
+    }
+    try {
+      if (audioEncoder.state !== 'closed') audioEncoder.close()
+    } catch {
+      // Ignore
+    }
+    void decodeCtx.close().catch(() => undefined)
+  }
+
+  try {
+    videoEncoder.configure(support.videoConfig)
+    audioEncoder.configure(support.audioConfig)
+
+    const throwIfFailed = () => {
+      if (signal.aborted) throw abortError()
+      if (videoError) throw videoError instanceof Error ? videoError : new Error(String(videoError))
+      if (audioError) throw audioError instanceof Error ? audioError : new Error(String(audioError))
+    }
+
+    const timeline: AyahSlideTiming[] = []
+    let sampleOffset = 0
+    let frameIdx = 0
+    let lastUiUpdatePerf = 0
+    let lastYieldPerf = performance.now()
+    let lastAyahEndSec = INTRO_PAD_SECONDS
+
+    const encodeFramesUpTo = async (
+      targetEndSec: number,
+      ayahIndexForUi: number,
+      ayahNumForUi: number,
+      isOutroPhase: boolean
+    ) => {
+      const targetFrames = Math.ceil(targetEndSec * VIDEO_FPS)
+      const denomTotal = Math.max(estimatedTotalDuration, targetEndSec, 0.5)
+
+      while (frameIdx < targetFrames) {
+        throwIfFailed()
+        await waitEncoderBackpressure(() => videoEncoder.encodeQueueSize, 6, signal, () => videoError)
+
+        const frameTimeSec = frameIdx / VIDEO_FPS
+        const { activeSlide, textAlpha, textOffsetY } = resolveSlideVisualState(
+          timeline,
+          frameTimeSec,
+          lastAyahEndSec,
+          ayahSlideSets[0][0].layout,
+          ayahs[0].numberInSurah
+        )
+
+        const overallProgress = Math.max(0, Math.min(1, frameTimeSec / denomTotal))
+        renderQuranVideoFrame({
+          ctx,
+          width: aspectSpec.width,
+          height: aspectSpec.height,
+          surahName,
+          reciterName,
+          ayahNumberInSurah: activeSlide.ayahNumberInSurah,
+          layout: activeSlide.layout,
+          options,
+          textAlpha,
+          textOffsetY,
+          overallProgress,
+          markerFractions,
+          ambientPhase: frameTimeSec * 1.15,
+        })
+
+        const timestampUs = Math.round((frameIdx * 1_000_000) / VIDEO_FPS)
+        const durationUs = Math.round(((frameIdx + 1) * 1_000_000) / VIDEO_FPS) - timestampUs
+        const frame = new VideoFrame(canvas, {
+          timestamp: timestampUs,
+          duration: durationUs,
+        })
+        try {
+          videoEncoder.encode(frame, {
+            keyFrame: frameIdx % VIDEO_KEYFRAME_INTERVAL_FRAMES === 0,
+          })
+        } finally {
+          frame.close()
+        }
+
+        frameIdx += 1
+
+        const perfNow = performance.now()
+        if (perfNow - lastUiUpdatePerf >= 90) {
+          lastUiUpdatePerf = perfNow
+          onProgress({
+            phase: 'encoding',
+            percent: Math.min(97, Math.round(overallProgress * 97)),
+            label: isOutroPhase
+              ? 'جارٍ ترميز الخاتمة وضبط بيانات المدة...'
+              : `توليد MP4 قياسي... آية ${toArabicDigits(ayahNumForUi)} (${toArabicDigits(ayahIndexForUi + 1)} / ${toArabicDigits(ayahs.length)})`,
+            currentAyahIndex: ayahIndexForUi,
+            totalAyahs: ayahs.length,
+            currentAyahNumber: ayahNumForUi,
+            elapsedSeconds: frameTimeSec,
+            totalSeconds: denomTotal,
+          })
+        }
+
+        if (perfNow - lastYieldPerf >= 24) {
+          lastYieldPerf = perfNow
+          await yieldToEventLoop()
+        }
+      }
+    }
+
+    onProgress({
+      phase: 'encoding',
+      percent: 0,
+      label: 'بدء التوليد السريع بصيغة MP4 قياسية (H.264 / AAC)...',
+      currentAyahIndex: 0,
+      totalAyahs: ayahs.length,
+      currentAyahNumber: ayahs[0].numberInSurah,
+      elapsedSeconds: 0,
+      totalSeconds: estimatedTotalDuration,
+    })
+
+    // 1. Intro silence
+    const introSamples = Math.round(INTRO_PAD_SECONDS * sampleRate)
+    sampleOffset = await encodeSilenceSamples({
+      audioEncoder,
+      totalSamples: introSamples,
+      startSampleOffset: sampleOffset,
+      sampleRate,
+      numberOfChannels,
+      signal,
+      getError: () => audioError,
+    })
+
+    // 2. Lockstep ayah-by-ayah decode -> resample -> encode audio + video frames
+    const gapSamples = Math.round(AYAH_GAP_SECONDS * sampleRate)
+    for (let i = 0; i < ayahs.length; i++) {
+      throwIfFailed()
+      const ayah = ayahs[i]
+      const decodedRaw = await decodeCtx.decodeAudioData(rawBuffers[i].slice(0))
+      throwIfFailed()
+      const resampled = await resampleAudioBuffer(decodedRaw, numberOfChannels, sampleRate)
+      throwIfFailed()
+
+      const ayahStartSec = sampleOffset / sampleRate
+      const ayahDurSec = resampled.length / sampleRate
+      const ayahEndSec = (sampleOffset + resampled.length) / sampleRate
+
+      // Refine remaining duration estimate dynamically for ultra-accurate progress %
+      const remainingBytes = rawBuffers.slice(i + 1).reduce((s, b) => s + b.byteLength, 0)
+      const remainingGaps = Math.max(0, ayahs.length - 1 - i) * AYAH_GAP_SECONDS
+      estimatedTotalDuration = ayahEndSec + remainingBytes / 16_000 + remainingGaps + OUTRO_PAD_SECONDS
+
+      const slides = ayahSlideSets[i]
+      const weightSum = slides.reduce((s, sl) => s + sl.charWeight, 0)
+      let slideCursor = ayahStartSec
+      for (let s = 0; s < slides.length; s++) {
+        const share = slides[s].charWeight / Math.max(1, weightSum)
+        const slideDur = s === slides.length - 1 ? ayahEndSec - slideCursor : ayahDurSec * share
+        timeline.push({
+          ayahIndex: i,
+          ayahNumberInSurah: ayah.numberInSurah,
+          startTime: slideCursor,
+          endTime: slideCursor + slideDur,
+          layout: slides[s].layout,
+        })
+        slideCursor += slideDur
+      }
+
+      lastAyahEndSec = ayahEndSec
+
+      // Encode this ayah's PCM audio chunks
+      sampleOffset = await encodeAudioBufferSamples({
+        audioEncoder,
+        buffer: resampled,
+        startSampleOffset: sampleOffset,
+        sampleRate,
+        numberOfChannels,
+        signal,
+        getError: () => audioError,
+      })
+
+      // Render & encode all video frames covering up to the end of this ayah (or gap)
+      if (i < ayahs.length - 1) {
+        sampleOffset = await encodeSilenceSamples({
+          audioEncoder,
+          totalSamples: gapSamples,
+          startSampleOffset: sampleOffset,
+          sampleRate,
+          numberOfChannels,
+          signal,
+          getError: () => audioError,
+        })
+        await encodeFramesUpTo(sampleOffset / sampleRate, i, ayah.numberInSurah, false)
+      } else {
+        await encodeFramesUpTo(ayahEndSec, i, ayah.numberInSurah, false)
+      }
+    }
+
+    // 3. Outro silence + gentle fade-out frames
+    const outroSamples = Math.round(OUTRO_PAD_SECONDS * sampleRate)
+    sampleOffset = await encodeSilenceSamples({
+      audioEncoder,
+      totalSamples: outroSamples,
+      startSampleOffset: sampleOffset,
+      sampleRate,
+      numberOfChannels,
+      signal,
+      getError: () => audioError,
+    })
+
+    const exactTotalDurationSec = sampleOffset / sampleRate
+    estimatedTotalDuration = exactTotalDurationSec
+    await encodeFramesUpTo(
+      exactTotalDurationSec,
+      ayahs.length - 1,
+      ayahs[ayahs.length - 1].numberInSurah,
+      true
+    )
+
+    throwIfFailed()
+
+    // 4. Flush encoders & finalize non-fragmented faststart MP4
+    onProgress({
+      phase: 'finalizing',
+      percent: 98,
+      label: 'جارٍ بناء ملف MP4 قياسي (FastStart + بيانات المدة)...',
+      currentAyahIndex: ayahs.length - 1,
+      totalAyahs: ayahs.length,
+      currentAyahNumber: ayahs[ayahs.length - 1].numberInSurah,
+      elapsedSeconds: exactTotalDurationSec,
+      totalSeconds: exactTotalDurationSec,
+    })
+
+    await Promise.all([videoEncoder.flush(), audioEncoder.flush()])
+    throwIfFailed()
+    muxer.finalize()
+
+    let mp4Buffer: ArrayBuffer = target.buffer
+    let summary = inspectMp4Summary(mp4Buffer)
+
+    // Belt-and-suspenders guard: guarantee non-fragmented faststart MP4 with accurate duration
+    if (
+      summary.isMp4 &&
+      (summary.isFragmented || !summary.moovBeforeMdat || summary.movieDurationSeconds < 0.25)
+    ) {
+      mp4Buffer = remuxToFaststartMp4(mp4Buffer, exactTotalDurationSec)
+      summary = inspectMp4Summary(mp4Buffer)
+    }
+
+    if (mp4Buffer.byteLength === 0) {
+      throw new Error('لم تُنتج بيانات MP4 صالحة.')
+    }
+
+    const blob = new Blob([mp4Buffer], { type: 'video/mp4' })
+    const filename = buildVideoFilename(
+      surahNumber,
+      surahEnglishName,
+      ayahs[0].numberInSurah,
+      ayahs[ayahs.length - 1].numberInSurah,
+      'mp4'
+    )
+    const url = URL.createObjectURL(blob)
+    const finalDuration =
+      summary.movieDurationSeconds >= 0.25 ? summary.movieDurationSeconds : exactTotalDurationSec
+
+    onProgress({
+      phase: 'done',
+      percent: 100,
+      label: 'تم إنشاء فيديو MP4 قياسي بنجاح وجاهز للنشر والحالات!',
+      currentAyahIndex: ayahs.length - 1,
+      totalAyahs: ayahs.length,
+      currentAyahNumber: ayahs[ayahs.length - 1].numberInSurah,
+      elapsedSeconds: finalDuration,
+      totalSeconds: finalDuration,
+    })
+
+    return {
+      blob,
+      url,
+      mimeType: 'video/mp4',
+      extension: 'mp4',
+      filename,
+      durationSeconds: finalDuration,
+      fileSizeBytes: blob.size,
+      posterDataUrl,
+      exportEngine: 'webcodecs-mp4',
+      isFastStartMp4: summary.moovBeforeMdat && !summary.isFragmented,
+      isWebmFallback: false,
+    }
+  } finally {
+    closeAll()
+  }
+}
 
 export async function generateQuranVideoClip(
   params: QuranVideoClipParams
@@ -1500,11 +2318,6 @@ export async function generateQuranVideoClip(
     throw new Error('يرجى اختيار آية واحدة على الأقل.')
   }
 
-  const mimeSelection = detectSupportedVideoMime()
-  if (!mimeSelection || typeof canvas.captureStream !== 'function') {
-    throw new Error('متصفحك الحالي لا يدعم تسجيل الفيديو عبر MediaRecorder.')
-  }
-
   const aspectSpec = getAspectSpec(options.aspect)
   canvas.width = aspectSpec.width
   canvas.height = aspectSpec.height
@@ -1513,7 +2326,126 @@ export async function generateQuranVideoClip(
     throw new Error('تعذر تهيئة سياق الرسم (Canvas 2D).')
   }
 
-  // Create & resume AudioContext immediately inside the user click gesture!
+  const abortError = () => new DOMException('تم إلغاء إنشاء الفيديو', 'AbortError')
+  if (signal.aborted) throw abortError()
+
+  // 1. Ensure Uthmani/UI fonts & same-origin Mishkah logo are ready before drawing
+  await Promise.all([
+    ensureFontsLoaded(),
+    options.showWatermark
+      ? Promise.race([
+          preloadMishkahLogo(),
+          new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+        ])
+      : Promise.resolve(null),
+  ])
+  if (signal.aborted) throw abortError()
+
+  // 2. Pre-fetch all ayah audio files via CORS-enabled EveryAyah CDN
+  onProgress({
+    phase: 'fetching',
+    percent: 0,
+    label: `جارٍ تحميل صوتيات الآيات (٠ / ${toArabicDigits(ayahs.length)})...`,
+    currentAyahIndex: 0,
+    totalAyahs: ayahs.length,
+    currentAyahNumber: ayahs[0].numberInSurah,
+    elapsedSeconds: 0,
+    totalSeconds: 0,
+  })
+
+  const rawBuffers = await fetchAllAyahBuffers(
+    reciterId,
+    surahNumber,
+    ayahs,
+    signal,
+    (loaded, total, ayahNum) => {
+      onProgress({
+        phase: 'fetching',
+        percent: Math.round((loaded / total) * 100),
+        label: `جارٍ تحميل صوتيات الآيات (${toArabicDigits(loaded)} / ${toArabicDigits(total)})...`,
+        currentAyahIndex: Math.max(0, loaded - 1),
+        totalAyahs: total,
+        currentAyahNumber: ayahNum,
+        elapsedSeconds: 0,
+        totalSeconds: 0,
+      })
+    }
+  )
+  if (signal.aborted) throw abortError()
+
+  // 3. Pre-compute smart Arabic wrapping & layouts for EVERY selected ayah once
+  const bounds = getSafeTextBounds(options.aspect, aspectSpec.width, aspectSpec.height, options)
+  const ayahSlideSets = ayahs.map((a) => {
+    const clean = stripLeadingBismillah(surahNumber, a.numberInSurah, a.text)
+    return buildAyahSlides(ctx, clean, options.aspect, bounds.maxWidth, bounds.maxHeight)
+  })
+
+  // Ensure background canvas is cached before rendering starts
+  getCachedBackgroundCanvas(options.theme, aspectSpec.width, aspectSpec.height)
+
+  // Capture a crisp poster thumbnail (ayah 1 at full opacity) so <video> looks stunning at 0:00
+  renderQuranVideoFrame({
+    ctx,
+    width: aspectSpec.width,
+    height: aspectSpec.height,
+    surahName,
+    reciterName,
+    ayahNumberInSurah: ayahs[0].numberInSurah,
+    layout: ayahSlideSets[0][0].layout,
+    options,
+    textAlpha: 1,
+    textOffsetY: 0,
+    overallProgress: 0.08,
+    ambientPhase: 0.4,
+  })
+  let posterDataUrl: string | undefined
+  try {
+    posterDataUrl = canvas.toDataURL('image/jpeg', 0.82)
+  } catch {
+    posterDataUrl = undefined
+  }
+
+  // 4. PREFERRED PATH: WebCodecs (H.264 + AAC-LC) + mp4-muxer (fastStart: 'in-memory')
+  const webCodecsSupport = await probeWebCodecsMp4Support(
+    aspectSpec.width,
+    aspectSpec.height,
+    aspectSpec.videoBitsPerSecond
+  )
+  if (signal.aborted) throw abortError()
+
+  if (webCodecsSupport) {
+    try {
+      return await generateWithWebCodecsMp4({
+        canvas,
+        ctx,
+        aspectSpec,
+        surahNumber,
+        surahName,
+        surahEnglishName,
+        reciterName,
+        ayahs,
+        rawBuffers,
+        ayahSlideSets,
+        options,
+        posterDataUrl,
+        support: webCodecsSupport,
+        onProgress,
+        signal,
+      })
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') throw err
+      // If a mobile hardware encoder rejects mid-flight, fall through seamlessly to MediaRecorder + Remux
+      console.warn('[Mishkah Video Studio] WebCodecs failed, falling back to MediaRecorder:', err)
+    }
+  }
+
+  // 5. FALLBACK PATH: MediaRecorder + pure-TS non-fragmented faststart MP4 remux (or WebM duration patch)
+  const mimeSelection = detectSupportedVideoMime()
+  if (!mimeSelection || typeof canvas.captureStream !== 'function') {
+    throw new Error('متصفحك الحالي لا يدعم تصدير الفيديو داخل المتصفح. جرّب Chrome أو Edge أو Safari حديث.')
+  }
+
+  // Create & resume AudioContext for real-time MediaRecorder capture
   const AudioCtxCtor = getAudioContextCtor()
   const audioCtx = new AudioCtxCtor()
   if (audioCtx.state === 'suspended') {
@@ -1591,62 +2523,10 @@ export async function generateQuranVideoClip(
     void audioCtx.close().catch(() => undefined)
   }
 
-  const abortError = () => new DOMException('تم إلغاء إنشاء الفيديو', 'AbortError')
-  if (signal.aborted) {
-    cleanup()
-    throw abortError()
-  }
-
   try {
-    // 1. Ensure Uthmani/UI fonts & same-origin Mishkah logo are ready before drawing
-    await Promise.all([
-      ensureFontsLoaded(),
-      options.showWatermark
-        ? Promise.race([
-            preloadMishkahLogo(),
-            new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
-          ])
-        : Promise.resolve(null),
-    ])
-    if (signal.aborted) throw abortError()
-
-    // 2. Pre-fetch all ayah audio files via CORS-enabled EveryAyah CDN
-    onProgress({
-      phase: 'fetching',
-      percent: 0,
-      label: `جارٍ تحميل صوتيات الآيات (٠ / ${toArabicDigits(ayahs.length)})...`,
-      currentAyahIndex: 0,
-      totalAyahs: ayahs.length,
-      currentAyahNumber: ayahs[0].numberInSurah,
-      elapsedSeconds: 0,
-      totalSeconds: 0,
-    })
-
-    const rawBuffers = await fetchAllAyahBuffers(
-      reciterId,
-      surahNumber,
-      ayahs,
-      signal,
-      (loaded, total, ayahNum) => {
-        onProgress({
-          phase: 'fetching',
-          percent: Math.round((loaded / total) * 100),
-          label: `جارٍ تحميل صوتيات الآيات (${toArabicDigits(loaded)} / ${toArabicDigits(total)})...`,
-          currentAyahIndex: Math.max(0, loaded - 1),
-          totalAyahs: total,
-          currentAyahNumber: ayahNum,
-          elapsedSeconds: 0,
-          totalSeconds: 0,
-        })
-      }
-    )
-
-    if (signal.aborted) throw abortError()
-
     const totalRawBytes = rawBuffers.reduce((sum, b) => sum + b.byteLength, 0)
     const decodeAllUpfront = totalRawBytes <= MAX_FULL_PREDECODE_BYTES
 
-    // Pre-decode helper
     const decodedCache = new Map<number, AudioBuffer>()
     const decodeAt = async (index: number): Promise<AudioBuffer> => {
       const hit = decodedCache.get(index)
@@ -1657,7 +2537,6 @@ export async function generateQuranVideoClip(
       return decoded
     }
 
-    // 3. Decode AudioBuffers upfront (full clip for <=15MB MP3, rolling window for huge full-surah clips)
     const initialDecodeCount = decodeAllUpfront ? ayahs.length : Math.min(4, ayahs.length)
     onProgress({
       phase: 'decoding',
@@ -1687,17 +2566,6 @@ export async function generateQuranVideoClip(
 
     if (signal.aborted) throw abortError()
 
-    // 4. Pre-compute smart Arabic wrapping & layouts for EVERY selected ayah once
-    const bounds = getSafeTextBounds(options.aspect, aspectSpec.width, aspectSpec.height, options)
-    const ayahSlideSets = ayahs.map((a) => {
-      const clean = stripLeadingBismillah(surahNumber, a.numberInSurah, a.text)
-      return buildAyahSlides(ctx, clean, options.aspect, bounds.maxWidth, bounds.maxHeight)
-    })
-
-    // Ensure background canvas is cached before starting recorder clock
-    getCachedBackgroundCanvas(options.theme, aspectSpec.width, aspectSpec.height)
-
-    // Estimate exact duration upfront (or dynamic estimate when stream-decoding huge ranges)
     let knownTotalDuration = INTRO_PAD_SECONDS + OUTRO_PAD_SECONDS
     if (decodeAllUpfront) {
       for (let i = 0; i < ayahs.length; i++) {
@@ -1705,7 +2573,6 @@ export async function generateQuranVideoClip(
         if (i < ayahs.length - 1) knownTotalDuration += AYAH_GAP_SECONDS
       }
     } else {
-      // Estimate from 128kbps MP3 byte size (16,000 bytes/sec)
       for (let i = 0; i < ayahs.length; i++) {
         const d = decodedCache.get(i)?.duration ?? rawBuffers[i].byteLength / 16_000
         knownTotalDuration += d
@@ -1713,7 +2580,6 @@ export async function generateQuranVideoClip(
       }
     }
 
-    // 5. Connect Web Audio Destination + Optional Monitor Gain + Canvas Capture Stream
     if (audioCtx.state === 'suspended') {
       await audioCtx.resume()
     }
@@ -1722,28 +2588,6 @@ export async function generateQuranVideoClip(
     monitorGain.gain.value = monitorAudio ? 0.92 : 0
     monitorGain.connect(audioCtx.destination)
     onMonitorGainRef?.(monitorGain)
-
-    // Also capture a crisp poster thumbnail (ayah 1 at full opacity) so <video> looks stunning at 0:00
-    renderQuranVideoFrame({
-      ctx,
-      width: aspectSpec.width,
-      height: aspectSpec.height,
-      surahName,
-      reciterName,
-      ayahNumberInSurah: ayahs[0].numberInSurah,
-      layout: ayahSlideSets[0][0].layout,
-      options,
-      textAlpha: 1,
-      textOffsetY: 0,
-      overallProgress: 0.08,
-      ambientPhase: 0.4,
-    })
-    let posterDataUrl: string | undefined
-    try {
-      posterDataUrl = canvas.toDataURL('image/jpeg', 0.82)
-    } catch {
-      posterDataUrl = undefined
-    }
 
     // Draw opening frame before captureStream starts so frame 0 is clean
     renderQuranVideoFrame({
@@ -1761,7 +2605,7 @@ export async function generateQuranVideoClip(
       ambientPhase: 0,
     })
 
-    canvasStream = canvas.captureStream(30)
+    canvasStream = canvas.captureStream(VIDEO_FPS)
     const videoTracks = canvasStream.getVideoTracks()
     const audioTracks = audioDest.stream.getAudioTracks()
     mediaStream = new MediaStream([...videoTracks, ...audioTracks])
@@ -1774,7 +2618,6 @@ export async function generateQuranVideoClip(
     try {
       recorder = new MediaRecorder(mediaStream, recorderOpts)
     } catch {
-      // Retry without explicit bitrates if browser rejects them
       recorder = new MediaRecorder(mediaStream, { mimeType: mimeSelection.mimeType })
     }
 
@@ -1797,17 +2640,13 @@ export async function generateQuranVideoClip(
         reject(new Error(msg))
       }
     })
-
-    // Prevent unhandled rejection if aborted early
     void stoppedPromise.catch(() => undefined)
 
-    // 6. Schedule Ayah Audio & Visual Slide Timeline synced strictly to audioCtx.currentTime
     const timeline: AyahSlideTiming[] = []
     const ayahStartFractions: number[] = []
     const startAudioTime = audioCtx.currentTime + 0.08
     let recordingEndTime = startAudioTime + knownTotalDuration
 
-    // Keep track of marker fractions along the progress bar
     if (decodeAllUpfront) {
       let cursor = startAudioTime + INTRO_PAD_SECONDS
       for (let i = 0; i < ayahs.length; i++) {
@@ -1847,10 +2686,9 @@ export async function generateQuranVideoClip(
       recordingEndTime = cursor + OUTRO_PAD_SECONDS
     }
 
-    // Start MediaRecorder right as timeline starts!
-    recorder.start(250)
+    // Start MediaRecorder WITHOUT a tiny 250ms timeslice to reduce container fragmentation
+    recorder.start()
 
-    // Handle streaming decode mode (>15MB MP3) asynchronously without blocking frame loop
     let streamTimelineDone = decodeAllUpfront
     let streamDecodeError: unknown = null
     if (!decodeAllUpfront) {
@@ -1893,14 +2731,12 @@ export async function generateQuranVideoClip(
             activeSources.add(src)
             src.onended = () => {
               activeSources.delete(src)
-              // Free decoded PCM RAM promptly for very long full-surah recordings
               decodedCache.delete(i)
             }
 
             cursor = ayahEnd + (i < ayahs.length - 1 ? AYAH_GAP_SECONDS : 0)
             recordingEndTime = Math.max(recordingEndTime, cursor + OUTRO_PAD_SECONDS)
 
-            // Wait until ~2 seconds before ayahEnd so only a tiny window sits in RAM at once
             while (!signal.aborted && i < ayahs.length - 1 && audioCtx.currentTime < ayahEnd - 2.0) {
               await new Promise((r) => window.setTimeout(r, 150))
             }
@@ -1914,7 +2750,6 @@ export async function generateQuranVideoClip(
       })()
     }
 
-    // 7. 30fps Rendering Loop synced precisely to audioCtx.currentTime
     let lastDrawPerf = 0
     let lastUiUpdatePerf = 0
 
@@ -1938,62 +2773,13 @@ export async function generateQuranVideoClip(
         const total = Math.max(0.5, recordingEndTime - startAudioTime)
         const overallProgress = Math.max(0, Math.min(1, elapsed / total))
 
-        // Select current active slide & calculate smooth Fade In / Out envelope
-        let activeSlide: AyahSlideTiming | null = null
-        let textAlpha = 0
-        let textOffsetY = 0
-        let lastStartedSlide: AyahSlideTiming | null = null
-
-        for (let i = 0; i < timeline.length; i++) {
-          const sl = timeline[i]
-          if (nowAudio >= sl.startTime) {
-            lastStartedSlide = sl
-          }
-          if (nowAudio >= sl.startTime && nowAudio <= sl.endTime) {
-            activeSlide = sl
-            break
-          }
-        }
-
-        if (activeSlide) {
-          const dur = Math.max(0.15, activeSlide.endTime - activeSlide.startTime)
-          const fadeDur = Math.min(0.42, dur * 0.22)
-          const into = nowAudio - activeSlide.startTime
-          const left = activeSlide.endTime - nowAudio
-          if (into < fadeDur) {
-            const p = easeOutCubic(into / fadeDur)
-            textAlpha = p
-            textOffsetY = (1 - p) * 12
-          } else if (left < fadeDur) {
-            const p = easeInCubic(left / fadeDur)
-            textAlpha = p
-            textOffsetY = (1 - p) * -6
-          } else {
-            textAlpha = 1
-            textOffsetY = 0
-          }
-        } else if (timeline.length > 0 && nowAudio > timeline[timeline.length - 1].endTime) {
-          // Outro hold frame — keep the final ayah gently fading out to calm empty canvas
-          activeSlide = timeline[timeline.length - 1]
-          const after = nowAudio - activeSlide.endTime
-          textAlpha = Math.max(0, 1 - easeInCubic(after / OUTRO_PAD_SECONDS)) * 0.9
-          textOffsetY = 0
-        } else if (lastStartedSlide) {
-          // Brief breath gap between consecutive ayahs: hold current ayah metadata with invisible text
-          activeSlide = lastStartedSlide
-          textAlpha = 0
-          textOffsetY = 0
-        } else {
-          // Intro lead-in (before ayah 1 begins)
-          activeSlide = {
-            ayahIndex: 0,
-            ayahNumberInSurah: ayahs[0].numberInSurah,
-            startTime: startAudioTime + INTRO_PAD_SECONDS,
-            endTime: startAudioTime + INTRO_PAD_SECONDS + 1,
-            layout: ayahSlideSets[0][0].layout,
-          }
-          textAlpha = 0
-        }
+        const { activeSlide, textAlpha, textOffsetY } = resolveSlideVisualState(
+          timeline,
+          nowAudio,
+          recordingEndTime - OUTRO_PAD_SECONDS,
+          ayahSlideSets[0][0].layout,
+          ayahs[0].numberInSurah
+        )
 
         renderQuranVideoFrame({
           ctx,
@@ -2011,13 +2797,12 @@ export async function generateQuranVideoClip(
           ambientPhase: elapsed * 1.15,
         })
 
-        // Throttle React progress UI updates (~8Hz) so rendering stays buttery smooth
         const perfNow = performance.now()
         if (perfNow - lastUiUpdatePerf >= 120) {
           lastUiUpdatePerf = perfNow
           onProgress({
             phase: 'recording',
-            percent: Math.min(99, Math.round(overallProgress * 100)),
+            percent: Math.min(97, Math.round(overallProgress * 97)),
             label: `جارٍ تسجيل الفيديو... آية ${toArabicDigits(activeSlide.ayahNumberInSurah)} (${toArabicDigits(activeSlide.ayahIndex + 1)} / ${toArabicDigits(ayahs.length)})`,
             currentAyahIndex: activeSlide.ayahIndex,
             totalAyahs: ayahs.length,
@@ -2042,7 +2827,6 @@ export async function generateQuranVideoClip(
         rafId = requestAnimationFrame(rafLoop)
       }
 
-      // Backup interval keeps captureStream fed at ~30fps if tab is momentarily hidden
       bgIntervalId = window.setInterval(() => {
         if (!document.hidden || signal.aborted) return
         drawTick()
@@ -2061,11 +2845,10 @@ export async function generateQuranVideoClip(
       bgIntervalId = 0
     }
 
-    // 8. Finalize & assemble video Blob
     onProgress({
       phase: 'finalizing',
-      percent: 99,
-      label: 'جارٍ حفظ وتجهيز ملف الفيديو...',
+      percent: 98,
+      label: 'جارٍ إصلاح حاوية الفيديو وضبط المدة الدقيقة (FastStart)...',
       currentAyahIndex: ayahs.length - 1,
       totalAyahs: ayahs.length,
       currentAyahNumber: ayahs[ayahs.length - 1].numberInSurah,
@@ -2073,7 +2856,6 @@ export async function generateQuranVideoClip(
       totalSeconds: recordingEndTime - startAudioTime,
     })
 
-    // Small flush pause so MediaRecorder emits final keyframe + audio samples
     await new Promise((r) => window.setTimeout(r, 180))
     if (signal.aborted) throw abortError()
 
@@ -2084,12 +2866,60 @@ export async function generateQuranVideoClip(
     if (signal.aborted) throw abortError()
 
     const actualMimeType = recorder?.mimeType || mimeSelection.mimeType
-    const blob = new Blob(chunks, { type: actualMimeType })
-    if (blob.size === 0) {
+    const rawBlob = new Blob(chunks, { type: actualMimeType })
+    if (rawBlob.size === 0) {
       throw new Error('لم تُنتج بيانات فيديو صالحة. جرّب متصفح Chrome أو Edge حديث.')
     }
 
-    const actualExt: 'mp4' | 'webm' = actualMimeType.toLowerCase().includes('mp4') ? 'mp4' : 'webm'
+    const durationSeconds = Math.max(0.5, recordingEndTime - startAudioTime)
+    const rawArrayBuffer = await rawBlob.arrayBuffer()
+    // Verify REAL container format via magic bytes so WebM is NEVER saved as a fake .mp4
+    const magicFormat = detectContainerFormat(rawArrayBuffer)
+    const isActuallyMp4 =
+      magicFormat === 'mp4' ||
+      (magicFormat === 'unknown' && actualMimeType.toLowerCase().includes('mp4'))
+
+    let finalBlob: Blob
+    let actualExt: 'mp4' | 'webm'
+    let canonicalMime: string
+    let exportEngine: VideoExportEngine
+    let isFastStartMp4 = false
+    let isWebmFallback = false
+    let warningMessage: string | undefined
+    let reportedDuration = durationSeconds
+
+    if (isActuallyMp4) {
+      actualExt = 'mp4'
+      canonicalMime = 'video/mp4'
+      exportEngine = 'mediarecorder-mp4-remux'
+      try {
+        const remuxed = remuxToFaststartMp4(rawArrayBuffer, durationSeconds)
+        const summary = inspectMp4Summary(remuxed)
+        finalBlob = new Blob([remuxed], { type: 'video/mp4' })
+        isFastStartMp4 = summary.moovBeforeMdat && !summary.isFragmented
+        if (summary.movieDurationSeconds >= 0.25) {
+          reportedDuration = summary.movieDurationSeconds
+        }
+      } catch (err) {
+        console.warn('[Mishkah Video Studio] MP4 remux failed, returning raw MP4:', err)
+        finalBlob = new Blob([rawArrayBuffer], { type: 'video/mp4' })
+        warningMessage =
+          'تم حفظ الملف بصيغة MP4 دون إعادة تعبئة الفهرس الداخلي؛ إن ظهرت المدة غير صحيحة في فيسبوك جرّب Chrome أو Edge حديث.'
+      }
+    } else {
+      actualExt = 'webm'
+      canonicalMime = 'video/webm'
+      exportEngine = 'mediarecorder-webm'
+      isWebmFallback = true
+      warningMessage = WEBM_FALLBACK_WARNING
+      try {
+        const patched = patchWebmDuration(rawArrayBuffer, durationSeconds)
+        finalBlob = new Blob([patched], { type: 'video/webm' })
+      } catch {
+        finalBlob = new Blob([rawArrayBuffer], { type: 'video/webm' })
+      }
+    }
+
     const filename = buildVideoFilename(
       surahNumber,
       surahEnglishName,
@@ -2097,29 +2927,34 @@ export async function generateQuranVideoClip(
       ayahs[ayahs.length - 1].numberInSurah,
       actualExt
     )
-    const url = URL.createObjectURL(blob)
-    const durationSeconds = Math.max(0.5, recordingEndTime - startAudioTime)
+    const url = URL.createObjectURL(finalBlob)
 
     onProgress({
       phase: 'done',
       percent: 100,
-      label: 'تم إنشاء الفيديو بنجاح وهو جاهز للتحميل!',
+      label: isWebmFallback
+        ? 'تم إنشاء الفيديو بصيغة WebM مع ضبط المدة.'
+        : 'تم إنشاء فيديو MP4 قياسي بنجاح وجاهز للتحميل!',
       currentAyahIndex: ayahs.length - 1,
       totalAyahs: ayahs.length,
       currentAyahNumber: ayahs[ayahs.length - 1].numberInSurah,
-      elapsedSeconds: durationSeconds,
-      totalSeconds: durationSeconds,
+      elapsedSeconds: reportedDuration,
+      totalSeconds: reportedDuration,
     })
 
     return {
-      blob,
+      blob: finalBlob,
       url,
-      mimeType: actualMimeType,
+      mimeType: canonicalMime,
       extension: actualExt,
       filename,
-      durationSeconds,
-      fileSizeBytes: blob.size,
+      durationSeconds: reportedDuration,
+      fileSizeBytes: finalBlob.size,
       posterDataUrl,
+      exportEngine,
+      isFastStartMp4,
+      isWebmFallback,
+      warningMessage,
     }
   } finally {
     cleanup()

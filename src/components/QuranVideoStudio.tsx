@@ -27,6 +27,7 @@ import type {
 import { ensureFontsLoaded } from '../utils/quoteCanvas'
 import {
   detectSupportedVideoMime,
+  detectVideoExportCapability,
   formatFileSize,
   formatVideoDuration,
   generateQuranVideoClip,
@@ -37,6 +38,7 @@ import {
   QURAN_VIDEO_THEMES,
   renderQuranVideoPreview,
   type QuranVideoDisplayOptions,
+  type VideoExportCapability,
   type VideoExportProgress,
   type VideoExportResult,
 } from '../utils/quranVideoEngine'
@@ -145,6 +147,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
 
   const supportedMime = useMemo(() => detectSupportedVideoMime(), [])
   const exportSupported = useMemo(() => isVideoExportSupported(), [])
+  const [capability, setCapability] = useState<VideoExportCapability | null>(null)
 
   const activeSurahMeta = useMemo(
     () => SURAH_INDEX.find((s) => s.number === surahNumber) ?? SURAH_INDEX[0],
@@ -190,6 +193,17 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
       active = false
     }
   }, [])
+
+  // Detect optimal export pipeline (WebCodecs MP4 FastStart vs MediaRecorder Remux/WebM)
+  useEffect(() => {
+    let active = true
+    void detectVideoExportCapability(options.aspect).then((cap) => {
+      if (active) setCapability(cap)
+    })
+    return () => {
+      active = false
+    }
+  }, [options.aspect])
 
   // Fetch active surah text (uses IndexedDB cache immediately when available)
   useEffect(() => {
@@ -317,7 +331,12 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
       resultUrlRef.current = result.url
       setExportResult(result)
       setShowResultVideo(true)
-      onNotify(`تم إنشاء الفيديو بنجاح (${result.extension.toUpperCase()} · ${formatFileSize(result.fileSizeBytes)})`, 'success')
+      onNotify(
+        result.isWebmFallback
+          ? `حُفظ الفيديو بصيغة WebM مع ضبط المدة (${formatFileSize(result.fileSizeBytes)})`
+          : `تم إنشاء فيديو MP4 قياسي بنجاح (${formatFileSize(result.fileSizeBytes)})`,
+        result.isWebmFallback ? 'info' : 'success'
+      )
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         setProgress(INITIAL_PROGRESS)
@@ -381,11 +400,13 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
       ? 'تحميل الصوتيات'
       : progress.phase === 'decoding'
         ? 'تجهيز الصوت'
-        : progress.phase === 'recording'
-          ? 'تسجيل حي'
-          : progress.phase === 'finalizing'
-            ? 'حفظ الفيديو'
-            : ''
+        : progress.phase === 'encoding'
+          ? 'توليد MP4'
+          : progress.phase === 'recording'
+            ? 'تسجيل حي'
+            : progress.phase === 'finalizing'
+              ? 'ضبط الملف'
+              : ''
 
   const toggleOption = (key: 'showSurahName' | 'showAyahNumber' | 'showReciterName' | 'showWatermark') => {
     if (isExporting) return
@@ -758,34 +779,41 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
       </div>
 
       {/* Audio monitor option */}
-      <button
-        type="button"
-        onClick={() => setMonitorAudio((v) => !v)}
-        className="w-full min-w-0 px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 text-[11px] font-medium cursor-pointer transition-all"
-        style={{
-          backgroundColor: 'var(--bg-sunken)',
-          color: monitorAudio ? 'var(--text-primary)' : 'var(--text-muted)',
-          border: '1px solid var(--border-subtle)',
-        }}
-      >
-        <span className="inline-flex items-center gap-2 min-w-0">
-          {monitorAudio ? (
-            <Volume2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-secondary)' }} />
-          ) : (
-            <VolumeX className="w-3.5 h-3.5 shrink-0" />
-          )}
-          <span className="truncate">سماع التلاوة أثناء التسجيل</span>
-        </span>
-        <span
-          className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
+      <div className="space-y-1.5">
+        <button
+          type="button"
+          onClick={() => setMonitorAudio((v) => !v)}
+          className="w-full min-w-0 px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 text-[11px] font-medium cursor-pointer transition-all"
           style={{
-            backgroundColor: monitorAudio ? 'var(--accent-secondary-soft)' : 'var(--bg-elevated-2)',
-            color: monitorAudio ? 'var(--accent-secondary)' : 'var(--text-muted)',
+            backgroundColor: 'var(--bg-sunken)',
+            color: monitorAudio ? 'var(--text-primary)' : 'var(--text-muted)',
+            border: '1px solid var(--border-subtle)',
           }}
         >
-          {monitorAudio ? 'مفعّل' : 'مكتوم'}
-        </span>
-      </button>
+          <span className="inline-flex items-center gap-2 min-w-0">
+            {monitorAudio ? (
+              <Volume2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-secondary)' }} />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span className="truncate">سماع التلاوة أثناء التسجيل</span>
+          </span>
+          <span
+            className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
+            style={{
+              backgroundColor: monitorAudio ? 'var(--accent-secondary-soft)' : 'var(--bg-elevated-2)',
+              color: monitorAudio ? 'var(--accent-secondary)' : 'var(--text-muted)',
+            }}
+          >
+            {monitorAudio ? 'مفعّل' : 'مكتوم'}
+          </span>
+        </button>
+        {capability?.isFastEncode && (
+          <p className="text-[10px] leading-relaxed px-1" style={{ color: 'var(--text-muted)' }}>
+            متصفحك يدعم التوليد السريع (MP4 قياسي H.264/AAC): يُنشأ المقطع صامتاً بسرعة أعلى من الزمن الفعلي مع مدة دقيقة متوافقة مع فيسبوك وواتساب.
+          </p>
+        )}
+      </div>
     </div>
   )
 
@@ -884,20 +912,23 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                 </span>
               </span>
 
-              {supportedMime && (
+              {(capability || supportedMime) && (
                 <span
-                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0"
+                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                  dir="ltr"
                   style={{
-                    backgroundColor: supportedMime.extension === 'mp4'
+                    backgroundColor: (capability?.extension ?? supportedMime?.extension) === 'mp4'
                       ? 'var(--accent-secondary-soft)'
-                      : 'var(--bg-elevated)',
-                    color: supportedMime.extension === 'mp4'
+                      : 'var(--badge-warn-bg)',
+                    color: (capability?.extension ?? supportedMime?.extension) === 'mp4'
                       ? 'var(--accent-secondary)'
-                      : 'var(--text-muted)',
-                    border: '1px solid var(--border-subtle)',
+                      : 'var(--badge-warn-ink)',
+                    border: (capability?.extension ?? supportedMime?.extension) === 'mp4'
+                      ? '1px solid var(--border-subtle)'
+                      : '1px solid var(--badge-warn-border)',
                   }}
                 >
-                  {supportedMime.extension}
+                  {capability ? capability.label : supportedMime?.extension.toUpperCase()}
                 </span>
               )}
 
@@ -959,8 +990,23 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="leading-relaxed">
                 {exportError ||
-                  'متصفحك الحالي لا يدعم واجهة MediaRecorder / captureStream المطلوبة لتوليد الفيديو محلياً. يرجى استخدام Chrome أو Edge أو Safari حديث.'}
+                  'متصفحك الحالي لا يدعم تصدير الفيديو محلياً. يرجى استخدام Chrome أو Edge أو Safari حديث.'}
               </span>
+            </div>
+          )}
+
+          {/* Format Compatibility Notice (e.g., real WebM fallback notice) */}
+          {!exportError && exportResult?.warningMessage && (
+            <div
+              className="relative z-10 mx-3.5 sm:mx-4 mt-3 px-3.5 py-2.5 rounded-xl flex items-start gap-2.5 text-[11.5px]"
+              style={{
+                backgroundColor: 'var(--badge-warn-bg)',
+                color: 'var(--badge-warn-ink)',
+                border: '1px solid var(--badge-warn-border)',
+              }}
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{exportResult.warningMessage}</span>
             </div>
           )}
 
@@ -1078,10 +1124,16 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] min-w-0">
               <span
                 className="inline-flex items-center gap-1 font-bold shrink-0"
-                style={{ color: 'var(--accent-secondary)' }}
+                style={{ color: exportResult.isWebmFallback ? 'var(--badge-warn-ink)' : 'var(--accent-secondary)' }}
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>جاهز للتحميل</span>
+                <span>
+                  {exportResult.isWebmFallback
+                    ? 'جاهز (WebM بديل)'
+                    : exportResult.isFastStartMp4
+                      ? 'جاهز (MP4 قياسي · FastStart)'
+                      : 'جاهز للتحميل'}
+                </span>
               </span>
               <span className="opacity-35">·</span>
               <span className="tabular-nums shrink-0" style={{ color: 'var(--text-muted)' }}>
@@ -1155,7 +1207,11 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
               </span>
               <span className="text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
                 الشيخ {activeReciter.name} · {aspectSpec.id}
-                {supportedMime ? ` · ${supportedMime.extension.toUpperCase()}` : ''}
+                {capability
+                  ? ` · ${capability.label}`
+                  : supportedMime
+                    ? ` · ${supportedMime.extension.toUpperCase()}`
+                    : ''}
               </span>
             </div>
 
