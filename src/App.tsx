@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Bookmark, Bot, Library, Loader2, Search, Upload } from 'lucide-react'
-import { AppSidebar } from './components/AppSidebar'
+import { TopNavbar } from './components/TopNavbar'
 import { BrandLogo } from './components/BrandLogo'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { GlobalSearchModal } from './components/GlobalSearchModal'
@@ -428,9 +428,9 @@ export function App() {
           />
           </Suspense>
         ) : (
-          <div className="md:pr-[264px] min-h-dvh flex flex-col">
-            {/* Desktop Professional Sidebar */}
-            <AppSidebar
+          <div className="min-h-dvh flex flex-col">
+            {/* Desktop Sleek Glass Top Navbar */}
+            <TopNavbar
               activeSection={activeSection}
               onChangeSection={switchSection}
               theme={settings.theme}
@@ -440,14 +440,26 @@ export function App() {
               hijriBadge={hijriBadge}
               onOpenAiDrawer={() => setAiDrawerOpen(true)}
               onOpenSearch={() => setSearchOpen(true)}
+              onNotify={notify}
             />
 
             {/* Mobile Compact Top Header */}
-            <header className="sticky top-0 z-30 md:hidden header-ambient-glow">
-              <div
-                className="surface-glass px-3 h-15 flex items-center justify-between gap-2 overflow-hidden"
-                style={{ borderTop: 'none', borderLeft: 'none', borderRight: 'none' }}
-              >
+            <header
+              className="sticky top-0 z-30 md:hidden transition-colors duration-300"
+              style={{
+                backgroundColor:
+                  activeSection === 'isnad'
+                    ? 'rgba(5, 8, 17, 0.78)'
+                    : 'color-mix(in srgb, var(--bg-canvas) 82%, transparent)',
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+                borderBottom:
+                  activeSection === 'isnad'
+                    ? '1px solid rgba(148, 163, 184, 0.14)'
+                    : '1px solid var(--border-subtle)',
+              }}
+            >
+              <div className="px-3 h-[58px] flex items-center justify-between gap-2 overflow-hidden">
                 <button
                   type="button"
                   onClick={() => switchSection('home')}
@@ -492,41 +504,23 @@ export function App() {
               </div>
             </header>
 
-            {/* Main Content Canvas (overflow-x-clip keeps position:sticky working!) */}
-            <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-10 pt-4 sm:pt-7 overflow-x-clip">
-              {/* Prominent Desktop Global Smart Search Bar */}
-              <div className="hidden md:flex items-center justify-between gap-3 mb-4">
-                <button
-                  type="button"
-                  onClick={() => setSearchOpen(true)}
-                  className="flex-1 max-w-xl flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl text-xs cursor-pointer transition-all hover:border-[var(--border-strong)] surface-glass"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  <span className="inline-flex items-center gap-2.5 truncate">
-                    <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-                    <span className="truncate">ابحث في السور، الآيات، الأسانيد، الأحاديث، الأذكار، الكتب، والأقسام...</span>
-                  </span>
-                  <kbd
-                    className="text-[10px] font-mono px-2 py-0.5 rounded-md shrink-0"
-                    style={{
-                      backgroundColor: 'var(--bg-sunken)',
-                      color: 'var(--text-muted)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    Ctrl + K
-                  </kbd>
-                </button>
-              </div>
-
-              {/* Dynamic Contextual Smart Reminder Bar */}
-              <SmartReminderBar onNavigate={switchSection} />
+            {/* Main Content Canvas (full-bleed for cosmic network, spacious full-width container for other views) */}
+            <main
+              className={
+                activeSection === 'isnad'
+                  ? 'flex-1 w-full max-w-none px-0 pt-0 overflow-x-clip'
+                  : 'flex-1 w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 overflow-x-clip'
+              }
+            >
+              {/* Dynamic Contextual Smart Reminder Bar (hidden on full-screen cosmic network) */}
+              {activeSection !== 'isnad' && <SmartReminderBar onNavigate={switchSection} />}
 
               {activeSection === 'home' && (
                 <LunarHomeView
                   onOpenStudio={(payload) => setStudioModalData(payload)}
                   onOpenAi={handleOpenAiWithContext}
                   onNavigate={switchSection}
+                  onNavigateIntent={handleNavigateIntent}
                   onNotify={notify}
                 />
               )}

@@ -21,7 +21,7 @@ import {
 import { HIJRI_MONTHS, SACRED_MONTH_NUMBERS, type AuthenticHadithRef } from '../data/lunarData'
 import { WEEKDAY_BENEFITS } from '../data/dailyBenefits'
 import { getAllWorshipLogs, getLocalDateKey, toggleFastingDay } from '../db/database'
-import type { AiLaunchPayload, AppSection, StudioLaunchPayload, WorshipDayLog } from '../types'
+import type { AiLaunchPayload, AppSection, NavigationIntent, StudioLaunchPayload, WorshipDayLog } from '../types'
 import {
   buildHijriMonthGrid,
   computeDailyPulse,
@@ -33,6 +33,7 @@ import {
 } from '../utils/hijriCalendar'
 import { computeWorshipStats, isTodayWhiteDay } from '../utils/worshipStats'
 import { ArtisticObservatory } from './ArtisticObservatory'
+import { HadithInsightsSection } from './HadithInsightsSection'
 import { MoonPhaseSvg } from './MoonPhaseSvg'
 
 // Lazy-load Three.js 3D observatory only when the user enables Realistic 3D mode
@@ -57,6 +58,7 @@ interface LunarHomeViewProps {
   onOpenStudio: (payload: StudioLaunchPayload) => void
   onOpenAi: (payload: AiLaunchPayload) => void
   onNavigate: (section: AppSection) => void
+  onNavigateIntent?: (intent: NavigationIntent) => void
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void
 }
 
@@ -66,6 +68,7 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
   onOpenStudio,
   onOpenAi,
   onNavigate,
+  onNavigateIntent,
   onNotify,
 }) => {
   const today = useMemo(() => new Date(), [])
@@ -390,7 +393,7 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
             { id: 'quran' as AppSection, title: 'المصحف الشريف', sub: '١١٤ سورة بالرسم العثماني', icon: BookOpen, color: '#D4AF37' },
             { id: 'prayer' as AppSection, title: 'المواقيت والسنن', sub: 'مسار الشمس والقبلة', icon: Compass, color: '#5DA9FF' },
             { id: 'adhkar' as AppSection, title: 'محراب الأذكار', sub: 'أذكار موثقة ومسبحة هادئة', icon: Heart, color: '#3BA385' },
-            { id: 'isnad' as AppSection, title: 'شبكة الأحاديث', sub: 'خريطة معرفية لـ 42 حديثاً صحيحاً', icon: Network, color: '#B48CE2' },
+            { id: 'isnad' as AppSection, title: 'شبكة الأحاديث', sub: 'فضاء حيّ للأسانيد والرواة', icon: Network, color: '#B48CE2' },
             { id: 'verify' as AppSection, title: 'مرصد التثبت', sub: 'منتشر ولا يصح', icon: ShieldCheck, color: '#E08A95' },
           ].map((item) => {
             const Icon = item.icon
@@ -425,6 +428,15 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
           })}
         </div>
       </section>
+
+      {/* =========================================================
+          Curated Hadith Insights & Explanations Feed
+         ========================================================= */}
+      <HadithInsightsSection
+        onOpenStudio={onOpenStudio}
+        onNavigateIntent={onNavigateIntent}
+        onNotify={onNotify}
+      />
 
       {/* =========================================================
           Interactive 12-Month Hijri Lunar Map

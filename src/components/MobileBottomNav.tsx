@@ -25,10 +25,11 @@ const PRIMARY_ITEMS: Array<{
   id: AppSection
   label: string
   icon: React.ComponentType<{ className?: string }>
+  featured?: boolean
 }> = [
   { id: 'home', label: 'المرصد', icon: MoonStar },
   { id: 'quran', label: 'المصحف', icon: BookOpen },
-  { id: 'prayer', label: 'المواقيت', icon: Compass },
+  { id: 'isnad', label: 'الشبكة', icon: Network, featured: true },
   { id: 'adhkar', label: 'الأذكار', icon: Heart },
 ]
 
@@ -38,7 +39,7 @@ const MORE_ITEMS: Array<{
   sublabel: string
   icon: React.ComponentType<{ className?: string }>
 }> = [
-  { id: 'isnad', label: 'شبكة الأحاديث', sublabel: 'مدارات الرواة والكتب الستة', icon: Network },
+  { id: 'prayer', label: 'المواقيت والسنن', sublabel: 'مسار الشمس والقبلة', icon: Compass },
   { id: 'majlis', label: 'المجلس والمنشورات', sublabel: 'فوائد علمية وحسابات موثّقة', icon: Users },
   { id: 'wird', label: 'إنجازي ووردي', sublabel: 'سجل المداومة والأوسمة', icon: Flame },
   { id: 'verify', label: 'مرصد التثبت', sublabel: 'منتشر ولا يصح', icon: ShieldCheck },
@@ -131,6 +132,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           {PRIMARY_ITEMS.map((item) => {
             const Icon = item.icon
             const active = activeSection === item.id
+            const featured = Boolean(item.featured)
             return (
               <button
                 key={item.id}
@@ -141,12 +143,23 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 }}
                 className="relative flex-1 flex flex-col items-center justify-center gap-1 py-2.5 min-h-[52px] px-1 rounded-xl transition-all duration-200 cursor-pointer active:scale-95"
                 style={{
-                  backgroundColor: active ? 'var(--accent-primary-soft)' : 'transparent',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
+                  background: active
+                    ? featured
+                      ? 'linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(56, 189, 248, 0.14))'
+                      : 'var(--accent-primary-soft)'
+                    : featured
+                      ? 'rgba(212, 175, 55, 0.08)'
+                      : 'transparent',
+                  color: active
+                    ? 'var(--accent-primary)'
+                    : featured
+                      ? 'var(--accent-primary)'
+                      : 'var(--text-muted)',
+                  boxShadow: featured && !active ? 'inset 0 0 0 1px rgba(212, 175, 55, 0.22)' : 'none',
                 }}
               >
                 <Icon className="w-[18px] h-[18px]" />
-                <span className="text-[10px] font-medium leading-none">{item.label}</span>
+                <span className="text-[10px] font-semibold leading-none">{item.label}</span>
                 {active && (
                   <span
                     className="absolute bottom-0.5 w-5 h-0.5 rounded-full"
