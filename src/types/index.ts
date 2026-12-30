@@ -108,11 +108,29 @@ export interface ReaderSettings {
   readingMode: ReadingMode
 }
 
-export type QuoteTemplate = 'dark' | 'paper' | 'gradient' | 'lunar' | 'minimal' | 'glass' | 'verify'
+export type QuoteTemplate =
+  | 'mihrab'
+  | 'manuscript'
+  | 'editorial'
+  | 'eclipse'
+  | 'andalusian'
+  | 'glass'
+  | 'cinematic'
+  | 'marble'
+  | 'verify'
+  // Legacy aliases retained for backwards compatibility
+  | 'dark'
+  | 'paper'
+  | 'gradient'
+  | 'lunar'
+  | 'minimal'
 export type QuoteFormat = 'square' | 'portrait' | 'landscape' | 'story'
 export type QuoteAccent = 'gold' | 'emerald' | 'terracotta' | 'sapphire' | 'rose'
 export type QuoteFrameStyle = 'none' | 'thin' | 'geometric' | 'arch' | 'editorial' | 'manuscript'
 export type QuoteFontFamily = 'quran' | 'amiri' | 'naskh' | 'ruqaa' | 'ibm' | 'scheherazade'
+export type QuoteTextureType = 'none' | 'grain' | 'cotton' | 'geometric'
+export type QuoteLightMode = 'none' | 'top' | 'center'
+export type QuoteMarbleVariant = 'dark' | 'light'
 export type QuoteBgPreset =
   | 'template-default'
   | 'midnight-gold'
@@ -156,6 +174,17 @@ export interface QuoteCardConfig {
   showQuoteMarks: boolean
   showSoftLight: boolean
   showMeta: boolean
+  /** Procedural Texture Engine */
+  textureType?: QuoteTextureType
+  textureOpacity?: number
+  /** Ambient Lighting / Glow Mode */
+  lightMode?: QuoteLightMode
+  /** Marble template variant */
+  marbleVariant?: QuoteMarbleVariant
+  /** Custom uploaded photo background (Data URL) */
+  customBgImage?: string
+  customBgOverlay?: number
+  customBgBlur?: number
 }
 
 export interface StudioLaunchPayload {

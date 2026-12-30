@@ -7,6 +7,19 @@ import type {
   QuoteFrameStyle,
   QuoteTemplate,
 } from '../types'
+import {
+  drawAmbientLighting,
+  drawAndalusianArtwork,
+  drawAuroraGlassArtwork,
+  drawCinematicArtwork,
+  drawEclipseArtwork,
+  drawEditorialArtwork,
+  drawManuscriptArtwork,
+  drawMarbleArtwork,
+  drawMihrabArtwork,
+  drawOrnateArabesqueDivider,
+  drawTextureOverlay,
+} from './quoteArtworks'
 
 export const QUOTE_FORMAT_DIMENSIONS: Record<
   QuoteFormat,
@@ -36,6 +49,47 @@ const FONT_BASE_LINE_HEIGHT: Record<QuoteFontFamily, number> = {
   scheherazade: 1.85,
 }
 
+export type CanonicalArtTemplate =
+  | 'mihrab'
+  | 'manuscript'
+  | 'editorial'
+  | 'eclipse'
+  | 'andalusian'
+  | 'glass'
+  | 'cinematic'
+  | 'marble'
+  | 'verify'
+
+export function resolveTemplate(tpl?: QuoteTemplate): CanonicalArtTemplate {
+  switch (tpl) {
+    case 'mihrab':
+    case 'dark':
+      return 'mihrab'
+    case 'manuscript':
+    case 'paper':
+      return 'manuscript'
+    case 'editorial':
+    case 'minimal':
+      return 'editorial'
+    case 'eclipse':
+    case 'lunar':
+      return 'eclipse'
+    case 'andalusian':
+    case 'gradient':
+      return 'andalusian'
+    case 'glass':
+      return 'glass'
+    case 'cinematic':
+      return 'cinematic'
+    case 'marble':
+      return 'marble'
+    case 'verify':
+      return 'verify'
+    default:
+      return 'mihrab'
+  }
+}
+
 export interface BgPresetDef {
   id: QuoteBgPreset
   label: string
@@ -44,7 +98,6 @@ export interface BgPresetDef {
   stops: [string, string, string]
   glow?: string
   glow2?: string
-  noiseAlpha: number
 }
 
 export const QUOTE_BG_PRESETS: BgPresetDef[] = [
@@ -54,7 +107,6 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     swatch: 'linear-gradient(135deg,#222733,#0D1017)',
     isLight: false,
     stops: ['#1B1F27', '#0E1117', '#08090C'],
-    noiseAlpha: 0.028,
   },
   {
     id: 'midnight-gold',
@@ -63,7 +115,6 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     isLight: false,
     stops: ['#182032', '#0D111D', '#07090F'],
     glow: 'rgba(212,175,55,0.22)',
-    noiseAlpha: 0.026,
   },
   {
     id: 'deep-emerald',
@@ -73,7 +124,6 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     stops: ['#124439', '#0A2721', '#061513'],
     glow: 'rgba(72,179,146,0.24)',
     glow2: 'rgba(212,175,55,0.12)',
-    noiseAlpha: 0.028,
   },
   {
     id: 'royal-navy',
@@ -82,7 +132,6 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     isLight: false,
     stops: ['#1A3160', '#0D1A36', '#060C1A'],
     glow: 'rgba(93,169,255,0.22)',
-    noiseAlpha: 0.026,
   },
   {
     id: 'desert-twilight',
@@ -91,7 +140,6 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     isLight: false,
     stops: ['#4B2921', '#241517', '#110A0E'],
     glow: 'rgba(224,148,96,0.24)',
-    noiseAlpha: 0.03,
   },
   {
     id: 'warm-parchment',
@@ -100,7 +148,6 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     isLight: true,
     stops: ['#FBF5E8', '#F2E5CB', '#E5D2AE'],
     glow: 'rgba(182,135,58,0.12)',
-    noiseAlpha: 0.06,
   },
   {
     id: 'pure-ivory',
@@ -108,7 +155,6 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     swatch: 'linear-gradient(135deg,#FFFFFF,#F2EFE8)',
     isLight: true,
     stops: ['#FFFFFF', '#FAF8F3', '#F0ECE3'],
-    noiseAlpha: 0.02,
   },
   {
     id: 'sage-mist',
@@ -116,7 +162,6 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     swatch: 'linear-gradient(135deg,#EFF7F3,#CBE0D5)',
     isLight: true,
     stops: ['#F2F8F5', '#E2F0E8', '#CAE0D5'],
-    noiseAlpha: 0.04,
   },
   {
     id: 'amber-glow',
@@ -125,7 +170,6 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     isLight: true,
     stops: ['#FFFAF0', '#F8EBD0', '#EED9AE'],
     glow: 'rgba(212,175,55,0.18)',
-    noiseAlpha: 0.045,
   },
   {
     id: 'aurora-plum',
@@ -134,7 +178,6 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     isLight: false,
     stops: ['#3A2450', '#1E142D', '#0D0816'],
     glow: 'rgba(180,140,226,0.24)',
-    noiseAlpha: 0.028,
   },
   {
     id: 'obsidian-paper',
@@ -143,7 +186,6 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     isLight: false,
     stops: ['#2A2E36', '#1D2026', '#13151A'],
     glow: 'rgba(255,248,230,0.08)',
-    noiseAlpha: 0.048,
   },
   {
     id: 'mist-slate',
@@ -151,12 +193,11 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     swatch: 'linear-gradient(135deg,#EEF1F5,#D4DCE6)',
     isLight: true,
     stops: ['#F4F6F9', '#E6EBF1', '#D5DDE7'],
-    noiseAlpha: 0.03,
   },
 ]
 
 export interface TemplatePresetDef {
-  id: QuoteTemplate
+  id: Exclude<CanonicalArtTemplate, 'verify'>
   label: string
   subtitle: string
   swatch: string
@@ -165,100 +206,115 @@ export interface TemplatePresetDef {
 
 export const QUOTE_TEMPLATE_PRESETS: TemplatePresetDef[] = [
   {
-    id: 'dark',
-    label: 'ليلي فاخر',
-    subtitle: 'داكن مع ذهب ناعم',
-    swatch: 'linear-gradient(135deg, #1E232E 0%, #090B10 65%, #2B2214 100%)',
+    id: 'mihrab',
+    label: 'نور المحراب',
+    subtitle: 'قوس معماري وحزمة ضوئية',
+    swatch: 'radial-gradient(circle at 50% 24%, rgba(212,175,55,0.48), #0C121E 48%, #040508 100%)',
     defaults: {
-      template: 'dark',
+      template: 'mihrab',
       bgPreset: 'template-default',
       customBgColor: '',
       customTextColor: '',
       customAccentColor: '',
       accent: 'gold',
-      frameStyle: 'geometric',
-      showOrnament: true,
-      showQuoteMarks: true,
-      showSoftLight: true,
-    },
-  },
-  {
-    id: 'paper',
-    label: 'ورق المصحف',
-    subtitle: 'تراثي كريمي دافئ',
-    swatch: 'linear-gradient(135deg, #FBF5E8 0%, #F0E1C5 60%, #DFC89D 100%)',
-    defaults: {
-      template: 'paper',
-      bgPreset: 'template-default',
-      customBgColor: '',
-      customTextColor: '',
-      customAccentColor: '',
-      accent: 'gold',
-      frameStyle: 'geometric',
-      showOrnament: true,
-      showQuoteMarks: true,
-      showSoftLight: true,
-    },
-  },
-  {
-    id: 'gradient',
-    label: 'زمردي هادئ',
-    subtitle: 'هوية مِشكاة الرسمية',
-    swatch: 'linear-gradient(135deg, #144A3E 0%, #0B2A23 55%, #071916 100%)',
-    defaults: {
-      template: 'gradient',
-      bgPreset: 'template-default',
-      customBgColor: '',
-      customTextColor: '',
-      customAccentColor: '',
-      accent: 'emerald',
-      frameStyle: 'arch',
-      showOrnament: true,
-      showQuoteMarks: true,
-      showSoftLight: true,
-    },
-  },
-  {
-    id: 'lunar',
-    label: 'فضاء كوني',
-    subtitle: 'سماء ليلية ونجوم',
-    swatch: 'linear-gradient(180deg, #060C1A 0%, #10203E 58%, #070C17 100%)',
-    defaults: {
-      template: 'lunar',
-      bgPreset: 'template-default',
-      customBgColor: '',
-      customTextColor: '',
-      customAccentColor: '',
-      accent: 'gold',
-      frameStyle: 'thin',
-      showOrnament: true,
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
       showQuoteMarks: false,
-      showSoftLight: true,
+      textureType: 'grain',
+      textureOpacity: 24,
+      lightMode: 'top',
     },
   },
   {
-    id: 'minimal',
-    label: 'تبسيطي أبيض',
-    subtitle: 'نظيف وعصري جداً',
-    swatch: 'linear-gradient(135deg, #FFFFFF 0%, #F5F2EB 100%)',
+    id: 'manuscript',
+    label: 'المخطوطة المذهّبة',
+    subtitle: 'ورق تراثي وزوايا عربية',
+    swatch: 'linear-gradient(135deg, #FBF3E2 0%, #EFE0C2 55%, #DFC597 100%)',
     defaults: {
-      template: 'minimal',
+      template: 'manuscript',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'gold',
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'cotton',
+      textureOpacity: 36,
+      lightMode: 'center',
+    },
+  },
+  {
+    id: 'editorial',
+    label: 'غلاف كتاب تحريري',
+    subtitle: 'حرف مائي ضخم وتخطيط جريء',
+    swatch: 'linear-gradient(135deg, #171513 0%, #0C0B0A 68%, #2D261C 100%)',
+    defaults: {
+      template: 'editorial',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'gold',
+      frameStyle: 'none',
+      textAlign: 'right',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'grain',
+      textureOpacity: 22,
+      lightMode: 'none',
+    },
+  },
+  {
+    id: 'eclipse',
+    label: 'الهلال والكسوف',
+    subtitle: 'هالة مضيئة في سماء مرصعة',
+    swatch: 'radial-gradient(circle at 50% 48%, #040812 34%, rgba(230,212,166,0.72) 40%, #0B1932 58%, #02050E 100%)',
+    defaults: {
+      template: 'eclipse',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'gold',
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'none',
+      textureOpacity: 20,
+      lightMode: 'center',
+    },
+  },
+  {
+    id: 'andalusian',
+    label: 'الزخرفة الأندلسية',
+    subtitle: 'شبكة هندسية متلاشية',
+    swatch: 'radial-gradient(circle at 50% 48%, rgba(76,193,157,0.34), #0D382F 46%, #051613 100%)',
+    defaults: {
+      template: 'andalusian',
       bgPreset: 'template-default',
       customBgColor: '',
       customTextColor: '',
       customAccentColor: '',
       accent: 'emerald',
       frameStyle: 'none',
+      textAlign: 'center',
       showOrnament: false,
       showQuoteMarks: true,
-      showSoftLight: false,
+      textureType: 'grain',
+      textureOpacity: 18,
+      lightMode: 'center',
     },
   },
   {
     id: 'glass',
-    label: 'زجاجي عصري',
-    subtitle: 'تدرجات ناعمة وزجاج',
-    swatch: 'linear-gradient(135deg, #113530 0%, #1D2542 52%, #3D2B1F 100%)',
+    label: 'الزجاجية العائمة',
+    subtitle: 'تدرجات أرورا وزجاج مضبّب',
+    swatch: 'linear-gradient(135deg, #0D3B35 0%, #172746 50%, #3E2744 100%)',
     defaults: {
       template: 'glass',
       bgPreset: 'template-default',
@@ -267,9 +323,55 @@ export const QUOTE_TEMPLATE_PRESETS: TemplatePresetDef[] = [
       customAccentColor: '',
       accent: 'emerald',
       frameStyle: 'none',
+      textAlign: 'center',
       showOrnament: false,
       showQuoteMarks: true,
-      showSoftLight: true,
+      textureType: 'grain',
+      textureOpacity: 18,
+      lightMode: 'none',
+    },
+  },
+  {
+    id: 'cinematic',
+    label: 'السينمائي الدرامي',
+    subtitle: 'إضاءة مسرحية وتحبّب فاخر',
+    swatch: 'radial-gradient(circle at 50% 10%, rgba(255,244,214,0.42), #111216 42%, #050507 100%)',
+    defaults: {
+      template: 'cinematic',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'gold',
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'grain',
+      textureOpacity: 48,
+      lightMode: 'top',
+    },
+  },
+  {
+    id: 'marble',
+    label: 'الرخام والحبر',
+    subtitle: 'عروق رخام وخطوط ذهبية',
+    swatch: 'linear-gradient(128deg, #F8F5F0 0%, #DFDCD5 44%, #F2EEE7 62%, #C9B996 100%)',
+    defaults: {
+      template: 'marble',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'gold',
+      marbleVariant: 'light',
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'none',
+      textureOpacity: 20,
+      lightMode: 'none',
     },
   },
 ]
@@ -289,54 +391,58 @@ const ACCENT_MAP: Record<QuoteAccent, AccentTokens> = {
   gold: {
     primary: '#D4AF37',
     secondary: '#E8CC75',
-    glow: 'rgba(212, 175, 55, 0.22)',
+    glow: 'rgba(212, 175, 55, 0.24)',
     gradStart: '#1C222B',
-    gradMid: '#131720',
-    gradEnd: '#2A2013',
-    orb1: 'rgba(212, 175, 55, 0.34)',
-    orb2: 'rgba(65, 118, 108, 0.28)',
+    gradMid: '#11161F',
+    gradEnd: '#2B2012',
+    orb1: 'rgba(212, 175, 55, 0.42)',
+    orb2: 'rgba(54, 130, 118, 0.36)',
   },
   emerald: {
     primary: '#4CC19D',
     secondary: '#8BD8BF',
-    glow: 'rgba(59, 163, 133, 0.25)',
-    gradStart: '#12463A',
-    gradMid: '#0A2822',
-    gradEnd: '#0D201D',
-    orb1: 'rgba(62, 185, 146, 0.36)',
-    orb2: 'rgba(212, 175, 55, 0.24)',
+    glow: 'rgba(59, 163, 133, 0.26)',
+    gradStart: '#114A3E',
+    gradMid: '#0A2922',
+    gradEnd: '#061714',
+    orb1: 'rgba(60, 190, 150, 0.44)',
+    orb2: 'rgba(212, 175, 55, 0.32)',
   },
   terracotta: {
     primary: '#D98B5F',
     secondary: '#EBB696',
     glow: 'rgba(217, 139, 95, 0.24)',
-    gradStart: '#341D19',
-    gradMid: '#1F1314',
-    gradEnd: '#2C2016',
-    orb1: 'rgba(222, 136, 86, 0.36)',
-    orb2: 'rgba(130, 86, 152, 0.24)',
+    gradStart: '#381E19',
+    gradMid: '#211214',
+    gradEnd: '#140B0C',
+    orb1: 'rgba(222, 136, 86, 0.44)',
+    orb2: 'rgba(130, 86, 172, 0.34)',
   },
   sapphire: {
     primary: '#5DA9FF',
     secondary: '#9AC9FF',
-    glow: 'rgba(93, 169, 255, 0.25)',
-    gradStart: '#132746',
-    gradMid: '#0B162B',
-    gradEnd: '#1A273D',
-    orb1: 'rgba(93, 169, 255, 0.36)',
-    orb2: 'rgba(72, 179, 146, 0.26)',
+    glow: 'rgba(93, 169, 255, 0.26)',
+    gradStart: '#132B4D',
+    gradMid: '#0A1830',
+    gradEnd: '#060D1D',
+    orb1: 'rgba(93, 169, 255, 0.44)',
+    orb2: 'rgba(72, 185, 150, 0.34)',
   },
   rose: {
     primary: '#E08A9A',
     secondary: '#F2B8C2',
     glow: 'rgba(224, 138, 154, 0.24)',
-    gradStart: '#351B25',
-    gradMid: '#1E1118',
-    gradEnd: '#2A1B22',
-    orb1: 'rgba(224, 138, 154, 0.36)',
-    orb2: 'rgba(155, 128, 224, 0.24)',
+    gradStart: '#3A1C27',
+    gradMid: '#211119',
+    gradEnd: '#120A0F',
+    orb1: 'rgba(224, 138, 154, 0.44)',
+    orb2: 'rgba(155, 128, 224, 0.34)',
   },
 }
+
+/* =========================================================
+   Color Helpers
+   ========================================================= */
 
 function parseHexToRgb(hex: string): [number, number, number] | null {
   const clean = hex.trim().replace(/^#/, '')
@@ -361,9 +467,7 @@ function isLightHex(hex: string): boolean {
   const rgb = parseHexToRgb(hex)
   if (!rgb) return false
   const [r, g, b] = rgb
-  // Relative perceived luminance
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-  return luminance > 0.62
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62
 }
 
 function shiftHex(hex: string, amount: number): string {
@@ -373,6 +477,97 @@ function shiftHex(hex: string, amount: number): string {
   const [r, g, b] = rgb.map((v) => clamp(v + amount))
   return `rgb(${r}, ${g}, ${b})`
 }
+
+/* =========================================================
+   Custom Photo Background Image Cache & Cover Renderer
+   ========================================================= */
+
+const loadedImageCache = new Map<string, HTMLImageElement>()
+
+export function preloadCardImage(src: string): Promise<HTMLImageElement | null> {
+  if (!src) return Promise.resolve(null)
+  const cached = loadedImageCache.get(src)
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    return Promise.resolve(cached)
+  }
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      loadedImageCache.set(src, img)
+      resolve(img)
+    }
+    img.onerror = () => resolve(null)
+    img.src = src
+  })
+}
+
+function drawCustomBackgroundPhoto(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  width: number,
+  height: number,
+  blurPx: number,
+  overlayPercent: number
+): void {
+  // Cover-fit calculation with overscan bleed so blurred edges never show transparency
+  const overscan = blurPx > 0 ? blurPx * 2.4 : 0
+  const targetW = width + overscan * 2
+  const targetH = height + overscan * 2
+  const imgRatio = img.naturalWidth / Math.max(1, img.naturalHeight)
+  const canvasRatio = targetW / Math.max(1, targetH)
+
+  let drawW: number
+  let drawH: number
+  if (imgRatio > canvasRatio) {
+    drawH = targetH
+    drawW = targetH * imgRatio
+  } else {
+    drawW = targetW
+    drawH = targetW / imgRatio
+  }
+
+  const dx = (width - drawW) / 2
+  const dy = (height - drawH) / 2
+
+  ctx.save()
+  ctx.fillStyle = '#07090D'
+  ctx.fillRect(0, 0, width, height)
+  if (blurPx > 0) {
+    try {
+      ctx.filter = `blur(${blurPx}px)`
+    } catch {
+      // Fallback
+    }
+  }
+  ctx.drawImage(img, dx, dy, drawW, drawH)
+  ctx.filter = 'none'
+
+  // Smooth Dark Overlay + subtle edge vignette for guaranteed Quran/Hadith legibility
+  const ov = Math.max(0, Math.min(95, overlayPercent)) / 100
+  if (ov > 0) {
+    ctx.fillStyle = `rgba(6, 8, 12, ${ov})`
+    ctx.fillRect(0, 0, width, height)
+  }
+
+  const vig = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.5,
+    Math.min(width, height) * 0.25,
+    width * 0.5,
+    height * 0.5,
+    Math.max(width, height) * 0.72
+  )
+  vig.addColorStop(0, 'rgba(0,0,0,0)')
+  vig.addColorStop(1, `rgba(0,0,0,${Math.min(0.55, 0.18 + ov * 0.35)})`)
+  ctx.fillStyle = vig
+  ctx.fillRect(0, 0, width, height)
+  ctx.restore()
+}
+
+/* =========================================================
+   Typography & Emblem Helpers
+   ========================================================= */
 
 function wrapArabicText(
   ctx: CanvasRenderingContext2D,
@@ -406,89 +601,7 @@ function wrapArabicText(
   return lines
 }
 
-function drawPaperNoise(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  alpha: number,
-  lightMode: boolean
-) {
-  const step = 3
-  let seed = 1337
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647
-    return (seed - 1) / 2147483646
-  }
-  ctx.save()
-  ctx.fillStyle = lightMode ? `rgba(74, 52, 28, ${alpha})` : `rgba(255, 248, 232, ${alpha})`
-  for (let y = 0; y < height; y += step * 2) {
-    for (let x = 0; x < width; x += step * 2) {
-      if (rand() > 0.72) {
-        const size = rand() > 0.8 ? 2 : 1.2
-        ctx.fillRect(x + rand() * 3, y + rand() * 3, size, size)
-      }
-    }
-  }
-  ctx.restore()
-}
-
-function drawStarfield(ctx: CanvasRenderingContext2D, width: number, height: number, color: string) {
-  let seed = 4242
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647
-    return (seed - 1) / 2147483646
-  }
-  ctx.save()
-  ctx.fillStyle = color
-  for (let i = 0; i < 82; i++) {
-    const x = rand() * width
-    const y = rand() * height * 0.88
-    const r = rand() > 0.88 ? 2.6 : rand() > 0.55 ? 1.55 : 0.95
-    ctx.globalAlpha = 0.1 + rand() * 0.42
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-    ctx.fill()
-
-    // Subtle 4-point twinkle on brightest stars
-    if (r > 2.2) {
-      ctx.globalAlpha = 0.28
-      ctx.fillRect(x - 6, y - 0.55, 12, 1.1)
-      ctx.fillRect(x - 0.55, y - 6, 1.1, 12)
-    }
-  }
-  ctx.restore()
-}
-
-function drawCrescentMoonEmblem(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  radius: number,
-  color: string,
-  bg: string
-) {
-  ctx.save()
-  const glow = ctx.createRadialGradient(cx, cy, radius * 0.3, cx, cy, radius * 2.9)
-  glow.addColorStop(0, `${color}40`)
-  glow.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = glow
-  ctx.beginPath()
-  ctx.arc(cx, cy, radius * 2.9, 0, Math.PI * 2)
-  ctx.fill()
-
-  ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-  ctx.fill()
-
-  ctx.fillStyle = bg
-  ctx.beginPath()
-  ctx.arc(cx - radius * 0.42, cy - radius * 0.16, radius * 0.86, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-}
-
-/** Draws the compact iconic Mishkah arch lantern emblem matching BrandLogo.tsx */
+/** Compact iconic Mishkah arch lantern emblem matching BrandLogo.tsx */
 function drawMishkahArchEmblem(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -503,7 +616,6 @@ function drawMishkahArchEmblem(
   ctx.scale(scale, scale)
   ctx.globalAlpha = alpha
 
-  // Pointed Islamic arch niche
   ctx.beginPath()
   ctx.moveTo(0, -21)
   ctx.bezierCurveTo(-9, -15, -15, -7, -15, 5)
@@ -517,14 +629,12 @@ function drawMishkahArchEmblem(
   ctx.lineJoin = 'round'
   ctx.stroke()
 
-  // Hanging chain line
   ctx.beginPath()
   ctx.moveTo(0, -19)
   ctx.lineTo(0, -8)
   ctx.lineWidth = 1.6
   ctx.stroke()
 
-  // Luminous flame droplet
   ctx.beginPath()
   ctx.moveTo(0, -7)
   ctx.bezierCurveTo(-5.2, -0.5, -7.2, 4, -7.2, 8)
@@ -534,13 +644,11 @@ function drawMishkahArchEmblem(
   ctx.fillStyle = color
   ctx.fill()
 
-  // Flame inner core cutout
   ctx.beginPath()
   ctx.arc(0, 9.2, 2.3, 0, Math.PI * 2)
   ctx.fillStyle = cutoutColor
   ctx.fill()
 
-  // Minimal pedestal line
   ctx.beginPath()
   ctx.moveTo(-19, 23)
   ctx.lineTo(19, 23)
@@ -549,69 +657,6 @@ function drawMishkahArchEmblem(
   ctx.lineCap = 'round'
   ctx.stroke()
 
-  ctx.restore()
-}
-
-/** Draws an 8-point Islamic geometric rosette corner star */
-function drawEightPointStar(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  radius: number,
-  color: string,
-  cutout: string
-) {
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.fillStyle = cutout
-  ctx.beginPath()
-  ctx.arc(0, 0, radius * 1.15, 0, Math.PI * 2)
-  ctx.fill()
-
-  ctx.strokeStyle = color
-  ctx.lineWidth = 1.5
-  for (const rot of [0, Math.PI / 4]) {
-    ctx.save()
-    ctx.rotate(rot)
-    const s = radius * 0.85
-    ctx.strokeRect(-s, -s, s * 2, s * 2)
-    ctx.restore()
-  }
-
-  ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.arc(0, 0, radius * 0.28, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-}
-
-/** Draws subtle Islamic geometric corner filigree L-brackets */
-function drawIslamicCornerOrnament(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  dirX: 1 | -1,
-  dirY: 1 | -1,
-  size: number,
-  color: string
-) {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(dirX, dirY)
-  ctx.strokeStyle = color
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  // Outer stepped corner
-  ctx.moveTo(0, size)
-  ctx.lineTo(0, 14)
-  ctx.lineTo(14, 14)
-  ctx.lineTo(14, 0)
-  ctx.lineTo(size, 0)
-  ctx.stroke()
-
-  // Subtle inner square dot
-  ctx.lineWidth = 1.2
-  ctx.strokeRect(4, 4, 6, 6)
   ctx.restore()
 }
 
@@ -630,18 +675,13 @@ function drawRoundedPill(
   const tw = ctx.measureText(label).width
   const pw = tw + 56
   const ph = 46
-  const x = cx - pw / 2
-  const y = cy - ph / 2
-  const r = ph / 2
-
   ctx.beginPath()
-  ctx.roundRect(x, y, pw, ph, r)
+  ctx.roundRect(cx - pw / 2, cy - ph / 2, pw, ph, ph / 2)
   ctx.fillStyle = bgColor
   ctx.fill()
   ctx.strokeStyle = borderColor
   ctx.lineWidth = 1.5
   ctx.stroke()
-
   ctx.fillStyle = textColor
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -650,10 +690,85 @@ function drawRoundedPill(
   ctx.restore()
 }
 
-/**
- * Draws the clean bottom platform signature:
- * Small Mishkah arch icon + «مِشكاة  ·  MISHKAH» (or custom publisherName + «مِشكاة»)
- */
+/** Optional extra frame overlay when user explicitly chooses a frame style */
+function drawOptionalExtraFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  frameStyle: QuoteFrameStyle,
+  color: string,
+  cutoutBg: string,
+  isPaper: boolean,
+  isStory: boolean,
+  isLandscape: boolean
+) {
+  if (frameStyle === 'none') return
+  const pad = isStory ? 62 : isLandscape ? 40 : 50
+  ctx.save()
+  ctx.strokeStyle = color
+
+  if (frameStyle === 'thin') {
+    ctx.globalAlpha = isPaper ? 0.36 : 0.32
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2)
+  } else if (frameStyle === 'editorial') {
+    ctx.fillStyle = color
+    ctx.globalAlpha = 0.85
+    const barH = Math.round(height * 0.4)
+    ctx.beginPath()
+    ctx.roundRect(width - (isStory ? 72 : 64), (height - barH) / 2, 5, barH, 3)
+    ctx.fill()
+  } else if (frameStyle === 'arch') {
+    const topArchY = pad + (isLandscape ? 58 : isStory ? 148 : 96)
+    ctx.globalAlpha = isPaper ? 0.42 : 0.38
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.moveTo(pad, height - pad)
+    ctx.lineTo(pad, topArchY + 58)
+    ctx.quadraticCurveTo(pad, topArchY - 22, width / 2, pad)
+    ctx.quadraticCurveTo(width - pad, topArchY - 22, width - pad, topArchY + 58)
+    ctx.lineTo(width - pad, height - pad)
+    ctx.closePath()
+    ctx.stroke()
+  } else if (frameStyle === 'manuscript') {
+    ctx.globalAlpha = isPaper ? 0.5 : 0.44
+    ctx.lineWidth = 2.4
+    ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2)
+    ctx.globalAlpha = isPaper ? 0.28 : 0.24
+    ctx.lineWidth = 1.3
+    ctx.strokeRect(pad + 16, pad + 16, width - (pad + 16) * 2, height - (pad + 16) * 2)
+  } else {
+    // geometric corners
+    ctx.globalAlpha = isPaper ? 0.32 : 0.28
+    ctx.lineWidth = 1.4
+    ctx.strokeRect(pad + 12, pad + 12, width - (pad + 12) * 2, height - (pad + 12) * 2)
+    ctx.globalAlpha = 0.65
+    ctx.lineWidth = 2
+    const c = 44
+    for (const [x, y, sx, sy] of [
+      [pad, pad, 1, 1],
+      [width - pad, pad, -1, 1],
+      [pad, height - pad, 1, -1],
+      [width - pad, height - pad, -1, -1],
+    ] as const) {
+      ctx.beginPath()
+      ctx.moveTo(x, y + sy * c)
+      ctx.lineTo(x, y)
+      ctx.lineTo(x + sx * c, y)
+      ctx.stroke()
+    }
+    ctx.fillStyle = cutoutBg
+    ctx.strokeStyle = color
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.arc(width / 2, pad + 12, 4.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+/** Clean bottom platform signature: small Mishkah arch icon + «مِشكاة  ·  MISHKAH» */
 function drawMishkahSignature(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -668,7 +783,7 @@ function drawMishkahSignature(
   ctx.save()
   const fontSize = isStory ? 22 : isLandscape ? 17 : 19
   const iconScale = isStory ? 0.56 : isLandscape ? 0.44 : 0.49
-  const alpha = isLight ? 0.72 : 0.8
+  const alpha = isLight ? 0.78 : 0.84
   const gap = isStory ? 14 : 11
 
   const pub = publisherName?.trim()
@@ -692,18 +807,15 @@ function drawMishkahSignature(
   const iconW = 30 * iconScale
 
   const totalW = iconW + gap + wArabic + wDot + wLatin
-  let cursorX = width / 2 + totalW / 2 // RTL visual start (right side)
+  let cursorX = width / 2 + totalW / 2
 
   ctx.fillStyle = color
   ctx.globalAlpha = alpha
   ctx.textBaseline = 'middle'
 
-  // Draw small Mishkah lantern icon on the right (start in RTL)
-  const iconCenterX = cursorX - iconW / 2
-  drawMishkahArchEmblem(ctx, iconCenterX, y - 1, iconScale, color, cutoutColor, alpha)
+  drawMishkahArchEmblem(ctx, cursorX - iconW / 2, y - 1, iconScale, color, cutoutColor, alpha)
   cursorX -= iconW + gap
 
-  // Draw Arabic brand name
   if ('letterSpacing' in ctx) {
     ;(ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px'
   }
@@ -720,7 +832,7 @@ function drawMishkahSignature(
     ctx.fillText(dotText, cursorX - wDot / 2, y)
     cursorX -= wDot
 
-    ctx.globalAlpha = alpha * 0.85
+    ctx.globalAlpha = alpha * 0.88
     ctx.direction = 'ltr'
     ctx.textAlign = 'right'
     ctx.font = latinFont
@@ -759,10 +871,14 @@ export async function ensureFontsLoaded(): Promise<void> {
   }
 }
 
+/* =========================================================
+   Main Canvas Renderer
+   ========================================================= */
+
 export function renderQuoteCardToCanvas(
   canvas: HTMLCanvasElement,
   config: QuoteCardConfig,
-  options?: { isExport?: boolean }
+  options?: { isExport?: boolean; customImageEl?: HTMLImageElement | null }
 ): void {
   const dims = QUOTE_FORMAT_DIMENSIONS[config.format] || QUOTE_FORMAT_DIMENSIONS.square
   const width = dims.width
@@ -773,417 +889,262 @@ export function renderQuoteCardToCanvas(
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
+  const tpl = resolveTemplate(config.template)
   const accent = ACCENT_MAP[config.accent] || ACCENT_MAP.gold
-  const customBgHex = config.customBgColor?.trim() || ''
-  const bgPresetId =
-    !customBgHex && config.bgPreset && config.bgPreset !== 'template-default' ? config.bgPreset : null
-  const customBgDef = bgPresetId ? QUOTE_BG_PRESETS.find((b) => b.id === bgPresetId) : null
-
-  const isVerify = config.template === 'verify'
-  const isGlass = config.template === 'glass' && !isVerify
-  const isMinimal = config.template === 'minimal' && !customBgHex && !customBgDef
-  const isPaper = customBgHex
-    ? isLightHex(customBgHex)
-    : customBgDef
-      ? customBgDef.isLight
-      : config.template === 'paper' || config.template === 'minimal'
-  const isDark = !customBgHex && !customBgDef && config.template === 'dark'
-  const isLunar = !customBgHex && !customBgDef && config.template === 'lunar'
-  const isGradient = !customBgHex && !customBgDef && config.template === 'gradient'
-
   const isStory = config.format === 'story'
   const isLandscape = config.format === 'landscape'
   const isPortrait = config.format === 'portrait'
 
-  const frameStyle: QuoteFrameStyle = config.frameStyle || 'geometric'
-  const fontFamily: QuoteFontFamily = config.fontFamily || 'amiri'
-  const fontStack = QUOTE_FONT_STACK[fontFamily] || QUOTE_FONT_STACK.amiri
-  const lineHeightFactor =
-    (FONT_BASE_LINE_HEIGHT[fontFamily] || 1.72) * (config.lineHeightMultiplier || 1.0)
+  const customPhotoSrc = config.customBgImage?.trim() || ''
+  const customPhotoEl =
+    options?.customImageEl || (customPhotoSrc ? loadedImageCache.get(customPhotoSrc) || null : null)
+  const hasCustomPhoto = Boolean(customPhotoEl && customPhotoEl.complete && customPhotoEl.naturalWidth > 0)
 
-  const defaultInk = isPaper ? '#241C14' : '#F4EEE3'
+  const customBgHex = !hasCustomPhoto ? config.customBgColor?.trim() || '' : ''
+  const bgPresetId =
+    !hasCustomPhoto && !customBgHex && config.bgPreset && config.bgPreset !== 'template-default'
+      ? config.bgPreset
+      : null
+  const customBgDef = bgPresetId ? QUOTE_BG_PRESETS.find((b) => b.id === bgPresetId) : null
+  const hasColorOverride = Boolean(customBgHex || customBgDef)
+  const hasCustomBg = hasCustomPhoto || hasColorOverride
+
+  const marbleVariant = config.marbleVariant || 'light'
+
+  const isLightTheme = hasCustomPhoto
+    ? false
+    : customBgHex
+      ? isLightHex(customBgHex)
+      : customBgDef
+        ? customBgDef.isLight
+        : tpl === 'manuscript' || (tpl === 'marble' && marbleVariant === 'light')
+
+  const defaultInk = isLightTheme ? '#231A12' : '#F6F0E6'
   const inkPrimary = config.customTextColor?.trim() || defaultInk
-  const inkMuted = isPaper ? '#6A5845' : 'rgba(244, 238, 227, 0.72)'
+  const inkMuted = isLightTheme ? '#6B5844' : 'rgba(246, 240, 230, 0.78)'
 
-  const defaultFrameColor = isPaper
+  const defaultFrameColor = isLightTheme
     ? config.accent === 'emerald'
-      ? '#1F6E58'
+      ? '#1E6B55'
       : config.accent === 'terracotta'
         ? '#9B5232'
         : config.accent === 'sapphire'
           ? '#1E5CA8'
           : config.accent === 'rose'
             ? '#9F3C56'
-            : '#8F6424'
-    : isVerify
+            : '#946A28'
+    : tpl === 'verify'
       ? '#4CC19D'
-      : isLunar
-        ? '#E6D4A6'
+      : tpl === 'eclipse'
+        ? '#E8D5A8'
         : accent.primary
   const frameColor = config.customAccentColor?.trim() || defaultFrameColor
 
-  const cutoutBg = customBgHex
-    ? customBgHex
-    : customBgDef
-      ? customBgDef.stops[1]
-      : isMinimal
-        ? '#FAF8F3'
-        : isPaper
-          ? '#F2E5CB'
-          : isLunar
-            ? '#0A1326'
-            : isGradient
-              ? accent.gradMid
-              : isGlass
-                ? '#132128'
-                : '#0E1117'
+  const cutoutBg = hasCustomPhoto
+    ? '#0D0F14'
+    : customBgHex
+      ? customBgHex
+      : customBgDef
+        ? customBgDef.stops[1]
+        : tpl === 'manuscript'
+          ? '#F2E3C6'
+          : tpl === 'marble'
+            ? marbleVariant === 'light'
+              ? '#F3EFE8'
+              : '#14171D'
+            : tpl === 'eclipse'
+              ? '#060C1A'
+              : tpl === 'andalusian'
+                ? accent.gradMid
+                : '#0C0F16'
 
-  // 1. Background Fill
-  if (customBgHex && !isVerify) {
+  // ---------------------------------------------------------
+  // 1. Base Background (Custom Photo / Override Color / Artwork)
+  // ---------------------------------------------------------
+  if (hasCustomPhoto && customPhotoEl) {
+    drawCustomBackgroundPhoto(
+      ctx,
+      customPhotoEl,
+      width,
+      height,
+      config.customBgBlur ?? 4,
+      config.customBgOverlay ?? 52
+    )
+  } else if (customBgHex && tpl !== 'verify') {
     const grad = ctx.createLinearGradient(0, 0, width, height)
-    grad.addColorStop(0, shiftHex(customBgHex, isPaper ? 6 : 12))
+    grad.addColorStop(0, shiftHex(customBgHex, isLightTheme ? 6 : 12))
     grad.addColorStop(0.52, customBgHex)
-    grad.addColorStop(1, shiftHex(customBgHex, isPaper ? -10 : -14))
+    grad.addColorStop(1, shiftHex(customBgHex, isLightTheme ? -10 : -14))
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, width, height)
-
-    if (isGlass) {
-      const o1 = ctx.createRadialGradient(width * 0.18, height * 0.22, 20, width * 0.18, height * 0.22, width * 0.65)
-      o1.addColorStop(0, accent.orb1)
-      o1.addColorStop(1, 'rgba(0,0,0,0)')
-      ctx.fillStyle = o1
-      ctx.fillRect(0, 0, width, height)
-
-      const o2 = ctx.createRadialGradient(width * 0.84, height * 0.78, 20, width * 0.84, height * 0.78, width * 0.65)
-      o2.addColorStop(0, accent.orb2)
-      o2.addColorStop(1, 'rgba(0,0,0,0)')
-      ctx.fillStyle = o2
-      ctx.fillRect(0, 0, width, height)
-    }
-
-    drawPaperNoise(ctx, width, height, isPaper ? 0.03 : 0.025, isPaper)
-  } else if (customBgDef && !isVerify) {
+  } else if (customBgDef && tpl !== 'verify') {
     const grad = ctx.createLinearGradient(0, 0, width, height)
     grad.addColorStop(0, customBgDef.stops[0])
     grad.addColorStop(0.5, customBgDef.stops[1])
     grad.addColorStop(1, customBgDef.stops[2])
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, width, height)
-
     if (customBgDef.glow) {
-      const orb1 = ctx.createRadialGradient(
-        width * 0.76,
+      const o1 = ctx.createRadialGradient(
+        width * 0.78,
         height * 0.2,
-        20,
-        width * 0.76,
+        16,
+        width * 0.78,
         height * 0.2,
         Math.max(width, height) * 0.56
       )
-      orb1.addColorStop(0, customBgDef.glow)
-      orb1.addColorStop(1, 'rgba(0,0,0,0)')
-      ctx.fillStyle = orb1
+      o1.addColorStop(0, customBgDef.glow)
+      o1.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = o1
       ctx.fillRect(0, 0, width, height)
     }
     if (customBgDef.glow2) {
-      const orb2 = ctx.createRadialGradient(
+      const o2 = ctx.createRadialGradient(
         width * 0.2,
         height * 0.82,
-        20,
+        16,
         width * 0.2,
         height * 0.82,
-        Math.max(width, height) * 0.5
+        Math.max(width, height) * 0.52
       )
-      orb2.addColorStop(0, customBgDef.glow2)
-      orb2.addColorStop(1, 'rgba(0,0,0,0)')
-      ctx.fillStyle = orb2
+      o2.addColorStop(0, customBgDef.glow2)
+      o2.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = o2
       ctx.fillRect(0, 0, width, height)
     }
-
-    drawPaperNoise(ctx, width, height, customBgDef.noiseAlpha, customBgDef.isLight)
-  } else if (isGlass) {
-    // Rich modern gradient mesh behind frosted glass panel
-    const base = ctx.createLinearGradient(0, 0, width, height)
-    base.addColorStop(0, accent.gradStart)
-    base.addColorStop(0.5, '#0F1824')
-    base.addColorStop(1, accent.gradEnd)
-    ctx.fillStyle = base
-    ctx.fillRect(0, 0, width, height)
-
-    const orb1 = ctx.createRadialGradient(width * 0.18, height * 0.18, 24, width * 0.18, height * 0.18, width * 0.68)
-    orb1.addColorStop(0, accent.orb1)
-    orb1.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = orb1
-    ctx.fillRect(0, 0, width, height)
-
-    const orb2 = ctx.createRadialGradient(width * 0.86, height * 0.82, 24, width * 0.86, height * 0.82, width * 0.72)
-    orb2.addColorStop(0, accent.orb2)
-    orb2.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = orb2
-    ctx.fillRect(0, 0, width, height)
-
-    const orb3 = ctx.createRadialGradient(width * 0.78, height * 0.22, 10, width * 0.78, height * 0.22, width * 0.44)
-    orb3.addColorStop(0, 'rgba(255, 250, 240, 0.08)')
-    orb3.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = orb3
-    ctx.fillRect(0, 0, width, height)
-
-    drawPaperNoise(ctx, width, height, 0.022, false)
-  } else if (isLunar) {
-    const sky = ctx.createLinearGradient(0, 0, 0, height)
-    sky.addColorStop(0, '#050B18')
-    sky.addColorStop(0.46, '#0E1B34')
-    sky.addColorStop(1, '#070D19')
-    ctx.fillStyle = sky
-    ctx.fillRect(0, 0, width, height)
-
-    const moonHalo = ctx.createRadialGradient(
-      width * 0.5,
-      isStory ? 260 : isLandscape ? 120 : 190,
-      16,
-      width * 0.5,
-      isStory ? 260 : isLandscape ? 120 : 190,
-      Math.max(width, height) * 0.42
-    )
-    moonHalo.addColorStop(0, 'rgba(230, 212, 166, 0.22)')
-    moonHalo.addColorStop(0.55, 'rgba(93, 140, 212, 0.08)')
-    moonHalo.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = moonHalo
-    ctx.fillRect(0, 0, width, height)
-
-    drawStarfield(ctx, width, height, '#F4EBD3')
-    drawPaperNoise(ctx, width, height, 0.02, false)
-  } else if (isVerify) {
-    const vBg = ctx.createLinearGradient(0, 0, width, height)
-    vBg.addColorStop(0, '#10141B')
-    vBg.addColorStop(0.55, '#0B0E14')
-    vBg.addColorStop(1, '#0C1A16')
-    ctx.fillStyle = vBg
-    ctx.fillRect(0, 0, width, height)
-
-    const vGlow = ctx.createRadialGradient(width * 0.5, height * 0.68, 20, width * 0.5, height * 0.68, 480)
-    vGlow.addColorStop(0, 'rgba(72, 179, 146, 0.16)')
-    vGlow.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = vGlow
-    ctx.fillRect(0, 0, width, height)
-
-    drawPaperNoise(ctx, width, height, 0.026, false)
-  } else if (isDark) {
-    const bgGrad = ctx.createRadialGradient(
-      width * 0.5,
-      height * 0.26,
-      40,
-      width * 0.5,
-      height * 0.5,
-      Math.max(width, height) * 0.85
-    )
-    bgGrad.addColorStop(0, '#1B2029')
-    bgGrad.addColorStop(0.54, '#0D1016')
-    bgGrad.addColorStop(1, '#06080B')
-    ctx.fillStyle = bgGrad
-    ctx.fillRect(0, 0, width, height)
-
-    const glowGrad = ctx.createRadialGradient(
-      width * 0.5,
-      height * 0.2,
-      10,
-      width * 0.5,
-      height * 0.2,
-      Math.max(width, height) * 0.44
-    )
-    glowGrad.addColorStop(0, accent.glow)
-    glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)')
-    ctx.fillStyle = glowGrad
-    ctx.fillRect(0, 0, width, height)
-
-    drawPaperNoise(ctx, width, height, 0.028, false)
-  } else if (isMinimal) {
-    const minGrad = ctx.createLinearGradient(0, 0, 0, height)
-    minGrad.addColorStop(0, '#FFFFFF')
-    minGrad.addColorStop(0.58, '#FAF8F3')
-    minGrad.addColorStop(1, '#F2EEE5')
-    ctx.fillStyle = minGrad
-    ctx.fillRect(0, 0, width, height)
-    drawPaperNoise(ctx, width, height, 0.018, true)
-  } else if (isPaper) {
-    const paperGrad = ctx.createLinearGradient(0, 0, width, height)
-    paperGrad.addColorStop(0, '#FCF6EA')
-    paperGrad.addColorStop(0.5, '#F2E5CB')
-    paperGrad.addColorStop(1, '#E5D2AE')
-    ctx.fillStyle = paperGrad
-    ctx.fillRect(0, 0, width, height)
-
-    const vig = ctx.createRadialGradient(
-      width * 0.5,
-      height * 0.5,
-      width * 0.26,
-      width * 0.5,
-      height * 0.5,
-      Math.max(width, height) * 0.72
-    )
-    vig.addColorStop(0, 'rgba(255, 252, 246, 0.24)')
-    vig.addColorStop(1, 'rgba(130, 96, 54, 0.14)')
-    ctx.fillStyle = vig
-    ctx.fillRect(0, 0, width, height)
-
-    drawPaperNoise(ctx, width, height, 0.062, true)
-  } else {
-    // Official Mishkah Emerald Gradient (or accent gradient)
-    const artGrad = ctx.createLinearGradient(0, 0, width, height)
-    artGrad.addColorStop(0, accent.gradStart)
-    artGrad.addColorStop(0.5, accent.gradMid)
-    artGrad.addColorStop(1, accent.gradEnd)
-    ctx.fillStyle = artGrad
-    ctx.fillRect(0, 0, width, height)
-
-    const orb1 = ctx.createRadialGradient(width * 0.82, height * 0.18, 20, width * 0.82, height * 0.18, 560)
-    orb1.addColorStop(0, accent.glow)
-    orb1.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = orb1
-    ctx.fillRect(0, 0, width, height)
-
-    const orb2 = ctx.createRadialGradient(width * 0.16, height * 0.82, 20, width * 0.16, height * 0.82, 520)
-    orb2.addColorStop(0, accent.orb2)
-    orb2.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = orb2
-    ctx.fillRect(0, 0, width, height)
-
-    drawPaperNoise(ctx, width, height, 0.026, false)
   }
 
-  // Optional Glassmorphism frosted panel
-  const pad = isStory ? 66 : isLandscape ? 44 : 56
-  if (isGlass) {
-    const gx = isStory ? 68 : isLandscape ? 84 : 74
-    const gy = isStory ? 120 : isLandscape ? 54 : 78
-    const gw = width - gx * 2
-    const gh = height - gy * 2
-    const gr = isLandscape ? 32 : 44
-
-    ctx.save()
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.42)'
-    ctx.shadowBlur = 54
-    ctx.shadowOffsetY = 24
-    const panelFill = ctx.createLinearGradient(gx, gy, gx + gw, gy + gh)
-    if (isPaper) {
-      panelFill.addColorStop(0, 'rgba(255, 255, 255, 0.62)')
-      panelFill.addColorStop(1, 'rgba(255, 255, 255, 0.28)')
-    } else {
-      panelFill.addColorStop(0, 'rgba(255, 255, 255, 0.13)')
-      panelFill.addColorStop(0.5, 'rgba(255, 255, 255, 0.06)')
-      panelFill.addColorStop(1, 'rgba(255, 255, 255, 0.03)')
-    }
-    ctx.fillStyle = panelFill
-    ctx.beginPath()
-    ctx.roundRect(gx, gy, gw, gh, gr)
-    ctx.fill()
-    ctx.restore()
-
-    // Specular frosted glass border
-    ctx.save()
-    const borderGrad = ctx.createLinearGradient(gx, gy, gx + gw, gy + gh)
-    borderGrad.addColorStop(0, isPaper ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.34)')
-    borderGrad.addColorStop(0.5, isPaper ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.10)')
-    borderGrad.addColorStop(1, isPaper ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.22)')
-    ctx.strokeStyle = borderGrad
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.roundRect(gx, gy, gw, gh, gr)
-    ctx.stroke()
-    ctx.restore()
-  }
-
-  // 2. Frames & Ornaments (none / thin / geometric / arch / manuscript / editorial)
-  if (config.showOrnament && frameStyle !== 'none') {
-    ctx.save()
-    ctx.strokeStyle = frameColor
-
-    if (frameStyle === 'thin') {
-      ctx.globalAlpha = isPaper ? 0.34 : 0.3
-      ctx.lineWidth = 1.6
-      ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2)
-    } else if (frameStyle === 'arch') {
-      const topArchY = pad + (isLandscape ? 58 : isStory ? 148 : 96)
-      ctx.globalAlpha = isPaper ? 0.42 : 0.36
-      ctx.lineWidth = 2.2
-      ctx.beginPath()
-      ctx.moveTo(pad, height - pad)
-      ctx.lineTo(pad, topArchY + 58)
-      ctx.quadraticCurveTo(pad, topArchY - 22, width / 2, pad)
-      ctx.quadraticCurveTo(width - pad, topArchY - 22, width - pad, topArchY + 58)
-      ctx.lineTo(width - pad, height - pad)
-      ctx.closePath()
-      ctx.stroke()
-
-      ctx.globalAlpha = isPaper ? 0.2 : 0.16
-      ctx.lineWidth = 1.1
-      const iPad = pad + 16
-      ctx.beginPath()
-      ctx.moveTo(iPad, height - iPad)
-      ctx.lineTo(iPad, topArchY + 62)
-      ctx.quadraticCurveTo(iPad, topArchY - 6, width / 2, pad + 20)
-      ctx.quadraticCurveTo(width - iPad, topArchY - 6, width - iPad, topArchY + 62)
-      ctx.lineTo(width - iPad, height - iPad)
-      ctx.closePath()
-      ctx.stroke()
-    } else if (frameStyle === 'manuscript') {
-      ctx.globalAlpha = isPaper ? 0.5 : 0.44
-      ctx.lineWidth = 2.8
-      ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2)
-
-      ctx.globalAlpha = isPaper ? 0.28 : 0.24
-      ctx.lineWidth = 1.4
-      ctx.strokeRect(pad + 18, pad + 18, width - (pad + 18) * 2, height - (pad + 18) * 2)
-
-      const corners = [
-        [pad + 9, pad + 9],
-        [width - pad - 9, pad + 9],
-        [pad + 9, height - pad - 9],
-        [width - pad - 9, height - pad - 9],
-      ]
-      ctx.globalAlpha = 0.78
-      for (const [cx, cy] of corners) {
-        drawEightPointStar(ctx, cx, cy, 13, frameColor, cutoutBg)
+  // ---------------------------------------------------------
+  // 2. Render Signature Artistic Template Layer
+  // ---------------------------------------------------------
+  switch (tpl) {
+    case 'mihrab':
+      if (!hasCustomBg) {
+        drawMihrabArtwork(ctx, width, height, frameColor, isStory, isLandscape)
+      } else {
+        // Still overlay the crisp architectural arch + subtle volumetric beam over custom photo/color!
+        ctx.save()
+        ctx.globalAlpha = hasCustomPhoto ? 0.65 : 0.9
+        const beam = ctx.createRadialGradient(width / 2, height * 0.08, 20, width / 2, height * 0.36, Math.max(width, height) * 0.58)
+        beam.addColorStop(0, `${frameColor}45`)
+        beam.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = beam
+        ctx.fillRect(0, 0, width, height)
+        ctx.restore()
+        drawOptionalExtraFrame(ctx, width, height, 'arch', frameColor, cutoutBg, isLightTheme, isStory, isLandscape)
       }
-    } else if (frameStyle === 'editorial') {
-      ctx.fillStyle = frameColor
-      ctx.globalAlpha = 0.85
-      const barH = Math.round(height * 0.42)
-      ctx.beginPath()
-      ctx.roundRect(width - (isStory ? 74 : 66), (height - barH) / 2, 5.5, barH, 3)
-      ctx.fill()
-    } else {
-      // Islamic geometric corners + refined thin border
-      ctx.globalAlpha = isPaper ? 0.3 : 0.26
-      ctx.lineWidth = 1.6
-      ctx.strokeRect(pad + 12, pad + 12, width - (pad + 12) * 2, height - (pad + 12) * 2)
+      break
 
-      ctx.globalAlpha = isPaper ? 0.56 : 0.58
-      const cSize = isLandscape ? 46 : 58
-      drawIslamicCornerOrnament(ctx, pad, pad, 1, 1, cSize, frameColor)
-      drawIslamicCornerOrnament(ctx, width - pad, pad, -1, 1, cSize, frameColor)
-      drawIslamicCornerOrnament(ctx, pad, height - pad, 1, -1, cSize, frameColor)
-      drawIslamicCornerOrnament(ctx, width - pad, height - pad, -1, -1, cSize, frameColor)
+    case 'manuscript':
+      drawManuscriptArtwork(ctx, width, height, frameColor, isStory, isLandscape, hasCustomBg)
+      break
 
-      // Center diamond on top and bottom edges
-      ctx.fillStyle = frameColor
-      for (const [mx, my] of [
-        [width / 2, pad + 12],
-        [width / 2, height - pad - 12],
-      ]) {
-        ctx.beginPath()
-        ctx.moveTo(mx, my - 5.5)
-        ctx.lineTo(mx + 5.5, my)
-        ctx.lineTo(mx, my + 5.5)
-        ctx.lineTo(mx - 5.5, my)
-        ctx.closePath()
-        ctx.fill()
+    case 'editorial':
+      drawEditorialArtwork(
+        ctx,
+        width,
+        height,
+        config.quote || '',
+        frameColor,
+        isLightTheme,
+        isStory,
+        isLandscape,
+        hasCustomBg
+      )
+      break
+
+    case 'eclipse':
+      drawEclipseArtwork(ctx, width, height, frameColor, isStory, isLandscape, hasCustomBg)
+      break
+
+    case 'andalusian':
+      drawAndalusianArtwork(
+        ctx,
+        width,
+        height,
+        frameColor,
+        accent.gradStart,
+        accent.gradMid,
+        accent.gradEnd,
+        isStory,
+        isLandscape,
+        hasCustomBg
+      )
+      break
+
+    case 'glass':
+      drawAuroraGlassArtwork(
+        ctx,
+        width,
+        height,
+        frameColor,
+        accent.orb1,
+        accent.orb2,
+        isStory,
+        isLandscape,
+        isLightTheme,
+        hasCustomBg
+      )
+      break
+
+    case 'cinematic':
+      drawCinematicArtwork(ctx, width, height, frameColor, isStory, isLandscape, hasCustomBg)
+      break
+
+    case 'marble':
+      drawMarbleArtwork(
+        ctx,
+        width,
+        height,
+        marbleVariant,
+        frameColor,
+        isStory,
+        isLandscape,
+        hasCustomBg
+      )
+      break
+
+    case 'verify':
+      if (!hasCustomBg) {
+        const vBg = ctx.createLinearGradient(0, 0, width, height)
+        vBg.addColorStop(0, '#10141B')
+        vBg.addColorStop(0.55, '#0B0E14')
+        vBg.addColorStop(1, '#0C1A16')
+        ctx.fillStyle = vBg
+        ctx.fillRect(0, 0, width, height)
+        const vGlow = ctx.createRadialGradient(width * 0.5, height * 0.68, 20, width * 0.5, height * 0.68, 480)
+        vGlow.addColorStop(0, 'rgba(72, 179, 146, 0.16)')
+        vGlow.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = vGlow
+        ctx.fillRect(0, 0, width, height)
       }
-    }
-    ctx.restore()
+      break
   }
 
-  // 3. Dedicated Verify Comparison Template
-  if (isVerify) {
+  // Optional extra user-selected frame on top (only when user turns on ornament override)
+  if (config.showOrnament && config.frameStyle && config.frameStyle !== 'none') {
+    drawOptionalExtraFrame(
+      ctx,
+      width,
+      height,
+      config.frameStyle,
+      frameColor,
+      cutoutBg,
+      isLightTheme,
+      isStory,
+      isLandscape
+    )
+  }
+
+  // ---------------------------------------------------------
+  // 3. Dedicated Verify Comparison Layout vs Artistic Quote Layout
+  // ---------------------------------------------------------
+  const fontFamily: QuoteFontFamily = config.fontFamily || 'amiri'
+  const fontStack = QUOTE_FONT_STACK[fontFamily] || QUOTE_FONT_STACK.amiri
+  const lineHeightFactor =
+    (FONT_BASE_LINE_HEIGHT[fontFamily] || 1.72) * (config.lineHeightMultiplier || 1.0)
+
+  if (tpl === 'verify') {
     const topBadgeY = isStory ? 190 : 138
     drawRoundedPill(
       ctx,
@@ -1230,11 +1191,10 @@ export function renderQuoteCardToCanvas(
     }
     ctx.restore()
 
-    const okBadgeY = isStory ? 790 : 515
     drawRoundedPill(
       ctx,
       width / 2,
-      okBadgeY,
+      isStory ? 790 : 515,
       'البديل الصحيح الثابت',
       `600 ${isStory ? 26 : 22}px "IBM Plex Sans Arabic", system-ui, sans-serif`,
       'rgba(72, 179, 146, 0.16)',
@@ -1278,43 +1238,21 @@ export function renderQuoteCardToCanvas(
       ctx.restore()
     }
   } else {
-    // 4. Standard / Paper / Emerald / Lunar / Minimal / Glass Layout
     const hasSourcePrimary = config.showMeta && Boolean(config.bookTitle.trim())
     const hasSourceSecondary = config.showMeta && Boolean(config.author.trim())
     const hasAnySource = hasSourcePrimary || hasSourceSecondary
 
-    // Optional top emblem (lunar crescent on lunar template, or subtle Mishkah arch when frame is on and not editorial/minimal)
-    const topY = isStory ? (isGlass ? 225 : 205) : isLandscape ? (isGlass ? 116 : 104) : isPortrait ? (isGlass ? 185 : 168) : (isGlass ? 170 : 150)
-    if (isLunar) {
-      drawCrescentMoonEmblem(
+    // Optional badge pill (e.g., Surah / Hijri occasion launched from Quran / Lunar / Adhkar)
+    if (config.badgeLabel && (tpl === 'eclipse' || hasCustomPhoto)) {
+      drawRoundedPill(
         ctx,
         width / 2,
-        topY,
-        isStory ? 38 : isLandscape ? 22 : 31,
-        frameColor,
-        '#0A152B'
-      )
-      if (config.badgeLabel) {
-        drawRoundedPill(
-          ctx,
-          width / 2,
-          topY + (isStory ? 96 : isLandscape ? 54 : 76),
-          config.badgeLabel,
-          `500 ${isStory ? 24 : isLandscape ? 17 : 20}px "IBM Plex Sans Arabic", system-ui, sans-serif`,
-          'rgba(230, 212, 166, 0.11)',
-          `${frameColor}55`,
-          frameColor
-        )
-      }
-    } else if (config.showOrnament && frameStyle !== 'editorial' && frameStyle !== 'none' && !isMinimal) {
-      drawMishkahArchEmblem(
-        ctx,
-        width / 2,
-        topY,
-        isStory ? 1.05 : isLandscape ? 0.68 : 0.88,
-        frameColor,
-        cutoutBg,
-        isPaper ? 0.72 : 0.8
+        isStory ? 168 : isLandscape ? 78 : 118,
+        config.badgeLabel,
+        `500 ${isStory ? 24 : isLandscape ? 17 : 20}px "IBM Plex Sans Arabic", system-ui, sans-serif`,
+        'rgba(10, 16, 30, 0.42)',
+        `${frameColor}66`,
+        frameColor
       )
     }
 
@@ -1323,64 +1261,89 @@ export function renderQuoteCardToCanvas(
       ctx.save()
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.font = `700 ${isStory ? 210 : isLandscape ? 130 : 170}px "Amiri", Georgia, serif`
+      ctx.font = `700 ${isStory ? 205 : isLandscape ? 128 : 168}px "Amiri", Georgia, serif`
       ctx.fillStyle = frameColor
-      ctx.globalAlpha = isPaper ? 0.14 : isGlass ? 0.18 : 0.13
-      const qPadX = isGlass ? 165 : isStory ? 168 : 148
-      const qTopY = isStory ? 440 : isLandscape ? 210 : 285
-      const qBotY = isStory ? height - 420 : isLandscape ? height - 210 : height - 280
+      ctx.globalAlpha = isLightTheme ? 0.14 : tpl === 'glass' ? 0.2 : 0.15
+      const qPadX = tpl === 'glass' ? 165 : tpl === 'editorial' ? 132 : isStory ? 168 : 148
+      const qTopY = isStory ? 440 : isLandscape ? 210 : 290
+      const qBotY = isStory ? height - 420 : isLandscape ? height - 210 : height - 290
       ctx.fillText('«', width - qPadX, qTopY)
       ctx.fillText('»', qPadX, qBotY)
       ctx.restore()
     }
 
-    // Quote Body (NO philosophical fallback!)
+    // Quote Body (NO filler defaults!)
     const rawQuote = config.quote.trim()
     const isEmptyPreview = !rawQuote && !options?.isExport
     const quoteText = rawQuote || (isEmptyPreview ? 'اكتب نص البطاقة هنا...' : '')
 
-    if (quoteText) {
-      const sideMargin = isGlass
-        ? isStory
-          ? 145
-          : isLandscape
-            ? 156
-            : 140
-        : isStory
+    // Template-tuned margins & vertical anchor so text harmonizes with the artwork!
+    const isEditorial = tpl === 'editorial'
+    const isMihrab = tpl === 'mihrab'
+    const isGlass = tpl === 'glass'
+    const isManuscript = tpl === 'manuscript'
+
+    const sideMargin = isEditorial
+      ? isStory
+        ? 118
+        : isLandscape
           ? 130
+          : 118
+      : isGlass
+        ? isStory
+          ? 148
           : isLandscape
-            ? 140
-            : 120
+            ? 162
+            : 142
+        : isMihrab
+          ? isStory
+            ? 162
+            : isLandscape
+              ? 220
+              : 170
+          : isManuscript
+            ? isStory
+              ? 152
+              : isLandscape
+                ? 150
+                : 146
+            : isStory
+              ? 132
+              : isLandscape
+                ? 142
+                : 122
+
+    const align = config.textAlign || (isEditorial ? 'right' : 'center')
+    const textX =
+      align === 'right'
+        ? width - sideMargin
+        : align === 'left'
+          ? sideMargin
+          : width / 2
+
+    if (quoteText) {
       const contentMaxWidth = width - sideMargin * 2
       const availableQuoteHeight = hasAnySource
         ? isStory
-          ? 900
+          ? 860
           : isPortrait
-            ? 640
+            ? 600
             : isLandscape
-              ? 300
-              : 450
+              ? 280
+              : 430
         : isStory
-          ? 1080
+          ? 1040
           : isPortrait
-            ? 780
+            ? 740
             : isLandscape
-              ? 370
-              : 580
+              ? 350
+              : 540
 
       let fontSize = Math.round(
         config.fontSize * (isStory ? 1.12 : isLandscape ? 0.84 : isPortrait ? 1.04 : 1.0)
       )
       let lines: string[] = []
       let lineHeight = 0
-
-      const align = config.textAlign || 'center'
-      const textX =
-        align === 'right'
-          ? width - sideMargin
-          : align === 'left'
-            ? sideMargin
-            : width / 2
 
       ctx.save()
       ctx.direction = 'rtl'
@@ -1396,23 +1359,35 @@ export function renderQuoteCardToCanvas(
       }
 
       const totalBlockHeight = lines.length * lineHeight
-      // Slightly shift center up when source is present; perfectly balanced when clean!
-      const baseCenterRatio = hasAnySource
-        ? isLandscape
-          ? 0.44
-          : isLunar
-            ? 0.51
-            : 0.47
-        : isLandscape
-          ? 0.47
-          : isLunar
-            ? 0.525
-            : 0.495
-      const centerY = height * baseCenterRatio
-      let startY = centerY - totalBlockHeight / 2 + fontSize * 0.82
+      // Vertical harmony per artwork
+      const baseCenterRatio = isMihrab
+        ? hasAnySource
+          ? 0.515
+          : 0.54
+        : isEditorial
+          ? hasAnySource
+            ? 0.45
+            : 0.48
+          : hasAnySource
+            ? isLandscape
+              ? 0.44
+              : 0.465
+            : isLandscape
+              ? 0.47
+              : 0.49
+
+      let startY = height * baseCenterRatio - totalBlockHeight / 2 + fontSize * 0.82
+
+      // Soft drop shadow on photo/dark backgrounds for razor-sharp pop
+      if (hasCustomPhoto || (!isLightTheme && (isGlass || tpl === 'eclipse'))) {
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
+        ctx.shadowBlur = hasCustomPhoto ? 22 : 18
+        ctx.shadowOffsetY = 3
+      }
 
       ctx.fillStyle = isEmptyPreview ? inkMuted : inkPrimary
       if (isEmptyPreview) ctx.globalAlpha = 0.48
+
       for (const line of lines) {
         if (line === '') {
           startY += lineHeight * 0.5
@@ -1424,49 +1399,49 @@ export function renderQuoteCardToCanvas(
       ctx.restore()
     }
 
-    // Optional Source ONLY shown when user enters text (disappears completely when empty!)
+    // Optional Source ONLY rendered when user fills it in!
     if (hasAnySource) {
       const footerBaseY = isStory
         ? isGlass
-          ? height - 295
-          : height - 265
+          ? height - 300
+          : isMihrab
+            ? height - 290
+            : height - 268
         : isLandscape
           ? isGlass
-            ? height - 140
-            : height - 130
+            ? height - 142
+            : height - 134
           : isPortrait
-            ? height - 210
-            : height - 185
+            ? isMihrab
+              ? height - 228
+              : height - 212
+            : isMihrab
+              ? height - 196
+              : height - 186
 
-      const align = config.textAlign || 'center'
-      const sideMargin = isGlass ? 140 : isStory ? 130 : isLandscape ? 140 : 120
-      const textX =
-        align === 'right'
-          ? width - sideMargin
-          : align === 'left'
-            ? sideMargin
-            : width / 2
-
-      // Subtle divider above source
-      const dividerX =
-        align === 'right'
-          ? width - sideMargin - 48
-          : align === 'left'
-            ? sideMargin + 48
-            : width / 2
-      ctx.save()
-      ctx.strokeStyle = frameColor
-      ctx.globalAlpha = isPaper ? 0.36 : 0.42
-      ctx.lineWidth = 1.4
-      ctx.beginPath()
-      ctx.moveTo(dividerX - 48, footerBaseY - 40)
-      ctx.lineTo(dividerX + 48, footerBaseY - 40)
-      ctx.stroke()
-      ctx.fillStyle = frameColor
-      ctx.beginPath()
-      ctx.arc(dividerX, footerBaseY - 40, 2.8, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.restore()
+      if (isManuscript) {
+        drawOrnateArabesqueDivider(ctx, width / 2, footerBaseY - 46, 86, frameColor)
+      } else if (!isEditorial) {
+        const dividerX =
+          align === 'right'
+            ? width - sideMargin - 46
+            : align === 'left'
+              ? sideMargin + 46
+              : width / 2
+        ctx.save()
+        ctx.strokeStyle = frameColor
+        ctx.globalAlpha = isLightTheme ? 0.42 : 0.48
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.moveTo(dividerX - 46, footerBaseY - 40)
+        ctx.lineTo(dividerX + 46, footerBaseY - 40)
+        ctx.stroke()
+        ctx.fillStyle = frameColor
+        ctx.beginPath()
+        ctx.arc(dividerX, footerBaseY - 40, 2.8, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      }
 
       ctx.save()
       ctx.direction = 'rtl'
@@ -1475,7 +1450,7 @@ export function renderQuoteCardToCanvas(
       if (hasSourcePrimary && hasSourceSecondary) {
         ctx.font = `600 ${isStory ? 30 : isLandscape ? 22 : 25}px "IBM Plex Sans Arabic", system-ui, sans-serif`
         ctx.fillStyle = inkPrimary
-        ctx.globalAlpha = 0.9
+        ctx.globalAlpha = 0.92
         ctx.fillText(config.bookTitle.trim(), textX, footerBaseY)
         ctx.font = `400 ${isStory ? 24 : isLandscape ? 18 : 20}px "IBM Plex Sans Arabic", system-ui, sans-serif`
         ctx.fillStyle = inkMuted
@@ -1485,68 +1460,72 @@ export function renderQuoteCardToCanvas(
         const singleSource = config.bookTitle.trim() || config.author.trim()
         ctx.font = `500 ${isStory ? 28 : isLandscape ? 21 : 24}px "IBM Plex Sans Arabic", system-ui, sans-serif`
         ctx.fillStyle = inkMuted
-        ctx.globalAlpha = 0.95
+        ctx.globalAlpha = 0.96
         ctx.fillText(singleSource, textX, footerBaseY + 8)
       }
       ctx.restore()
+    } else if (isManuscript) {
+      // Subtle arabesque divider below quote on manuscript even when source is empty
+      const ornY = isStory ? height - 250 : isLandscape ? height - 134 : height - 188
+      drawOrnateArabesqueDivider(ctx, width / 2, ornY, isLandscape ? 64 : 84, frameColor)
     }
   }
 
-  // 5. Clean Platform Signature ONLY («مِشكاة · MISHKAH» + small Mishkah icon)
-  // Hidden completely when «صدقة جارية خفية» is enabled
+  // ---------------------------------------------------------
+  // 4. Clean Platform Signature ONLY («مِشكاة · MISHKAH» + Mishkah icon)
+  // ---------------------------------------------------------
   if (!config.anonymousCharity) {
     const brandY = isStory
-      ? isGlass
-        ? height - 178
-        : height - 120
+      ? tpl === 'glass'
+        ? height - 182
+        : tpl === 'mihrab'
+          ? height - 102
+          : tpl === 'editorial'
+            ? height - 138
+            : height - 116
       : isLandscape
-        ? isGlass
+        ? tpl === 'glass'
           ? height - 92
-          : height - 68
+          : tpl === 'mihrab'
+            ? height - 52
+            : height - 62
         : isPortrait
-          ? isGlass
-            ? height - 122
-            : height - 92
-          : isGlass
-            ? height - 118
-            : height - 88
+          ? tpl === 'glass'
+            ? height - 126
+            : tpl === 'mihrab'
+              ? height - 74
+              : height - 88
+          : tpl === 'glass'
+            ? height - 120
+            : tpl === 'mihrab'
+              ? height - 72
+              : height - 84
+
     drawMishkahSignature(
       ctx,
       width,
       brandY,
       frameColor,
       cutoutBg,
-      isPaper,
+      isLightTheme,
       isStory,
       isLandscape,
       config.publisherName
     )
   }
 
-  // 6. Soft Gallery Backlight Sheen
-  if (config.showSoftLight) {
-    ctx.save()
-    const sweep = ctx.createLinearGradient(0, 0, width * 0.9, height * 0.85)
-    sweep.addColorStop(0, isPaper ? 'rgba(255, 253, 248, 0.30)' : 'rgba(255, 250, 236, 0.08)')
-    sweep.addColorStop(0.28, isPaper ? 'rgba(255, 253, 248, 0.08)' : 'rgba(255, 250, 236, 0.02)')
-    sweep.addColorStop(0.55, 'rgba(0, 0, 0, 0)')
-    sweep.addColorStop(1, isPaper ? 'rgba(120, 88, 48, 0.06)' : 'rgba(0, 0, 0, 0.22)')
-    ctx.fillStyle = sweep
-    ctx.fillRect(0, 0, width, height)
+  // ---------------------------------------------------------
+  // 5. Texture & Lighting Engine Overlay (unifies depth!)
+  // ---------------------------------------------------------
+  const textureType = config.textureType || 'none'
+  const textureOpacity = config.textureOpacity ?? 26
+  if (textureType !== 'none' && textureOpacity > 0) {
+    drawTextureOverlay(ctx, width, height, textureType, textureOpacity, isLightTheme)
+  }
 
-    const topSpot = ctx.createRadialGradient(
-      width * 0.22,
-      height * 0.06,
-      20,
-      width * 0.22,
-      height * 0.06,
-      width * 0.78
-    )
-    topSpot.addColorStop(0, isPaper ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 244, 214, 0.07)')
-    topSpot.addColorStop(1, 'rgba(0, 0, 0, 0)')
-    ctx.fillStyle = topSpot
-    ctx.fillRect(0, 0, width, height)
-    ctx.restore()
+  const lightMode = config.lightMode || (config.showSoftLight ? 'top' : 'none')
+  if (lightMode !== 'none') {
+    drawAmbientLighting(ctx, width, height, lightMode, frameColor, isLightTheme)
   }
 }
 
@@ -1555,8 +1534,9 @@ export async function exportQuoteCardPng(
   filename = 'mishkah-card'
 ): Promise<void> {
   await ensureFontsLoaded()
+  const customImageEl = config.customBgImage ? await preloadCardImage(config.customBgImage) : null
   const canvas = document.createElement('canvas')
-  renderQuoteCardToCanvas(canvas, config, { isExport: true })
+  renderQuoteCardToCanvas(canvas, config, { isExport: true, customImageEl })
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
@@ -1590,8 +1570,9 @@ export async function copyQuoteCardToClipboard(config: QuoteCardConfig): Promise
     return false
   }
   await ensureFontsLoaded()
+  const customImageEl = config.customBgImage ? await preloadCardImage(config.customBgImage) : null
   const canvas = document.createElement('canvas')
-  renderQuoteCardToCanvas(canvas, config, { isExport: true })
+  renderQuoteCardToCanvas(canvas, config, { isExport: true, customImageEl })
   return new Promise((resolve) => {
     canvas.toBlob(async (blob) => {
       if (!blob) return resolve(false)

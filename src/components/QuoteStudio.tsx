@@ -12,6 +12,7 @@ import {
   EyeOff,
   FileText,
   Frame,
+  ImagePlus,
   LayoutGrid,
   Loader2,
   Maximize2,
@@ -23,6 +24,7 @@ import {
   Sparkles,
   Square,
   SunMedium,
+  Trash2,
   Type,
   X,
 } from 'lucide-react'
@@ -33,17 +35,22 @@ import type {
   QuoteFontFamily,
   QuoteFormat,
   QuoteFrameStyle,
+  QuoteLightMode,
+  QuoteMarbleVariant,
   QuoteTextAlign,
+  QuoteTextureType,
   StudioLaunchPayload,
 } from '../types'
 import {
   copyQuoteCardToClipboard,
   ensureFontsLoaded,
   exportQuoteCardPng,
+  preloadCardImage,
   QUOTE_BG_PRESETS,
   QUOTE_FORMAT_DIMENSIONS,
   QUOTE_TEMPLATE_PRESETS,
   renderQuoteCardToCanvas,
+  resolveTemplate,
 } from '../utils/quoteCanvas'
 
 interface QuoteStudioProps {
@@ -66,7 +73,7 @@ const ACCENT_OPTIONS: Array<{ id: QuoteAccent; label: string; hex: string }> = [
   { id: 'rose', label: 'وردي', hex: '#E08A9A' },
 ]
 
-const TEXT_SWATCHES = ['#F4EEE3', '#FFFFFF', '#EBD082', '#7ED3B7', '#241C14', '#17342A']
+const TEXT_SWATCHES = ['#F6F0E6', '#FFFFFF', '#EBD082', '#7ED3B7', '#231A12', '#17342A']
 const BG_SWATCHES = ['#0B0E14', '#0F2E27', '#101F3B', '#2A1D2B', '#FAF8F3', '#F3E7CE']
 
 const FORMAT_OPTIONS: Array<{
@@ -82,12 +89,25 @@ const FORMAT_OPTIONS: Array<{
 ]
 
 const FRAME_OPTIONS: Array<{ id: QuoteFrameStyle; label: string }> = [
-  { id: 'none', label: 'بدون إطار' },
+  { id: 'none', label: 'تلقائي القالب' },
   { id: 'thin', label: 'خطي رفيع' },
   { id: 'geometric', label: 'زوايا إسلامية' },
   { id: 'arch', label: 'قوس مِشكاة' },
   { id: 'manuscript', label: 'مخطوطة' },
   { id: 'editorial', label: 'شريط حديث' },
+]
+
+const TEXTURE_OPTIONS: Array<{ id: QuoteTextureType; label: string }> = [
+  { id: 'none', label: 'بدون' },
+  { id: 'grain', label: 'تحبّب سينمائي' },
+  { id: 'cotton', label: 'ورق قطني' },
+  { id: 'geometric', label: 'زخرفة هندسية' },
+]
+
+const LIGHT_OPTIONS: Array<{ id: QuoteLightMode; label: string }> = [
+  { id: 'top', label: 'علوي' },
+  { id: 'center', label: 'مركزي' },
+  { id: 'none', label: 'بدون' },
 ]
 
 const FONT_OPTIONS: Array<{
@@ -129,13 +149,14 @@ const MOBILE_TABS: Array<{
 }> = [
   { id: 'text', label: 'النص', icon: FileText },
   { id: 'templates', label: 'القوالب', icon: LayoutGrid },
-  { id: 'colors', label: 'الألوان', icon: Palette },
+  { id: 'colors', label: 'الملمس والصور', icon: Palette },
   { id: 'font', label: 'الخط', icon: Type },
   { id: 'size', label: 'المقاس', icon: Maximize2 },
 ]
 
 function buildInitialConfig(initialData?: StudioLaunchPayload | null): QuoteCardConfig {
   if (initialData) {
+    const resolved = resolveTemplate(initialData.template)
     return {
       quote: initialData.quote || '',
       spreadText: initialData.spreadText,
@@ -146,22 +167,29 @@ function buildInitialConfig(initialData?: StudioLaunchPayload | null): QuoteCard
       chapterTitle: initialData.chapterTitle,
       publisherName: '',
       anonymousCharity: false,
-      template: initialData.template || 'dark',
+      template: resolved,
       bgPreset: 'template-default',
       format: 'portrait',
       accent: initialData.accent || 'gold',
-      frameStyle: initialData.template === 'minimal' || initialData.template === 'glass' ? 'none' : 'geometric',
-      fontFamily: initialData.template === 'lunar' ? 'quran' : 'amiri',
+      frameStyle: 'none',
+      fontFamily: resolved === 'eclipse' ? 'quran' : 'amiri',
       customBgColor: '',
       customTextColor: '',
       customAccentColor: '',
       fontSize: 52,
       lineHeightMultiplier: 1.0,
-      textAlign: 'center',
-      showOrnament: initialData.template !== 'minimal' && initialData.template !== 'glass',
-      showQuoteMarks: initialData.template !== 'lunar',
-      showSoftLight: initialData.template !== 'minimal',
+      textAlign: resolved === 'editorial' ? 'right' : 'center',
+      showOrnament: false,
+      showQuoteMarks: resolved === 'andalusian' || resolved === 'glass',
+      showSoftLight: true,
       showMeta: true,
+      textureType: resolved === 'manuscript' ? 'cotton' : resolved === 'cinematic' ? 'grain' : 'grain',
+      textureOpacity: resolved === 'cinematic' ? 46 : resolved === 'manuscript' ? 36 : 22,
+      lightMode: resolved === 'mihrab' || resolved === 'cinematic' ? 'top' : resolved === 'eclipse' || resolved === 'andalusian' ? 'center' : 'none',
+      marbleVariant: 'light',
+      customBgImage: '',
+      customBgOverlay: 52,
+      customBgBlur: 4,
     }
   }
 
@@ -171,11 +199,11 @@ function buildInitialConfig(initialData?: StudioLaunchPayload | null): QuoteCard
     author: '',
     publisherName: '',
     anonymousCharity: false,
-    template: 'dark',
+    template: 'mihrab',
     bgPreset: 'template-default',
     format: 'portrait',
     accent: 'gold',
-    frameStyle: 'geometric',
+    frameStyle: 'none',
     fontFamily: 'amiri',
     customBgColor: '',
     customTextColor: '',
@@ -183,10 +211,110 @@ function buildInitialConfig(initialData?: StudioLaunchPayload | null): QuoteCard
     fontSize: 54,
     lineHeightMultiplier: 1.0,
     textAlign: 'center',
-    showOrnament: true,
-    showQuoteMarks: true,
+    showOrnament: false,
+    showQuoteMarks: false,
     showSoftLight: true,
     showMeta: true,
+    textureType: 'grain',
+    textureOpacity: 24,
+    lightMode: 'top',
+    marbleVariant: 'light',
+    customBgImage: '',
+    customBgOverlay: 52,
+    customBgBlur: 4,
+  }
+}
+
+/** Mini vector artwork badge shown inside each template preset card */
+const TemplateMiniArt: React.FC<{ id: string }> = ({ id }) => {
+  switch (id) {
+    case 'mihrab':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <defs>
+            <linearGradient id="m-beam" x1="0.5" y1="0" x2="0.5" y2="1">
+              <stop offset="0%" stopColor="#D4AF37" stopOpacity="0.65" />
+              <stop offset="100%" stopColor="#D4AF37" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <polygon points="36,12 44,12 64,54 16,54" fill="url(#m-beam)" />
+          <path d="M18 52V28C18 16 30 9 40 6C50 9 62 16 62 28V52" fill="none" stroke="#D4AF37" strokeWidth="1.4" strokeOpacity="0.85" />
+          <circle cx="40" cy="14" r="2.2" fill="#FFF4D0" />
+        </svg>
+      )
+    case 'manuscript':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <rect x="6" y="6" width="68" height="44" fill="none" stroke="#9A6D28" strokeWidth="1.2" strokeOpacity="0.7" />
+          <rect x="10" y="10" width="60" height="36" fill="none" stroke="#9A6D28" strokeWidth="0.7" strokeOpacity="0.55" />
+          <path d="M10 22C14 16 16 14 22 10" fill="none" stroke="#9A6D28" strokeWidth="1" />
+          <path d="M70 22C66 16 64 14 58 10" fill="none" stroke="#9A6D28" strokeWidth="1" />
+          <path d="M10 34C14 40 16 42 22 46" fill="none" stroke="#9A6D28" strokeWidth="1" />
+          <path d="M70 34C66 40 64 42 58 46" fill="none" stroke="#9A6D28" strokeWidth="1" />
+          <line x1="26" y1="39" x2="54" y2="39" stroke="#9A6D28" strokeWidth="0.9" strokeOpacity="0.7" />
+        </svg>
+      )
+    case 'editorial':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <text x="20" y="42" fontSize="42" fill="#D4AF37" fillOpacity="0.22" fontFamily="Amiri, serif" textAnchor="middle">م</text>
+          <line x1="68" y1="8" x2="68" y2="48" stroke="#F4EEE3" strokeWidth="0.8" strokeOpacity="0.35" />
+          <rect x="66.5" y="10" width="3" height="14" fill="#D4AF37" />
+          <line x1="12" y1="10" x2="64" y2="10" stroke="#F4EEE3" strokeWidth="0.7" strokeOpacity="0.28" />
+          <line x1="12" y1="46" x2="64" y2="46" stroke="#F4EEE3" strokeWidth="0.7" strokeOpacity="0.28" />
+        </svg>
+      )
+    case 'eclipse':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <circle cx="42" cy="27" r="15.5" fill="#E8D5A8" fillOpacity="0.85" />
+          <circle cx="40" cy="29" r="15" fill="#060C1A" />
+          <circle cx="16" cy="14" r="1" fill="#FFF" fillOpacity="0.65" />
+          <circle cx="66" cy="16" r="1.2" fill="#FFF3D4" fillOpacity="0.8" />
+          <circle cx="22" cy="44" r="0.9" fill="#FFF" fillOpacity="0.55" />
+          <circle cx="62" cy="42" r="0.9" fill="#D8E7FF" fillOpacity="0.65" />
+        </svg>
+      )
+    case 'andalusian':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <g transform="translate(40 28)" stroke="#4CC19D" strokeWidth="0.85" fill="none" strokeOpacity="0.55">
+            <rect x="-12" y="-12" width="24" height="24" />
+            <rect x="-12" y="-12" width="24" height="24" transform="rotate(45)" />
+            <rect x="-24" y="-12" width="16" height="16" strokeOpacity="0.25" transform="translate(-8 -4) rotate(45)" />
+            <rect x="16" y="-12" width="16" height="16" strokeOpacity="0.25" transform="translate(8 -4) rotate(45)" />
+          </g>
+        </svg>
+      )
+    case 'glass':
+      return (
+        <div
+          className="absolute inset-2 rounded-lg"
+          style={{
+            background: 'linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.05))',
+            border: '1px solid rgba(255,255,255,0.38)',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
+            backdropFilter: 'blur(4px)',
+          }}
+        />
+      )
+    case 'cinematic':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <rect x="6" y="6" width="68" height="44" fill="none" stroke="#F4EEE3" strokeWidth="0.6" strokeOpacity="0.32" />
+          <path d="M6 12V6H12M68 6H74V12M6 44V50H12M74 44V50H68" fill="none" stroke="#D4AF37" strokeWidth="1.2" strokeOpacity="0.8" />
+        </svg>
+      )
+    case 'marble':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <path d="M-4 36 C 18 28, 30 42, 46 24 C 58 10, 68 18, 86 8" fill="none" stroke="#B58E48" strokeWidth="0.95" strokeOpacity="0.55" />
+          <path d="M8 58 C 28 38, 42 40, 74 16" fill="none" stroke="#6E6659" strokeWidth="0.7" strokeOpacity="0.3" />
+          <rect x="8" y="8" width="64" height="40" fill="none" stroke="#B58E48" strokeWidth="0.7" strokeOpacity="0.5" />
+        </svg>
+      )
+    default:
+      return null
   }
 }
 
@@ -199,7 +327,9 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
 }) => {
   const desktopCanvasRef = useRef<HTMLCanvasElement>(null)
   const mobileCanvasRef = useRef<HTMLCanvasElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [fontsReady, setFontsReady] = useState(false)
+  const [customImgEl, setCustomImgEl] = useState<HTMLImageElement | null>(null)
   const [exporting, setExporting] = useState(false)
   const [copied, setCopied] = useState(false)
   const [mobileTab, setMobileTab] = useState<MobileTabId>('templates')
@@ -230,15 +360,31 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
     }
   }, [])
 
-  // Render live WYSIWYG high-DPI canvas preview on both mounted refs (only visible layout is rendered by CSS, but keeping both synced handles resize smoothly)
+  // Preload custom background image whenever it changes
   useEffect(() => {
+    if (!config.customBgImage) {
+      setCustomImgEl(null)
+      return
+    }
+    let active = true
+    void preloadCardImage(config.customBgImage).then((img) => {
+      if (active) setCustomImgEl(img)
+    })
+    return () => {
+      active = false
+    }
+  }, [config.customBgImage])
+
+  // Render live WYSIWYG high-DPI canvas preview
+  useEffect(() => {
+    const opts = { isExport: false, customImageEl: customImgEl }
     if (desktopCanvasRef.current) {
-      renderQuoteCardToCanvas(desktopCanvasRef.current, config, { isExport: false })
+      renderQuoteCardToCanvas(desktopCanvasRef.current, config, opts)
     }
     if (mobileCanvasRef.current) {
-      renderQuoteCardToCanvas(mobileCanvasRef.current, config, { isExport: false })
+      renderQuoteCardToCanvas(mobileCanvasRef.current, config, opts)
     }
-  }, [config, fontsReady])
+  }, [config, fontsReady, customImgEl])
 
   const handleCloseModal = () => {
     if (!asModal || !onClose) return
@@ -249,6 +395,34 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
   const handleReset = () => {
     setConfig(buildInitialConfig(initialData))
     onNotify('أُعيد ضبط إعدادات البطاقة', 'info')
+  }
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      onNotify('يرجى اختيار ملف صورة صالح (JPG, PNG, WebP)', 'error')
+      return
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      onNotify('حجم الصورة كبير جداً، اختر صورة أقل من 15 ميجابايت.', 'error')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setConfig((prev) => ({
+          ...prev,
+          customBgImage: reader.result as string,
+          customBgOverlay: prev.customBgOverlay ?? 52,
+          customBgBlur: prev.customBgBlur ?? 4,
+          customBgColor: '',
+        }))
+        onNotify('تم تطبيق الصورة كخلفية للبطاقة', 'success')
+      }
+    }
+    reader.readAsDataURL(file)
   }
 
   const handleDownload = async () => {
@@ -281,10 +455,11 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
     setConfig((prev) => ({
       ...prev,
       ...preset.defaults,
-      badgeLabel: preset.id === 'lunar' ? prev.badgeLabel : undefined,
+      badgeLabel: preset.id === 'eclipse' ? prev.badgeLabel : undefined,
     }))
   }
 
+  const activeTemplate = resolveTemplate(config.template)
   const dims = QUOTE_FORMAT_DIMENSIONS[config.format]
 
   /* ---------------------------------------------------------
@@ -355,7 +530,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         <textarea
           value={config.quote}
           onChange={(e) => setConfig((prev) => ({ ...prev, quote: e.target.value }))}
-          rows={compact ? 3 : 5}
+          rows={compact ? 3 : 4}
           placeholder="اكتب الآية أو الحديث أو الفائدة هنا..."
           className="w-full font-reading text-[15px] leading-relaxed rounded-xl p-2.5 outline-none resize-none transition-colors focus:border-[var(--accent-primary)]"
           style={{
@@ -367,7 +542,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
       </div>
 
       {/* Verify comparison inputs when verify template is active */}
-      {config.template === 'verify' && (
+      {activeTemplate === 'verify' && (
         <div
           className="grid grid-cols-3 gap-2 p-2.5 rounded-xl"
           style={{
@@ -413,7 +588,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
       )}
 
       {/* Optional clean source input — disappears completely when empty */}
-      <div className={compact ? 'grid grid-cols-2 gap-2' : 'space-y-2.5'}>
+      <div className={compact ? 'grid grid-cols-2 gap-2' : 'space-y-2'}>
         <div className="space-y-1">
           <div className="flex items-center justify-between">
             <label className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
@@ -475,12 +650,6 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         </div>
       </div>
 
-      {!compact && (
-        <p className="text-[10.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-          يظهر أسفل البطاقة توقيع المنصة النظيف «مِشكاة · MISHKAH» فقط، ويختفي المصدر تلقائياً ما لم تكتبه.
-        </p>
-      )}
-
       {/* Signature / Anonymous Charity */}
       <div
         className="rounded-xl p-2.5 space-y-2"
@@ -528,7 +697,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             type="text"
             value={config.publisherName || ''}
             onChange={(e) => setConfig((prev) => ({ ...prev, publisherName: e.target.value }))}
-            placeholder="اسمك أو حسابك بجانب مِشكاة (اختياري)"
+            placeholder="اسمك بجانب مِشكاة (اختياري)"
             className="w-full rounded-lg px-2.5 py-1.5 text-[11px] outline-none"
             style={{
               backgroundColor: 'var(--bg-elevated)',
@@ -542,183 +711,269 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
   )
 
   const renderTemplatesControls = (compact = false) => (
-    <div className={compact ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2.5'}>
-      {QUOTE_TEMPLATE_PRESETS.map((tpl) => {
-        const active =
-          config.template === tpl.id &&
-          (!config.bgPreset || config.bgPreset === 'template-default') &&
-          !config.customBgColor
-        return (
-          <button
-            key={tpl.id}
-            type="button"
-            onClick={() => applyTemplatePreset(tpl.id)}
-            className={`group rounded-2xl text-right cursor-pointer transition-all active:scale-[0.98] ${
-              compact ? 'p-1.5 space-y-1.5' : 'p-2 space-y-2'
-            }`}
-            style={{
-              backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-              border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-            }}
-          >
-            <div
-              className={`w-full rounded-xl relative overflow-hidden border border-white/10 ${
-                compact ? 'h-12' : 'h-14'
+    <div className="space-y-2.5">
+      <div className={compact ? 'grid grid-cols-4 gap-1.5' : 'grid grid-cols-2 gap-2'}>
+        {QUOTE_TEMPLATE_PRESETS.map((tpl) => {
+          const active =
+            activeTemplate === tpl.id &&
+            (!config.bgPreset || config.bgPreset === 'template-default') &&
+            !config.customBgColor
+          return (
+            <button
+              key={tpl.id}
+              type="button"
+              onClick={() => applyTemplatePreset(tpl.id)}
+              className={`group rounded-2xl text-right cursor-pointer transition-all active:scale-[0.98] ${
+                compact ? 'p-1 space-y-1' : 'p-1.5 space-y-1.5'
               }`}
-              style={{ background: tpl.swatch }}
+              style={{
+                backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
+                border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
+              }}
             >
-              {tpl.id === 'glass' && (
+              <div
+                className={`w-full rounded-xl relative overflow-hidden border border-white/10 ${
+                  compact ? 'h-11' : 'h-14'
+                }`}
+                style={{ background: tpl.swatch }}
+              >
+                <TemplateMiniArt id={tpl.id} />
+                {active && (
+                  <span
+                    className="absolute top-1 left-1 w-4 h-4 rounded-full flex items-center justify-center shadow"
+                    style={{
+                      backgroundColor: 'var(--accent-primary)',
+                      color: 'var(--accent-primary-ink)',
+                    }}
+                  >
+                    <Check className="w-2.5 h-2.5 stroke-[3]" />
+                  </span>
+                )}
+              </div>
+              <div className="px-0.5 min-w-0">
                 <div
-                  className="absolute inset-1.5 rounded-lg"
-                  style={{
-                    background: 'rgba(255,255,255,0.14)',
-                    border: '1px solid rgba(255,255,255,0.28)',
-                  }}
-                />
-              )}
-              {tpl.id === 'lunar' && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#E6D4A6]/85 shadow-[0_0_12px_rgba(230,212,166,0.7)]" />
+                  className={`${compact ? 'text-[9.5px] text-center' : 'text-[11px]'} font-semibold truncate`}
+                  style={{ color: active ? 'var(--accent-primary)' : 'var(--text-primary)' }}
+                >
+                  {compact ? tpl.label.replace('المخطوطة ', '').replace('غلاف كتاب ', '').replace('البطاقة ', '') : tpl.label}
                 </div>
-              )}
-              {active && (
-                <span
-                  className="absolute top-1 left-1 w-4 h-4 rounded-full flex items-center justify-center"
+                {!compact && (
+                  <div className="text-[9.5px] truncate" style={{ color: 'var(--text-muted)' }}>
+                    {tpl.subtitle}
+                  </div>
+                )}
+              </div>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Marble Variant Switcher */}
+      {activeTemplate === 'marble' && (
+        <div
+          className="flex items-center justify-between gap-2 p-2 rounded-xl"
+          style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}
+        >
+          <span className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+            لون الرخام
+          </span>
+          <div className="inline-flex gap-1">
+            {(
+              [
+                { id: 'light', label: 'رخام فاتح' },
+                { id: 'dark', label: 'رخام داكن' },
+              ] as Array<{ id: QuoteMarbleVariant; label: string }>
+            ).map((opt) => {
+              const active = (config.marbleVariant || 'light') === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setConfig((prev) => ({ ...prev, marbleVariant: opt.id }))}
+                  className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer transition-all"
                   style={{
-                    backgroundColor: 'var(--accent-primary)',
-                    color: 'var(--accent-primary-ink)',
+                    backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-elevated)',
+                    color: active ? 'var(--accent-primary-ink)' : 'var(--text-secondary)',
                   }}
                 >
-                  <Check className="w-2.5 h-2.5 stroke-[3]" />
-                </span>
-              )}
-            </div>
-            <div className="px-0.5 min-w-0">
-              <div
-                className={`${compact ? 'text-[10.5px]' : 'text-[11.5px]'} font-semibold truncate`}
-                style={{ color: active ? 'var(--accent-primary)' : 'var(--text-primary)' }}
-              >
-                {tpl.label}
-              </div>
-              {!compact && (
-                <div className="text-[9.5px] truncate" style={{ color: 'var(--text-muted)' }}>
-                  {tpl.subtitle}
-                </div>
-              )}
-            </div>
-          </button>
-        )
-      })}
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </div>
   )
 
-  const renderColorsControls = (compact = false) => (
+  const renderTextureAndPhotoControls = (compact = false) => (
     <div className={compact ? 'space-y-2.5' : 'space-y-4'}>
-      {/* Background gradient presets */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
-          <span>تشكيلة الخلفيات</span>
-          {(config.customBgColor || (config.bgPreset && config.bgPreset !== 'template-default')) && (
+      {/* Custom Photo Background Uploader */}
+      <div
+        className="rounded-xl p-2.5 space-y-2"
+        style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+            <ImagePlus className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+            <span>صورة خلفية مخصصة</span>
+          </span>
+          {config.customBgImage && (
             <button
               type="button"
-              onClick={() =>
-                setConfig((prev) => ({
-                  ...prev,
-                  bgPreset: 'template-default',
-                  customBgColor: '',
-                }))
-              }
-              className="inline-flex items-center gap-0.5 text-[10px] cursor-pointer"
-              style={{ color: 'var(--accent-primary)' }}
+              onClick={() => setConfig((prev) => ({ ...prev, customBgImage: '' }))}
+              className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-lg cursor-pointer"
+              style={{ color: '#EE96A1', backgroundColor: 'rgba(212,85,102,0.12)' }}
             >
-              <RotateCcw className="w-2.5 h-2.5" /> افتراضي
+              <Trash2 className="w-2.5 h-2.5" />
+              <span>إزالة</span>
             </button>
           )}
         </div>
-        <div className={compact ? 'grid grid-cols-6 gap-1.5' : 'grid grid-cols-4 gap-1.5'}>
-          {QUOTE_BG_PRESETS.map((bg) => {
-            const active = !config.customBgColor && (config.bgPreset || 'template-default') === bg.id
+
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="w-full py-2 px-3 rounded-xl text-[11px] font-medium cursor-pointer transition-all flex items-center justify-center gap-2 hover:brightness-110"
+          style={{
+            backgroundColor: config.customBgImage ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
+            color: config.customBgImage ? 'var(--accent-primary)' : 'var(--text-primary)',
+            border: config.customBgImage ? '1px solid var(--accent-primary)' : '1px dashed var(--border-strong)',
+          }}
+        >
+          <ImagePlus className="w-3.5 h-3.5" />
+          <span>{config.customBgImage ? 'تغيير الصورة من جهازك' : 'رفع صورة من جهازك'}</span>
+        </button>
+
+        {config.customBgImage && (
+          <div className={compact ? 'grid grid-cols-2 gap-2.5 pt-1' : 'space-y-2.5 pt-1'}>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10.5px]">
+                <span style={{ color: 'var(--text-muted)' }}>التعتيم</span>
+                <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+                  {config.customBgOverlay ?? 52}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={90}
+                step={2}
+                value={config.customBgOverlay ?? 52}
+                onChange={(e) =>
+                  setConfig((prev) => ({ ...prev, customBgOverlay: Number(e.target.value) }))
+                }
+                className="mishkah-slider w-full"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10.5px]">
+                <span style={{ color: 'var(--text-muted)' }}>الضبابية</span>
+                <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+                  {config.customBgBlur ?? 4}px
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={24}
+                step={1}
+                value={config.customBgBlur ?? 4}
+                onChange={(e) =>
+                  setConfig((prev) => ({ ...prev, customBgBlur: Number(e.target.value) }))
+                }
+                className="mishkah-slider w-full"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Texture & Lighting Engine */}
+      <div className="space-y-2">
+        <div className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+          محرك الملمس (Texture)
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
+          {TEXTURE_OPTIONS.map((tx) => {
+            const active = (config.textureType || 'none') === tx.id
             return (
               <button
-                key={bg.id}
+                key={tx.id}
                 type="button"
-                title={bg.label}
-                onClick={() =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    bgPreset: bg.id,
-                    customBgColor: '',
-                  }))
-                }
-                className="p-1 rounded-xl flex flex-col items-center gap-1 cursor-pointer transition-all"
+                onClick={() => setConfig((prev) => ({ ...prev, textureType: tx.id }))}
+                className="py-1.5 px-1 rounded-xl text-[10px] font-medium cursor-pointer transition-all truncate"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
+                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
                   border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                 }}
               >
-                <span
-                  className={`w-full rounded-lg border border-black/10 ${compact ? 'h-5' : 'h-6'}`}
-                  style={{ background: bg.swatch }}
-                />
-                {!compact && (
-                  <span
-                    className="text-[9px] truncate max-w-full"
-                    style={{ color: active ? 'var(--accent-primary)' : 'var(--text-muted)' }}
-                  >
-                    {bg.label.split(' ')[0]}
-                  </span>
-                )}
+                {compact ? tx.label.split(' ')[0] : tx.label}
+              </button>
+            )
+          })}
+        </div>
+
+        {(config.textureType || 'none') !== 'none' && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[10.5px]">
+              <span style={{ color: 'var(--text-muted)' }}>شفافية الملمس</span>
+              <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+                {config.textureOpacity ?? 24}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={5}
+              max={95}
+              step={5}
+              value={config.textureOpacity ?? 24}
+              onChange={(e) =>
+                setConfig((prev) => ({ ...prev, textureOpacity: Number(e.target.value) }))
+              }
+              className="mishkah-slider w-full"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Lighting / Glow Mode */}
+      <div className="space-y-1.5">
+        <div className="text-[11px] font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+          <SunMedium className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+          <span>الإضاءة والتوهج</span>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5">
+          {LIGHT_OPTIONS.map((lm) => {
+            const active = (config.lightMode || 'none') === lm.id
+            return (
+              <button
+                key={lm.id}
+                type="button"
+                onClick={() =>
+                  setConfig((prev) => ({
+                    ...prev,
+                    lightMode: lm.id,
+                    showSoftLight: lm.id !== 'none',
+                  }))
+                }
+                className="py-1.5 rounded-xl text-[10.5px] font-medium cursor-pointer transition-all"
+                style={{
+                  backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
+                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
+                }}
+              >
+                {lm.label}
               </button>
             )
           })}
         </div>
       </div>
 
-      {/* Solid custom background color */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
-          <span>لون خلفية مخصص</span>
-          {config.customBgColor && (
-            <button
-              type="button"
-              onClick={() => setConfig((prev) => ({ ...prev, customBgColor: '' }))}
-              className="text-[10px] cursor-pointer"
-              style={{ color: 'var(--accent-primary)' }}
-            >
-              إلغاء
-            </button>
-          )}
-        </div>
-        <div
-          className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl"
-          style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}
-        >
-          {BG_SWATCHES.map((hex) => {
-            const active = config.customBgColor?.toLowerCase() === hex.toLowerCase()
-            return (
-              <button
-                key={hex}
-                type="button"
-                onClick={() => setConfig((prev) => ({ ...prev, customBgColor: hex }))}
-                className={`w-6 h-6 rounded-full cursor-pointer border border-white/15 transition-transform ${
-                  active ? 'scale-110 ring-2 ring-[var(--accent-primary)]' : 'opacity-85 hover:opacity-100'
-                }`}
-                style={{ backgroundColor: hex }}
-                aria-label={`خلفية ${hex}`}
-              />
-            )
-          })}
-          <input
-            type="color"
-            value={config.customBgColor || '#0B0E14'}
-            onChange={(e) => setConfig((prev) => ({ ...prev, customBgColor: e.target.value }))}
-            title="اختر لون خلفية دقيق"
-            className="w-6 h-6 rounded-full cursor-pointer border-0 bg-transparent mr-auto"
-          />
-        </div>
-      </div>
-
-      {/* Text color & Accent/Frame color */}
+      {/* Text / Accent / Background Color Override */}
       <div className={compact ? 'grid grid-cols-2 gap-2' : 'space-y-3'}>
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
@@ -755,7 +1010,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             })}
             <input
               type="color"
-              value={config.customTextColor || '#F4EEE3'}
+              value={config.customTextColor || '#F6F0E6'}
               onChange={(e) => setConfig((prev) => ({ ...prev, customTextColor: e.target.value }))}
               title="لون نص مخصص"
               className="w-5 h-5 shrink-0 rounded-full cursor-pointer border-0 bg-transparent mr-auto"
@@ -765,7 +1020,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
 
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
-            <span>لون الإطار والزخرفة</span>
+            <span>لون الإضاءة والزخرفة</span>
             {config.customAccentColor && (
               <button
                 type="button"
@@ -808,6 +1063,66 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Optional Solid/Gradient Background Presets (override template backdrop) */}
+      {!config.customBgImage && (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+            <span>استبدال الخلفية اللونية</span>
+            {(config.customBgColor || (config.bgPreset && config.bgPreset !== 'template-default')) && (
+              <button
+                type="button"
+                onClick={() =>
+                  setConfig((prev) => ({
+                    ...prev,
+                    bgPreset: 'template-default',
+                    customBgColor: '',
+                  }))
+                }
+                className="inline-flex items-center gap-0.5 text-[10px] cursor-pointer"
+                style={{ color: 'var(--accent-primary)' }}
+              >
+                <RotateCcw className="w-2.5 h-2.5" /> القالب
+              </button>
+            )}
+          </div>
+          <div className={compact ? 'grid grid-cols-6 gap-1.5' : 'grid grid-cols-6 gap-1.5'}>
+            {QUOTE_BG_PRESETS.slice(1).map((bg) => {
+              const active = !config.customBgColor && config.bgPreset === bg.id
+              return (
+                <button
+                  key={bg.id}
+                  type="button"
+                  title={bg.label}
+                  onClick={() =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      bgPreset: bg.id,
+                      customBgColor: '',
+                    }))
+                  }
+                  className="p-0.5 rounded-lg cursor-pointer transition-all"
+                  style={{
+                    backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
+                    border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <span className="block w-full h-5 rounded-md border border-black/10" style={{ background: bg.swatch }} />
+                </button>
+              )
+            })}
+            <div className="flex items-center justify-center rounded-lg" style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}>
+              <input
+                type="color"
+                value={config.customBgColor || BG_SWATCHES[0]}
+                onChange={(e) => setConfig((prev) => ({ ...prev, customBgColor: e.target.value }))}
+                title="لون خلفية مخصص"
+                className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 
@@ -866,7 +1181,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
       </div>
 
       {/* Line Spacing + Alignment */}
-      <div className={compact ? 'grid grid-cols-2 gap-2.5 items-end' : 'space-y-3.5'}>
+      <div className={compact ? 'grid grid-cols-2 gap-2.5 items-end' : 'space-y-3'}>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-medium" style={{ color: 'var(--text-muted)' }}>
@@ -931,7 +1246,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
   )
 
   const renderSizeAndFrameControls = (compact = false) => (
-    <div className={compact ? 'space-y-2.5' : 'space-y-4'}>
+    <div className={compact ? 'space-y-2.5' : 'space-y-3.5'}>
       {/* Sizes */}
       <div className="space-y-1.5">
         <div className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
@@ -964,16 +1279,16 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         </div>
       </div>
 
-      {/* Frames */}
+      {/* Extra Frame Override */}
       <div className="space-y-1.5">
         <div className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
-          الإطار والزخرفة
+          إطار إضافي فوق القالب
         </div>
         <div className="grid grid-cols-3 gap-1.5">
           {FRAME_OPTIONS.map((fr) => {
             const active =
               (fr.id === 'none' && (!config.showOrnament || config.frameStyle === 'none')) ||
-              (config.showOrnament && (config.frameStyle || 'geometric') === fr.id)
+              (config.showOrnament && config.frameStyle === fr.id)
             return (
               <button
                 key={fr.id}
@@ -999,36 +1314,20 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         </div>
       </div>
 
-      {/* Visual toggles */}
-      <div className="grid grid-cols-2 gap-1.5">
-        <button
-          type="button"
-          onClick={() => setConfig((prev) => ({ ...prev, showQuoteMarks: !prev.showQuoteMarks }))}
-          className="inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-medium cursor-pointer transition-all"
-          style={{
-            backgroundColor: config.showQuoteMarks ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-            color: config.showQuoteMarks ? 'var(--accent-primary)' : 'var(--text-muted)',
-            border: config.showQuoteMarks ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
-          }}
-        >
-          <Quote className="w-3.5 h-3.5" />
-          <span>علامات تنصيص</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setConfig((prev) => ({ ...prev, showSoftLight: !prev.showSoftLight }))}
-          className="inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-medium cursor-pointer transition-all"
-          style={{
-            backgroundColor: config.showSoftLight ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-            color: config.showSoftLight ? 'var(--accent-primary)' : 'var(--text-muted)',
-            border: config.showSoftLight ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
-          }}
-        >
-          <SunMedium className="w-3.5 h-3.5" />
-          <span>إضاءة ناعمة</span>
-        </button>
-      </div>
+      {/* Quote Marks Toggle */}
+      <button
+        type="button"
+        onClick={() => setConfig((prev) => ({ ...prev, showQuoteMarks: !prev.showQuoteMarks }))}
+        className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-medium cursor-pointer transition-all"
+        style={{
+          backgroundColor: config.showQuoteMarks ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
+          color: config.showQuoteMarks ? 'var(--accent-primary)' : 'var(--text-muted)',
+          border: config.showQuoteMarks ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
+        }}
+      >
+        <Quote className="w-3.5 h-3.5" />
+        <span>علامات التنصيص الزخرفية</span>
+      </button>
     </div>
   )
 
@@ -1041,9 +1340,9 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         asModal ? 'h-full rounded-b-3xl' : 'h-[calc(100dvh-62px)]'
       }`}
     >
-      {/* RIGHT SIDEBAR (RTL start): Content & Presets */}
+      {/* RIGHT SIDEBAR (RTL start): Content & Artistic Templates */}
       <aside
-        className="w-[316px] xl:w-[336px] shrink-0 h-full overflow-y-auto p-4 space-y-5 border-l"
+        className="w-[320px] xl:w-[348px] shrink-0 h-full overflow-y-auto p-4 space-y-5 border-l"
         style={{
           backgroundColor: 'var(--bg-elevated)',
           borderColor: 'var(--border-subtle)',
@@ -1058,7 +1357,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
               <Sparkles className="w-3.5 h-3.5" />
             </span>
             <h2 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-              النص والقوالب
+              النص والقوالب الفنية
             </h2>
           </div>
           <button
@@ -1077,7 +1376,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         <div className="pt-3 border-t space-y-2.5" style={{ borderColor: 'var(--border-subtle)' }}>
           <div className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
             <LayoutGrid className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
-            <span>قوالب جاهزة بضغطة واحدة</span>
+            <span>8 قوالب فنية ومعمارية</span>
           </div>
           {renderTemplatesControls(false)}
         </div>
@@ -1088,7 +1387,6 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         className="flex-1 min-w-0 h-full flex flex-col relative overflow-hidden"
         style={{ backgroundColor: 'var(--bg-sunken)' }}
       >
-        {/* Subtle studio radial ambience */}
         <div
           className="absolute inset-0 pointer-events-none opacity-45"
           style={{
@@ -1101,7 +1399,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         <div
           className="relative z-10 shrink-0 px-5 py-3 flex items-center justify-between gap-3 border-b"
           style={{
-            backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 72%, transparent)',
+            backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 74%, transparent)',
             backdropFilter: 'blur(12px)',
             borderColor: 'var(--border-subtle)',
           }}
@@ -1123,7 +1421,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
               </span>
             </span>
             <span className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-              {dims.label}
+              {QUOTE_TEMPLATE_PRESETS.find((t) => t.id === activeTemplate)?.label || dims.label}
             </span>
           </div>
 
@@ -1173,16 +1471,16 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             ref={desktopCanvasRef}
             className="max-w-full max-h-full w-auto h-auto block rounded-xl transition-all duration-300"
             style={{
-              boxShadow: '0 32px 80px -20px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255,255,255,0.08)',
+              boxShadow: '0 34px 86px -20px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(255,255,255,0.08)',
             }}
             aria-label="معاينة البطاقة"
           />
         </div>
       </section>
 
-      {/* LEFT SIDEBAR (RTL end): Design, Typography, Colors & Frame */}
+      {/* LEFT SIDEBAR (RTL end): Photo, Texture, Lighting, Typography & Frame */}
       <aside
-        className="w-[316px] xl:w-[336px] shrink-0 h-full overflow-y-auto p-4 space-y-5 border-r"
+        className="w-[320px] xl:w-[348px] shrink-0 h-full overflow-y-auto p-4 space-y-5 border-r"
         style={{
           backgroundColor: 'var(--bg-elevated)',
           borderColor: 'var(--border-subtle)',
@@ -1196,18 +1494,18 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             <Palette className="w-3.5 h-3.5" />
           </span>
           <h2 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-            التنسيق والمظهر
+            الملمس والإضاءة والتنسيق
           </h2>
         </div>
 
-        {renderSizeAndFrameControls(false)}
+        {renderTextureAndPhotoControls(false)}
 
         <div className="pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-          {renderFontControls(false)}
+          {renderSizeAndFrameControls(false)}
         </div>
 
         <div className="pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-          {renderColorsControls(false)}
+          {renderFontControls(false)}
         </div>
       </aside>
     </div>
@@ -1279,6 +1577,19 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="رفع صورة خلفية"
+              className="p-1.5 rounded-lg cursor-pointer"
+              style={{
+                backgroundColor: config.customBgImage ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
+                color: config.customBgImage ? 'var(--accent-primary)' : 'var(--text-muted)',
+                border: config.customBgImage ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
+              }}
+            >
+              <ImagePlus className="w-3.5 h-3.5" />
+            </button>
             <span
               className="px-2 py-1 rounded-lg text-[10px] font-semibold tabular-nums"
               style={{
@@ -1311,7 +1622,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             ref={mobileCanvasRef}
             className="max-w-full max-h-full w-auto h-auto block rounded-xl transition-all duration-200"
             style={{
-              boxShadow: '0 20px 50px -14px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255,255,255,0.08)',
+              boxShadow: '0 22px 54px -14px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255,255,255,0.08)',
             }}
             aria-label="معاينة البطاقة"
           />
@@ -1327,7 +1638,6 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
           boxShadow: '0 -12px 32px -18px rgba(0,0,0,0.65)',
         }}
       >
-        {/* Sheet Header Handle */}
         <button
           type="button"
           onClick={() => setMobilePanelExpanded((v) => !v)}
@@ -1347,15 +1657,14 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
           </span>
         </button>
 
-        {/* Active Tab Controls */}
         <div
           className={`overflow-y-auto px-3 py-2.5 transition-[max-height] duration-200 ${
-            mobilePanelExpanded ? 'max-h-[42dvh]' : 'max-h-[178px]'
+            mobilePanelExpanded ? 'max-h-[44dvh]' : 'max-h-[184px]'
           }`}
         >
           {mobileTab === 'text' && renderTextControls(true)}
           {mobileTab === 'templates' && renderTemplatesControls(true)}
-          {mobileTab === 'colors' && renderColorsControls(true)}
+          {mobileTab === 'colors' && renderTextureAndPhotoControls(true)}
           {mobileTab === 'font' && renderFontControls(true)}
           {mobileTab === 'size' && renderSizeAndFrameControls(true)}
         </div>
@@ -1383,7 +1692,9 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 }}
               >
                 <Icon className="w-[17px] h-[17px]" />
-                <span className="text-[10px] font-semibold leading-none">{tab.label}</span>
+                <span className="text-[9.5px] font-semibold leading-none whitespace-nowrap">
+                  {tab.label === 'الملمس والصور' ? 'الملمس' : tab.label}
+                </span>
               </button>
             )
           })}
@@ -1392,9 +1703,20 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
     </div>
   )
 
+  const hiddenFileInput = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept="image/*"
+      onChange={handleImageUpload}
+      className="hidden"
+    />
+  )
+
   if (!asModal) {
     return (
       <div className="w-full">
+        {hiddenFileInput}
         {desktopWorkspace}
         {mobileWorkspace}
       </div>
@@ -1408,8 +1730,9 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
       }`}
       onClick={handleCloseModal}
     >
+      {hiddenFileInput}
       <div
-        className={`relative w-full h-dvh lg:h-[min(90dvh,860px)] lg:max-w-[1280px] lg:rounded-3xl flex flex-col overflow-hidden mishkah-popover ${
+        className={`relative w-full h-dvh lg:h-[min(90dvh,880px)] lg:max-w-[1320px] lg:rounded-3xl flex flex-col overflow-hidden mishkah-popover ${
           modalEntered ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-5 scale-[0.98]'
         }`}
         style={{
@@ -1442,7 +1765,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 استوديو البطاقات
               </h2>
               <p className="text-[10.5px] mt-0.5 hidden sm:block" style={{ color: 'var(--text-muted)' }}>
-                معاينة حية مطابقة للصورة المُصدّرة بدقة عالية
+                قوالب فنية ومعمارية عالية الدقة — مطابقة تماماً للصورة المُصدّرة
               </p>
             </div>
           </div>
