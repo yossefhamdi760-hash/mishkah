@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  AlertCircle,
   BookOpen,
   Bot,
   Check,
@@ -7,8 +8,11 @@ import {
   Copy,
   Download,
   Loader2,
+  MessageSquarePlus,
   RefreshCw,
+  Scale,
   Search,
+  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -23,14 +27,27 @@ import {
   SIX_BOOK_SOURCES,
 } from '../services/hadithApi'
 import type { AiLaunchPayload, StudioLaunchPayload } from '../types'
+import {
+  classifyHadithStatus,
+  COLLECTION_SCOPE_OPTIONS,
+  isSahihaynBook,
+  matchesCollectionScope,
+  SAHIHAYN_METHOD_NOTE,
+  SUNAN_REVIEW_NOTE,
+  type BookCollectionScope,
+  type CorrectionContextPayload,
+} from '../utils/hadithScholarship'
 
 interface HadithExplorerPanelProps {
   initialBookId?: SixBookId
   initialQuery?: string
+  initialCollectionScope?: BookCollectionScope
   onOpenStudio: (payload: StudioLaunchPayload) => void
   onOpenAi: (payload: AiLaunchPayload) => void
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void
   onBookLoaded?: (bookId: SixBookId, totalCount: number) => void
+  onOpenMethodology?: () => void
+  onSuggestCorrection?: (ctx: CorrectionContextPayload) => void
 }
 
 const PAGE_STEP = 25
@@ -38,12 +55,22 @@ const PAGE_STEP = 25
 export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
   initialBookId = 'bukhari',
   initialQuery = '',
+  initialCollectionScope = 'all',
   onOpenStudio,
   onOpenAi,
   onNotify,
   onBookLoaded,
+  onOpenMethodology,
+  onSuggestCorrection,
 }) => {
-  const [activeBookId, setActiveBookId] = useState<SixBookId>(initialBookId)
+  const [collectionScope, setCollectionScope] = useState<BookCollectionScope>(initialCollectionScope)
+  const [activeBookId, setActiveBookId] = useState<SixBookId>(() =>
+    matchesCollectionScope(initialBookId, initialCollectionScope)
+      ? initialBookId
+      : initialCollectionScope === 'sunan'
+        ? 'abudawud'
+        : 'bukhari'
+  )
   const [cachedIds, setCachedIds] = useState<Set<SixBookId>>(() => new Set())
   const [bookData, setBookData] = useState<{
     bookId: SixBookId
@@ -71,7 +98,27 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
 
   useEffect(() => {
     setActiveBookId(initialBookId)
+    if (!matchesCollectionScope(initialBookId, collectionScope)) {
+      setCollectionScope('all')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialBookId])
+
+  const visibleBooks = useMemo(
+    () => SIX_BOOK_SOURCES.filter((b) => matchesCollectionScope(b.id, collectionScope)),
+    [collectionScope]
+  )
+
+  const handleScopeChange = (nextScope: BookCollectionScope) => {
+    setCollectionScope(nextScope)
+    if (!matchesCollectionScope(activeBookId, nextScope)) {
+      const first = SIX_BOOK_SOURCES.find((b) => matchesCollectionScope(b.id, nextScope))
+      if (first) {
+        setActiveBookId(first.id)
+        setVisibleCount(PAGE_STEP)
+      }
+    }
+  }
 
   useEffect(() => {
     if (initialQuery) setQuery(initialQuery)
@@ -164,11 +211,84 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
 
   return (
     <div className="space-y-4 animate-fade-in-up">
+      {/* Smart Scholarly Collection Filter: Sahihayn vs Four Sunan vs All Six Books */}
+      <div
+        className="surface-card rounded-2xl p-2.5 sm:p-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5"
+        style={{ border: '1px solid var(--border-subtle)' }}
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {COLLECTION_SCOPE_OPTIONS.map((opt) => {
+            const active = collectionScope === opt.id
+            const isSahih = opt.id === 'sahihayn'
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleScopeChange(opt.id)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11.5px] font-bold cursor-pointer transition-all"
+                style={{
+                  backgroundColor: active
+                    ? isSahih
+                      ? 'rgba(52, 211, 153, 0.16)'
+                      : 'var(--accent-primary-soft)'
+                    : 'var(--bg-sunken)',
+                  color: active
+                    ? isSahih
+                      ? '#34D399'
+                      : 'var(--accent-primary)'
+                    : 'var(--text-secondary)',
+                  border: active
+                    ? isSahih
+                      ? '1px solid rgba(52, 211, 153, 0.4)'
+                      : '1px solid var(--border-strong)'
+                    : '1px solid var(--border-subtle)',
+                }}
+                title={opt.description}
+              >
+                {isSahih ? (
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                ) : opt.id === 'sunan' ? (
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                ) : (
+                  <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                )}
+                <span>{opt.label}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        {onOpenMethodology && (
+          <button
+            type="button"
+            onClick={onOpenMethodology}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer self-start md:self-auto transition-all hover:brightness-110"
+            style={{
+              backgroundColor: 'var(--bg-sunken)',
+              color: 'var(--text-secondary)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <Scale className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+            <span>المنهجية والمصادر</span>
+          </button>
+        )}
+      </div>
+
       {/* Book Selector Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-        {SIX_BOOK_SOURCES.map((book) => {
+      <div
+        className={`grid gap-2 ${
+          visibleBooks.length === 2
+            ? 'grid-cols-2 max-w-xl'
+            : visibleBooks.length === 4
+              ? 'grid-cols-2 sm:grid-cols-4'
+              : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+        }`}
+      >
+        {visibleBooks.map((book) => {
           const active = activeBookId === book.id
           const isCached = cachedIds.has(book.id)
+          const sahihBook = isSahihaynBook(book.id)
           return (
             <button
               key={book.id}
@@ -177,7 +297,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                 setActiveBookId(book.id)
                 setVisibleCount(PAGE_STEP)
               }}
-              className="rounded-2xl p-3 text-right cursor-pointer transition-all flex flex-col gap-1.5 min-h-[78px]"
+              className="rounded-2xl p-3 text-right cursor-pointer transition-all flex flex-col gap-1.5 min-h-[88px]"
               style={{
                 backgroundColor: active ? `${book.color}1E` : 'var(--bg-elevated)',
                 border: active ? `1.5px solid ${book.color}` : '1px solid var(--border-subtle)',
@@ -195,6 +315,17 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                 ) : (
                   <Download className="w-3 h-3 shrink-0 opacity-50" style={{ color: 'var(--text-muted)' }} />
                 )}
+              </div>
+              <div className="flex items-center gap-1">
+                <span
+                  className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full"
+                  style={{
+                    backgroundColor: sahihBook ? 'rgba(52, 211, 153, 0.14)' : 'var(--bg-sunken)',
+                    color: sahihBook ? '#34D399' : 'var(--text-muted)',
+                  }}
+                >
+                  {sahihBook ? 'من الصحيحين' : 'من السنن'}
+                </span>
               </div>
               <div className="text-[10px] leading-snug" style={{ color: 'var(--text-muted)' }}>
                 {book.deathYear} · ~{book.approxCount.toLocaleString('en-US')}
@@ -224,13 +355,39 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
               <BookOpen className="w-4 h-4" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold truncate" style={{ color: 'var(--text-primary)' }}>
-                {activeSource.arabicName}
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm sm:text-base font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+                  {activeSource.arabicName}
+                </h2>
+                <span
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                  style={{
+                    backgroundColor: isSahihaynBook(activeBookId)
+                      ? 'rgba(52, 211, 153, 0.14)'
+                      : 'var(--bg-sunken)',
+                    color: isSahihaynBook(activeBookId) ? '#34D399' : 'var(--text-secondary)',
+                    border: isSahihaynBook(activeBookId)
+                      ? '1px solid rgba(52, 211, 153, 0.34)'
+                      : '1px solid var(--border-strong)',
+                  }}
+                >
+                  {isSahihaynBook(activeBookId) ? (
+                    <>
+                      <ShieldCheck className="w-3 h-3" />
+                      <span>من الصحيحين · صحيح</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="w-3 h-3 opacity-80" />
+                      <span>من السنن الأربعة</span>
+                    </>
+                  )}
+                </span>
+              </div>
               <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
                 {activeSource.author}
                 {bookData && bookData.bookId === activeBookId
-                  ? ` · ${bookData.totalCount.toLocaleString('en-US')} حديث حقيقي`
+                  ? ` · ${bookData.totalCount.toLocaleString('en-US')} حديث مُسند`
                   : ''}
               </p>
             </div>
@@ -353,6 +510,27 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
             }
           )}
         </div>
+
+        {/* Methodological banner for the active collection */}
+        <div
+          className="rounded-xl px-3 py-2 text-[11px] leading-relaxed flex items-start gap-2"
+          style={{
+            backgroundColor: isSahihaynBook(activeBookId)
+              ? 'rgba(52, 211, 153, 0.08)'
+              : 'var(--bg-sunken)',
+            color: isSahihaynBook(activeBookId) ? '#34D399' : 'var(--text-muted)',
+            border: isSahihaynBook(activeBookId)
+              ? '1px solid rgba(52, 211, 153, 0.22)'
+              : '1px solid var(--border-subtle)',
+          }}
+        >
+          {isSahihaynBook(activeBookId) ? (
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          ) : (
+            <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-80" />
+          )}
+          <span>{isSahihaynBook(activeBookId) ? SAHIHAYN_METHOD_NOTE : SUNAN_REVIEW_NOTE}</span>
+        </div>
       </div>
 
       {/* Loading State */}
@@ -415,6 +593,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
               {searchResult.items.map((entry) => {
                 const key = `${activeBookId}-${entry.num}`
                 const sectionTitle = entry.refBook ? bookData.sections[String(entry.refBook)] : undefined
+                const status = classifyHadithStatus(activeBookId, entry.text, entry.grade)
                 return (
                   <article
                     key={key}
@@ -433,25 +612,21 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                         >
                           {activeSource.shortName} · #{entry.num}
                         </span>
-                        {entry.grade && (
-                          <span
-                            className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
-                            style={{
-                              backgroundColor: entry.grade.includes('صحيح')
-                                ? 'rgba(52, 211, 153, 0.14)'
-                                : entry.grade.includes('حسن')
-                                  ? 'rgba(56, 189, 248, 0.14)'
-                                  : 'var(--badge-warn-bg)',
-                              color: entry.grade.includes('صحيح')
-                                ? '#34D399'
-                                : entry.grade.includes('حسن')
-                                  ? '#38BDF8'
-                                  : 'var(--badge-warn-ink)',
-                            }}
-                          >
-                            {entry.grade}
-                          </span>
-                        )}
+                        <span
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold"
+                          style={{
+                            backgroundColor: status.surfaceBadge.bg,
+                            color: status.surfaceBadge.fg,
+                            border: `1px solid ${status.surfaceBadge.border}`,
+                          }}
+                        >
+                          {status.tier === 'sahihayn' ? (
+                            <ShieldCheck className="w-3 h-3 shrink-0" />
+                          ) : status.tier === 'sunan_ungraded' ? (
+                            <AlertCircle className="w-3 h-3 shrink-0 opacity-80" />
+                          ) : null}
+                          <span>{status.badgeLabel}</span>
+                        </span>
                         {sectionTitle && (
                           <span
                             className="text-[10.5px] px-2 py-0.5 rounded-full"
@@ -472,6 +647,20 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                       {entry.text}
                     </p>
 
+                    {status.needsReviewNote && status.reviewNote && (
+                      <p
+                        className="text-[11px] leading-relaxed px-3 py-2 rounded-xl flex items-start gap-1.5"
+                        style={{
+                          backgroundColor: 'var(--bg-sunken)',
+                          color: 'var(--text-muted)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-75" />
+                        <span>{status.reviewNote}</span>
+                      </p>
+                    )}
+
                     <div
                       className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t"
                       style={{ borderColor: 'var(--border-subtle)' }}
@@ -480,7 +669,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                         المصدر: {activeSource.arabicName} — رقم الحديث {entry.num}
                         {entry.refBook && entry.refHadith ? ` (كتاب ${entry.refBook}، باب/حديث ${entry.refHadith})` : ''}
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => handleCopy(entry)}
@@ -501,7 +690,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                               quote: entry.text.length > 420 ? `${entry.text.slice(0, 417)}...` : entry.text,
                               bookTitle: `${activeSource.arabicName} · حديث ${entry.num}`,
                               author: activeSource.author,
-                              badgeLabel: entry.grade ?? 'من الكتب الستة',
+                              badgeLabel: status.badgeLabel,
                               accent: 'gold',
                             })
                           }
@@ -526,6 +715,29 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                           <Bot className="w-3.5 h-3.5" />
                           <span>اسأل المُعين</span>
                         </button>
+                        {onSuggestCorrection && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSuggestCorrection({
+                                kind: 'hadith',
+                                title: `${activeSource.shortName} · حديث رقم ${entry.num}`,
+                                reference: `${activeSource.arabicName} — رقم ${entry.num}${sectionTitle ? ` (${sectionTitle})` : ''}`,
+                                excerpt: entry.text.slice(0, 260),
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium cursor-pointer"
+                            style={{
+                              backgroundColor: 'var(--bg-sunken)',
+                              color: 'var(--text-muted)',
+                              border: '1px solid var(--border-subtle)',
+                            }}
+                            title="اقتراح تصحيح لهذا الحديث"
+                          >
+                            <MessageSquarePlus className="w-3.5 h-3.5" />
+                            <span>تصحيح</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   </article>

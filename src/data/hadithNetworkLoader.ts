@@ -1,6 +1,7 @@
 import curatedNetworkRaw from './hadithNetwork.json'
 import realNetworkRaw from './hadith-network.json'
 import { arabicIncludes } from '../utils/arabicNormalize'
+import { matchesCollectionScope, type BookCollectionScope } from '../utils/hadithScholarship'
 
 export type NetworkLayer = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
@@ -42,7 +43,7 @@ export interface SixBookMeta {
   realCount?: number
   /** Exact chapter count extracted from raw-hadith-data JSON */
   chapterCount?: number
-  /** Indexed real sample hadith IDs into `hadithPool` */
+  /** Indexed sample hadith IDs into `hadithPool` */
   sampleIds?: number[]
 }
 
@@ -62,10 +63,12 @@ export interface RealNetworkHadith {
   n: number
   /** Arabic chapter name */
   c: string
-  /** Authentic Arabic text (isnad + matn) */
+  /** Authentic Arabic text (isnad + matn, excerpted for compact display) */
   t: string
   /** Matched narrator IDs appearing in this hadith's isnad */
   r: string[]
+  /** Optional compiler ruling extracted from the full Arabic text (for Sunan hadiths when explicit) */
+  g?: string
 }
 
 export interface NetworkNarrator {
@@ -80,15 +83,15 @@ export interface NetworkNarrator {
   bio: string
   teachers?: string[]
   students?: string[]
-  /** REAL occurrence count extracted from the Six Books JSON files */
+  /** Extracted occurrence count from the Six Books JSON files */
   narrationCount: number
-  /** REAL per-book breakdown extracted from the Six Books */
+  /** Per-book breakdown extracted from the Six Books */
   bookCounts?: Partial<Record<SixBookId, number>>
   /** Custom Arabic search terms used for remote full-book search */
   searchTerms?: string[]
   /** Direct book gateways for layer-6 sheikhs */
   bookGateways?: SixBookId[]
-  /** Indexed real sample hadith IDs into `hadithPool` */
+  /** Indexed sample hadith IDs into `hadithPool` */
   sampleIds?: number[]
 }
 
@@ -188,10 +191,10 @@ export interface LoadedHadithNetwork {
   /** Curated annotated hadiths (for thematic index & deep links) */
   hadiths: NetworkHadith[]
   hadithsById: Map<string, NetworkHadith>
-  /** Compact deduplicated pool of real hadiths extracted from the Six Books */
+  /** Compact deduplicated pool of extracted hadiths from the Six Books */
   hadithPool: RealNetworkHadith[]
   hadithPoolById: Map<number, RealNetworkHadith>
-  /** Directed transmission edges extracted directly from real Arabic isnads */
+  /** Directed transmission edges extracted programmatically from Arabic isnads */
   edges: HadithNetworkEdge[]
   teachersOf: Map<string, Set<string>>
   studentsOf: Map<string, Set<string>>
@@ -368,15 +371,20 @@ export const HADITH_NETWORK: LoadedHadithNetwork = buildLoadedNetwork(
 )
 
 /**
- * Instantly retrieves real extracted sample hadiths for a narrator or book
+ * Instantly retrieves extracted sample hadiths for a narrator or book
  * directly from `src/data/hadith-network.json` with zero network latency.
  */
 export function getLocalSampleHadiths(
   net: LoadedHadithNetwork,
   target: { type: 'narrator'; id: string } | { type: 'book'; id: SixBookId },
-  options: { bookFilter?: SixBookId | 'all'; query?: string; limit?: number } = {}
+  options: {
+    bookFilter?: SixBookId | 'all'
+    collectionScope?: BookCollectionScope
+    query?: string
+    limit?: number
+  } = {}
 ): { totalSamples: number; items: RealNetworkHadith[] } {
-  const { bookFilter = 'all', query = '', limit = 20 } = options
+  const { bookFilter = 'all', collectionScope = 'all', query = '', limit = 20 } = options
   const q = query.trim()
 
   const poolIds = new Set<number>()
@@ -386,7 +394,7 @@ export function getLocalSampleHadiths(
       for (const id of n.sampleIds) poolIds.add(id)
     }
     // Also include any hadith in the pool whose matched isnad contains this narrator
-    if (q || bookFilter !== 'all' || poolIds.size < 6) {
+    if (q || bookFilter !== 'all' || collectionScope !== 'all' || poolIds.size < 6) {
       for (const h of net.hadithPool) {
         if (target.id === 'prophet' || h.r.includes(target.id)) {
           poolIds.add(h.i)
@@ -410,7 +418,10 @@ export function getLocalSampleHadiths(
     const item = net.hadithPoolById.get(id)
     if (!item) continue
     if (target.type === 'book' && item.b !== target.id) continue
-    if (target.type === 'narrator' && bookFilter !== 'all' && item.b !== bookFilter) continue
+    if (target.type === 'narrator') {
+      if (bookFilter !== 'all' && item.b !== bookFilter) continue
+      if (bookFilter === 'all' && !matchesCollectionScope(item.b, collectionScope)) continue
+    }
     if (q) {
       const isNum = /^\d+$/.test(q)
       if (isNum) {
@@ -426,4 +437,20 @@ export function getLocalSampleHadiths(
     totalSamples: matched.length,
     items: matched.slice(0, limit),
   }
+}
+
+export function getNarratorCountForScope(
+  narrator: NetworkNarrator,
+  scope: BookCollectionScope
+): number {
+  if (scope === 'all') return narrator.narrationCount
+  const bc = narrator.bookCounts
+  if (!bc) return 0
+  let sum = 0
+  for (const [bId, count] of Object.entries(bc)) {
+    if (typeof count === 'number' && matchesCollectionScope(bId as SixBookId, scope)) {
+      sum += count
+    }
+  }
+  return sum
 }

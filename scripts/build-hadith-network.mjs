@@ -66,6 +66,92 @@ function truncateCleanly(str, maxLen) {
 }
 
 /**
+ * Extracts explicit compiler rulings from the FULL untruncated Arabic text
+ * (primarily Imam al-Tirmidhi in Jami' al-Tirmidhi, and explicit remarks in
+ * Sunan Abi Dawud / Sunan Ibn Majah). Keeps nuances/qualifications intact.
+ */
+function extractCompilerRuling(bookId, rawText) {
+  if (!rawText || bookId === 'bukhari' || bookId === 'muslim') return undefined
+  const clean = cleanDisplayText(rawText).replace(TASHKEEL_RE, '').replace(/\s+/g, ' ').trim()
+
+  if (bookId === 'tirmidhi') {
+    const markerIdx = Math.max(
+      clean.lastIndexOf('قال ابو عيسى'),
+      clean.lastIndexOf('قال أبو عيسى')
+    )
+    if (markerIdx === -1) return undefined
+    const tail = clean.slice(markerIdx)
+
+    const qualifiedMatch = tail.match(
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث ((?:حسن|صحيح|غريب|ضعيف|منكر|مرسل)(?:\s+(?:صحيح|حسن|غريب|ضعيف|منكر|مرسل))*\s+(?:ليس إسناده بذاك القائم|ليس اسناده بذاك القائم|فيه اضطراب|منقطع|مرسل|لا نعرفه مرفوعا|غريب لا نعرفه إلا من هذا الوجه|غريب لا نعرفه الا من هذا الوجه))/
+    )
+    if (qualifiedMatch) {
+      return `قول الترمذي: حديث ${qualifiedMatch[1].replace('اسناده', 'إسناده').replace('الا', 'إلا').trim()}`
+    }
+
+    const directPatterns = [
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (حسن صحيح غريب)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (صحيح حسن غريب)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (حسن صحيح)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (صحيح غريب)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (حسن غريب)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (صحيح)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (حسن)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (غريب)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (ضعيف)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (منكر)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (فيه اضطراب)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا حديث (مرسل)/,
+      /(?:قال [أا]بو عيسى\s+)(?:و)?هذا الحديث (أصح شيء في هذا الباب(?: وأحسن)?|اصح شيء في هذا الباب(?: واحسن)?)/,
+      /(?:قال [أا]بو عيسى\s+)حديث (حسن صحيح غريب|حسن صحيح|حسن غريب|صحيح غريب|صحيح|حسن|غريب|ضعيف|منكر)/,
+    ]
+    for (const re of directPatterns) {
+      const m = tail.match(re)
+      if (!m) continue
+      const label = m[1].replace('اصح', 'أصح').replace('واحسن', 'وأحسن').trim()
+      const after = tail.slice((m.index ?? 0) + m[0].length).trim()
+      if (/^(?:ليس [إا]سناده بذاك[^.,؛]{0,20})/.test(after)) {
+        const caveat = after.match(/^(?:ليس [إا]سناده بذاك[^.,؛]{0,20})/)[0].replace('اسناده', 'إسناده').trim()
+        return `قول الترمذي: حديث ${label} (${caveat})`
+      }
+      if (label.startsWith('أصح شيء') || label.startsWith('فيه اضطراب')) {
+        return `قول الترمذي: ${label}`
+      }
+      return `قول الترمذي: حديث ${label}`
+    }
+
+    const fallback = tail.match(
+      /هذا حديث (حسن صحيح غريب|صحيح حسن غريب|حسن صحيح|صحيح غريب|حسن غريب|ضعيف|منكر|مرسل|فيه اضطراب)/
+    )
+    if (fallback) {
+      const label = fallback[1].trim()
+      if (label.startsWith('فيه اضطراب')) return `قول الترمذي: ${label}`
+      return `قول الترمذي: حديث ${label}`
+    }
+    return undefined
+  }
+
+  if (bookId === 'abudawud') {
+    const idx = Math.max(clean.lastIndexOf('قال ابو داود'), clean.lastIndexOf('قال أبو داود'))
+    if (idx === -1) return undefined
+    const tail = clean.slice(idx)
+    const m = tail.match(/هذا حديث (منكر|غريب إسناده جيد|غريب اسناده جيد|غريب|ضعيف|صحيح|حسن|مرسل)/)
+    if (m) return `قول أبي داود: حديث ${m[1].replace('اسناده', 'إسناده').trim()}`
+    return undefined
+  }
+
+  if (bookId === 'ibnmajah') {
+    const m = clean.match(/هذا حديث (غريب|منكر|ضعيف|صحيح|حسن)/)
+    if (m && clean.indexOf(m[0]) > clean.length * 0.65) {
+      return `تعليق في السنن: حديث ${m[1].trim()}`
+    }
+    return undefined
+  }
+
+  return undefined
+}
+
+/**
  * Safely parse CORE_NARRATOR_ENRICHMENT and EXTRA_TUPLES from expandedNarrators.ts
  * without executing TypeScript.
  */
@@ -509,14 +595,17 @@ function main() {
     if (existingId !== undefined) return existingId
     const id = hadithPool.length
     hadithIdByKey.set(key, id)
-    hadithPool.push({
+    const entry = {
       i: id,
       b: bookId,
       n: num,
       c: chapter,
       t: truncateCleanly(rawText, MAX_HADITH_TEXT_CHARS),
       r: matchedIds.slice(0, 8),
-    })
+    }
+    const compilerRuling = extractCompilerRuling(bookId, rawText)
+    if (compilerRuling) entry.g = compilerRuling
+    hadithPool.push(entry)
     return id
   }
 
@@ -859,12 +948,12 @@ function main() {
   })
 
   const output = {
-    schemaVersion: '3.0-six-books',
+    schemaVersion: '3.1-six-books',
     generatedAt: new Date().toISOString(),
-    source: 'الكتب الستة الكاملة (raw-hadith-data)',
-    title: 'شبكة الأحاديث والرواة الكبرى — الكتب الستة الحقيقية',
+    source: 'دواوين الكتب الستة المسندة (raw-hadith-data)',
+    title: 'شبكة الأحاديث والرواة الكبرى — الكتب الستة المسندة',
     description:
-      'بيانات حقيقية مستخرجة محلياً من كامل أسانيد الكتب الستة: صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، وسنن ابن ماجه.',
+      'أسانيد ومرويات مستخرجة من دواوين الكتب الستة: صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، وسنن ابن ماجه — مع التمييز المنهجي بين الصحيحين والسنن الأربعة.',
     totalHadithsScanned,
     totalNarratorsMatched: matchedCount,
     layers: seed.layers,

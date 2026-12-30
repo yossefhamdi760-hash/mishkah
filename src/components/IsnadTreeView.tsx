@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertCircle,
   ArrowUpLeft,
   BookOpen,
   Bot,
@@ -10,10 +11,13 @@ import {
   Layers,
   ListFilter,
   Maximize2,
+  MessageSquarePlus,
   Minimize2,
   Network,
   RotateCcw,
+  Scale,
   Search,
+  ShieldCheck,
   Sparkles,
   X,
   ZoomIn,
@@ -21,6 +25,7 @@ import {
 } from 'lucide-react'
 import {
   getLocalSampleHadiths,
+  getNarratorCountForScope,
   HADITH_NETWORK,
   type HadithThemeKey,
   type NetworkHadith,
@@ -37,12 +42,23 @@ import {
 import type { AiLaunchPayload, StudioLaunchPayload } from '../types'
 import { arabicIncludes } from '../utils/arabicNormalize'
 import {
+  classifyHadithStatus,
+  COLLECTION_SCOPE_OPTIONS,
+  isSahihaynBook,
+  matchesCollectionScope,
+  SAHIHAYN_METHOD_NOTE,
+  SUNAN_REVIEW_NOTE,
+  type BookCollectionScope,
+  type CorrectionContextPayload,
+} from '../utils/hadithScholarship'
+import {
   createCosmicStarfield,
   createNebulaBackdrop,
   getGlowSprite,
   getProphetGlowSprite,
 } from '../utils/networkSprites'
 import { HadithExplorerPanel } from './HadithExplorerPanel'
+import { NetworkMethodologyModal } from './NetworkMethodologyModal'
 
 interface IsnadTreeViewProps {
   onOpenStudio: (payload: StudioLaunchPayload) => void
@@ -143,6 +159,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   const [viewMode, setViewMode] = useState<'simple' | 'advanced'>('advanced')
   const [isExpanded, setIsExpanded] = useState(false)
   const [activeTheme, setActiveTheme] = useState<HadithThemeKey | 'all'>('all')
+  const [collectionScope, setCollectionScope] = useState<BookCollectionScope>('all')
   const [activeBookFilter, setActiveBookFilter] = useState<SixBookId | 'all'>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [selection, setSelection] = useState<Selection>(null)
@@ -150,6 +167,15 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [indexOpen, setIndexOpen] = useState(false)
   const [zoomDisplay, setZoomDisplay] = useState(45)
+  const [methodologyModal, setMethodologyModal] = useState<{
+    open: boolean
+    initialTab: 'methodology' | 'correction'
+    context: CorrectionContextPayload | null
+  }>({ open: false, initialTab: 'methodology', context: null })
+
+  const openMethodology = useCallback((initialTab: 'methodology' | 'correction' = 'methodology', context: CorrectionContextPayload | null = null) => {
+    setMethodologyModal({ open: true, initialTab, context })
+  }, [])
 
   // Local indexed Six Books side panel filter state
   const [panelBookFilter, setPanelBookFilter] = useState<SixBookId | 'all'>('all')
@@ -506,6 +532,9 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     return net.hadiths.filter((h) => {
       if (activeTheme !== 'all' && h.themeId !== activeTheme) return false
       if (activeBookFilter !== 'all' && !h.books.includes(activeBookFilter)) return false
+      if (activeBookFilter === 'all' && collectionScope !== 'all') {
+        if (!h.books.some((bId) => matchesCollectionScope(bId, collectionScope))) return false
+      }
       if (!q) return true
       if (arabicIncludes(h.title, q) || arabicIncludes(h.matn, q)) return true
       if (h.tags.some((t) => arabicIncludes(t, q))) return true
@@ -518,7 +547,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         })
       )
     })
-  }, [net, activeTheme, activeBookFilter, searchQuery])
+  }, [net, activeTheme, activeBookFilter, collectionScope, searchQuery])
 
   const matchedNarrators = useMemo(() => {
     const q = searchQuery.trim()
@@ -601,7 +630,12 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           activeNodeIds.add(e.to.id)
         }
       }
-    } else if (activeTheme !== 'all' || activeBookFilter !== 'all' || searchQuery.trim().length > 0) {
+    } else if (
+      activeTheme !== 'all' ||
+      activeBookFilter !== 'all' ||
+      collectionScope !== 'all' ||
+      searchQuery.trim().length > 0
+    ) {
       hasFocus = true
       for (const h of filteredHadiths) focusHadith(h)
       for (const n of matchedNarrators) activeNodeIds.add(n.id)
@@ -613,6 +647,21 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             activeNodeIds.add(e.from.id)
           }
         }
+      } else if (collectionScope !== 'all') {
+        for (const b of net.books) {
+          if (matchesCollectionScope(b.id, collectionScope)) {
+            activeNodeIds.add(`book:${b.id}`)
+          }
+        }
+        for (const e of edgeRecords) {
+          if (e.bookIds.some((bId) => matchesCollectionScope(bId, collectionScope))) {
+            activeEdgeIds.add(e.id)
+            activeNodeIds.add(e.from.id)
+            if (e.kind !== 'book' || matchesCollectionScope((e.to.bookId ?? e.bookIds[0]), collectionScope)) {
+              activeNodeIds.add(e.to.id)
+            }
+          }
+        }
       }
     }
 
@@ -622,6 +671,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     hoveredNodeId,
     activeTheme,
     activeBookFilter,
+    collectionScope,
     searchQuery,
     filteredHadiths,
     matchedNarrators,
@@ -1444,7 +1494,12 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       return getLocalSampleHadiths(
         net,
         { type: 'narrator', id: selectedNarrator.id },
-        { bookFilter: panelBookFilter, query: panelQuery, limit: panelVisibleLimit }
+        {
+          bookFilter: panelBookFilter,
+          collectionScope,
+          query: panelQuery,
+          limit: panelVisibleLimit,
+        }
       )
     }
     if (selectedBook) {
@@ -1455,11 +1510,27 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       )
     }
     return { totalSamples: 0, items: [] as RealNetworkHadith[] }
-  }, [net, selectedNarrator, selectedBook, panelBookFilter, panelQuery, panelVisibleLimit])
+  }, [net, selectedNarrator, selectedBook, panelBookFilter, collectionScope, panelQuery, panelVisibleLimit])
 
   const totalSixBooksReal = useMemo(
     () => net.stats.totalRealHadiths || SIX_BOOK_SOURCES.reduce((sum, b) => sum + b.approxCount, 0),
     [net.stats.totalRealHadiths]
+  )
+
+  const handleScopeChange = (nextScope: BookCollectionScope) => {
+    setCollectionScope(nextScope)
+    if (activeBookFilter !== 'all' && !matchesCollectionScope(activeBookFilter, nextScope)) {
+      setActiveBookFilter('all')
+    }
+    if (panelBookFilter !== 'all' && !matchesCollectionScope(panelBookFilter, nextScope)) {
+      setPanelBookFilter('all')
+    }
+    setPanelVisibleLimit(12)
+  }
+
+  const dockBooks = useMemo(
+    () => net.books.filter((b) => matchesCollectionScope(b.id, collectionScope)),
+    [net.books, collectionScope]
   )
 
   const handleCopyRealHadith = (entry: RealNetworkHadith) => {
@@ -1509,7 +1580,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
               <span>مستكشف الكتب الستة الكامل</span>
             </div>
             <h1 className="font-reading text-2xl sm:text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
-              تصفح {totalSixBooksReal.toLocaleString('en-US')} حديثاً حقيقياً
+              تصفح {totalSixBooksReal.toLocaleString('en-US')} حديثاً مُسنداً
             </h1>
           </div>
 
@@ -1540,12 +1611,26 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         <HadithExplorerPanel
           initialBookId={explorerSeed.bookId}
           initialQuery={explorerSeed.query}
+          initialCollectionScope={collectionScope}
           onOpenStudio={onOpenStudio}
           onOpenAi={onOpenAi}
           onNotify={onNotify}
           onBookLoaded={(bookId, totalCount) => {
             setLoadedCounts((prev) => ({ ...prev, [bookId]: totalCount }))
           }}
+          onOpenMethodology={() => openMethodology('methodology', null)}
+          onSuggestCorrection={(ctx) => openMethodology('correction', ctx)}
+        />
+
+        <NetworkMethodologyModal
+          open={methodologyModal.open}
+          initialTab={methodologyModal.initialTab}
+          correctionContext={methodologyModal.context}
+          totalHadiths={totalSixBooksReal}
+          totalNarrators={net.stats.totalNarrators}
+          totalPaths={net.stats.totalPaths}
+          onClose={() => setMethodologyModal((prev) => ({ ...prev, open: false }))}
+          onNotify={onNotify}
         />
       </div>
     )
@@ -1628,6 +1713,17 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             >
               <ListFilter className="w-3.5 h-3.5 text-[#38BDF8]" />
               <span className="hidden sm:inline">الأسانيد ({net.hadiths.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openMethodology('methodology', null)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer transition-all hover:text-white"
+              style={{ color: 'rgba(247, 220, 136, 0.9)' }}
+              title="المنهجية والمصادر العلمية"
+              aria-label="المنهجية والمصادر"
+            >
+              <Scale className="w-3.5 h-3.5 text-[#F2C94C]" />
+              <span className="hidden sm:inline">المنهجية</span>
             </button>
           </div>
 
@@ -1719,7 +1815,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             <span className="opacity-30">•</span>
             <span>{net.stats.totalPaths.toLocaleString('en-US')} مسار إسناد</span>
             <span className="opacity-30">•</span>
-            <span>{totalSixBooksReal.toLocaleString('en-US')} حديث حقيقي</span>
+            <span>{totalSixBooksReal.toLocaleString('en-US')} مروية في الكتب الستة</span>
           </div>
         </div>
 
@@ -1846,9 +1942,59 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                 border: '1px solid rgba(148, 163, 184, 0.14)',
               }}
             >
-              اسحب للتجوال · قرّب بإصبعين · اضغط على أي راوٍ لعرض أحاديثه
+              اسحب للتجوال · قرّب بإصبعين · اضغط على أي راوٍ لعرض مروياته
             </div>
           )}
+
+          {/* Smart Scholarly Collection Filter: All Six Books vs Sahihayn Only vs Four Sunan */}
+          <div
+            className="pointer-events-auto flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-2xl max-w-full w-fit"
+            style={{
+              backgroundColor: 'rgba(6, 10, 22, 0.78)',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              border: '1px solid rgba(242, 201, 76, 0.22)',
+              boxShadow: '0 10px 26px -14px rgba(0, 0, 0, 0.9)',
+            }}
+            role="group"
+            aria-label="تصفية الكتب حسب الدرجة المنهجية"
+          >
+            {COLLECTION_SCOPE_OPTIONS.map((opt) => {
+              const active = collectionScope === opt.id
+              const isSahih = opt.id === 'sahihayn'
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleScopeChange(opt.id)}
+                  title={opt.description}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10.5px] font-bold shrink-0 cursor-pointer transition-all"
+                  style={{
+                    backgroundColor: active
+                      ? isSahih
+                        ? 'rgba(52, 211, 153, 0.22)'
+                        : 'rgba(212, 175, 55, 0.22)'
+                      : 'transparent',
+                    color: active
+                      ? isSahih
+                        ? '#6EE7B7'
+                        : '#F7DC88'
+                      : 'rgba(203, 213, 225, 0.76)',
+                    boxShadow: active
+                      ? isSahih
+                        ? 'inset 0 0 0 1px rgba(52, 211, 153, 0.45)'
+                        : 'inset 0 0 0 1px rgba(242, 201, 76, 0.42)'
+                      : 'none',
+                  }}
+                >
+                  {isSahih && <ShieldCheck className="w-3 h-3 shrink-0" />}
+                  {opt.id === 'sunan' && <AlertCircle className="w-3 h-3 shrink-0 opacity-80" />}
+                  <span className="hidden sm:inline">{opt.label}</span>
+                  <span className="sm:hidden">{opt.shortLabel}</span>
+                </button>
+              )
+            })}
+          </div>
 
           <div
             className="pointer-events-auto flex items-center gap-1 overflow-x-auto no-scrollbar p-1.5 rounded-2xl max-w-full"
@@ -1880,7 +2026,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             >
               الكل
             </button>
-            {net.books.map((book) => {
+            {dockBooks.map((book) => {
               const active = activeBookFilter === book.id
               return (
                 <button
@@ -1965,7 +2111,12 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                           className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums"
                           style={{ backgroundColor: 'rgba(212, 175, 55, 0.18)', color: '#F7DC88' }}
                         >
-                          {selectedNarrator.narrationCount.toLocaleString('en-US')} حديث حقيقي
+                          {getNarratorCountForScope(selectedNarrator, collectionScope).toLocaleString('en-US')}{' '}
+                          {collectionScope === 'sahihayn'
+                            ? 'مروية في الصحيحين'
+                            : collectionScope === 'sunan'
+                              ? 'مروية في السنن'
+                              : 'مروية مستخرجة'}
                         </span>
                       )}
                     </div>
@@ -1980,12 +2131,38 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                 )}
                 {selectedBook && (
                   <>
-                    <span
-                      className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full mb-1"
-                      style={{ backgroundColor: `${selectedBook.color}28`, color: selectedBook.color }}
-                    >
-                      بوابة من الكتب الستة · {selectedBook.deathYear}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <span
+                        className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                        style={{ backgroundColor: `${selectedBook.color}28`, color: selectedBook.color }}
+                      >
+                        بوابة من الكتب الستة · {selectedBook.deathYear}
+                      </span>
+                      <span
+                        className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full"
+                        style={{
+                          backgroundColor: isSahihaynBook(selectedBook.id)
+                            ? 'rgba(52, 211, 153, 0.16)'
+                            : 'rgba(148, 163, 184, 0.16)',
+                          color: isSahihaynBook(selectedBook.id) ? '#6EE7B7' : '#CBD5E1',
+                          border: isSahihaynBook(selectedBook.id)
+                            ? '1px solid rgba(52, 211, 153, 0.34)'
+                            : '1px solid rgba(148, 163, 184, 0.28)',
+                        }}
+                      >
+                        {isSahihaynBook(selectedBook.id) ? (
+                          <>
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>من الصحيحين · صحيح</span>
+                          </>
+                        ) : (
+                          <>
+                            <AlertCircle className="w-3 h-3 opacity-80" />
+                            <span>من السنن الأربعة</span>
+                          </>
+                        )}
+                      </span>
+                    </div>
                     <h3 className="text-sm font-bold leading-snug text-white">
                       {selectedBook.name}
                     </h3>
@@ -2018,9 +2195,26 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
 
             {selectedNarrator && (
               <div className="space-y-2.5 text-xs">
-                <div className="rounded-xl p-2.5 text-[11px] bg-white/[0.04] text-slate-300 border border-white/[0.06]">
-                  <strong className="text-[#F7DC88]">درجة التوثيق:</strong>{' '}
-                  {selectedNarrator.reliability}
+                <div className="rounded-xl p-2.5 text-[11px] bg-white/[0.04] text-slate-300 border border-white/[0.06] flex items-center justify-between gap-2">
+                  <div>
+                    <strong className="text-[#F7DC88]">درجة التوثيق:</strong>{' '}
+                    {selectedNarrator.reliability}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openMethodology('correction', {
+                        kind: 'narrator',
+                        title: selectedNarrator.shortName,
+                        reference: `${selectedNarrator.name} (${selectedNarrator.era})`,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold shrink-0 cursor-pointer bg-white/[0.06] text-slate-300 hover:text-white border border-white/10"
+                    title="اقتراح تصحيح لهذه الترجمة أو روابطها"
+                  >
+                    <MessageSquarePlus className="w-3 h-3" />
+                    <span>تصحيح</span>
+                  </button>
                 </div>
                 <p className="leading-relaxed text-[11.5px] text-slate-300">
                   {selectedNarrator.bio}
@@ -2079,9 +2273,30 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             )}
 
             {selectedBook && (
-              <p className="leading-relaxed text-[11.5px] text-slate-300">
-                {selectedBook.description}
-              </p>
+              <div className="space-y-2">
+                <p className="leading-relaxed text-[11.5px] text-slate-300">
+                  {selectedBook.description}
+                </p>
+                <div
+                  className="rounded-xl px-3 py-2 text-[10.5px] leading-relaxed flex items-start gap-1.5"
+                  style={{
+                    backgroundColor: isSahihaynBook(selectedBook.id)
+                      ? 'rgba(52, 211, 153, 0.08)'
+                      : 'rgba(148, 163, 184, 0.09)',
+                    color: isSahihaynBook(selectedBook.id) ? '#6EE7B7' : '#CBD5E1',
+                    border: isSahihaynBook(selectedBook.id)
+                      ? '1px solid rgba(52, 211, 153, 0.24)'
+                      : '1px solid rgba(148, 163, 184, 0.22)',
+                  }}
+                >
+                  {isSahihaynBook(selectedBook.id) ? (
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-80" />
+                  )}
+                  <span>{isSahihaynBook(selectedBook.id) ? SAHIHAYN_METHOD_NOTE : SUNAN_REVIEW_NOTE}</span>
+                </div>
+              </div>
             )}
 
             {(selectedNarrator || selectedBook) && (
@@ -2089,7 +2304,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-[11.5px] font-bold flex items-center gap-1.5 text-white">
                     <BookOpen className="w-3.5 h-3.5 text-[#F2C94C]" />
-                    <span>أحاديثه الحقيقية من الكتب الستة</span>
+                    <span>مروياته في الكتب الستة</span>
                   </div>
                   <button
                     type="button"
@@ -2123,12 +2338,12 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                         color: panelBookFilter === 'all' ? '#F7DC88' : '#94A3B8',
                       }}
                     >
-                      <span>الكل</span>
+                      <span>{collectionScope === 'sahihayn' ? 'الصحيحان' : collectionScope === 'sunan' ? 'السنن' : 'الكل'}</span>
                       <span className="tabular-nums opacity-80">
-                        ({selectedNarrator.narrationCount.toLocaleString('en-US')})
+                        ({getNarratorCountForScope(selectedNarrator, collectionScope).toLocaleString('en-US')})
                       </span>
                     </button>
-                    {SIX_BOOK_SOURCES.map((b) => {
+                    {SIX_BOOK_SOURCES.filter((b) => matchesCollectionScope(b.id, collectionScope)).map((b) => {
                       const bookRealCount = selectedNarrator.bookCounts?.[b.id] ?? 0
                       if (bookRealCount === 0 && panelBookFilter !== b.id) return null
                       const active = panelBookFilter === b.id
@@ -2162,7 +2377,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold"
                       style={{ backgroundColor: `${selectedBook.color}26`, color: selectedBook.color }}
                     >
-                      {(selectedBook.realCount ?? 0).toLocaleString('en-US')} حديث حقيقي
+                      {(selectedBook.realCount ?? 0).toLocaleString('en-US')} حديث مُسند
                     </span>
                     {selectedBook.chapterCount && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 text-slate-300">
@@ -2202,7 +2417,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                     <strong className="text-[#F7DC88]">
                       {localPanelMatches.items.length.toLocaleString('en-US')}
                     </strong>{' '}
-                    من {localPanelMatches.totalSamples.toLocaleString('en-US')} حديث مفهرس
+                    من {localPanelMatches.totalSamples.toLocaleString('en-US')} أسانيد مستخرجة
                   </span>
                   <span className="inline-flex items-center gap-1 text-[#34D399]">
                     <CheckCircle2 className="w-3 h-3" />
@@ -2212,37 +2427,56 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
 
                 {localPanelMatches.items.length === 0 ? (
                   <p className="text-[11px] py-3 text-center text-slate-400">
-                    لا توجد عينات مطابقة — جرّب مسح البحث أو اختيار «الكل».
+                    لا توجد عينات مطابقة — جرّب مسح البحث أو تغيير نطاق التصفية.
                   </p>
                 ) : (
                   <div className="space-y-2">
                     {localPanelMatches.items.map((entry) => {
                       const src = SIX_BOOK_SOURCE_MAP[entry.b]
                       const copyKey = `real-${entry.b}-${entry.n}`
+                      const status = classifyHadithStatus(entry.b, entry.t, entry.g)
                       return (
                         <article
                           key={copyKey}
                           className="rounded-xl p-3 space-y-2 bg-white/[0.035] border border-white/[0.07]"
                         >
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center justify-between gap-1.5 flex-wrap">
                             <span
                               className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                               style={{ backgroundColor: `${src.color}26`, color: src.color }}
                             >
                               {src.shortName} · #{entry.n}
                             </span>
-                            {entry.c && (
-                              <span
-                                className="text-[9.5px] truncate max-w-[200px] text-slate-400"
-                                title={entry.c}
-                              >
-                                {entry.c}
-                              </span>
-                            )}
+                            <span
+                              className="inline-flex items-center gap-1 text-[9.5px] font-semibold px-2 py-0.5 rounded-full"
+                              style={{
+                                backgroundColor: status.cosmicBadge.bg,
+                                color: status.cosmicBadge.fg,
+                                border: `1px solid ${status.cosmicBadge.border}`,
+                              }}
+                            >
+                              {status.tier === 'sahihayn' ? (
+                                <ShieldCheck className="w-2.5 h-2.5 shrink-0" />
+                              ) : status.tier === 'sunan_ungraded' ? (
+                                <AlertCircle className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                              ) : null}
+                              <span>{status.badgeLabel}</span>
+                            </span>
                           </div>
+                          {entry.c && (
+                            <div className="text-[9.5px] truncate text-slate-400" title={entry.c}>
+                              {entry.c}
+                            </div>
+                          )}
                           <p className="font-reading text-[14px] leading-[1.85] text-right select-text text-slate-100">
                             {entry.t}
                           </p>
+                          {status.needsReviewNote && status.reviewNote && (
+                            <p className="text-[10px] leading-relaxed px-2.5 py-1.5 rounded-lg bg-slate-500/10 border border-slate-400/20 text-slate-300/90 flex items-start gap-1.5">
+                              <AlertCircle className="w-3 h-3 shrink-0 mt-0.5 text-slate-400" />
+                              <span>{status.reviewNote}</span>
+                            </p>
+                          )}
                           <div className="flex flex-wrap gap-1 pt-1">
                             <button
                               type="button"
@@ -2263,7 +2497,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                                   quote: entry.t.length > 380 ? `${entry.t.slice(0, 377)}…` : entry.t,
                                   bookTitle: `${src.arabicName} · حديث ${entry.n}`,
                                   author: selectedNarrator?.shortName ?? src.author,
-                                  badgeLabel: entry.c || 'من الكتب الستة',
+                                  badgeLabel: status.badgeLabel,
                                   accent: 'gold',
                                 })
                               }
@@ -2285,6 +2519,22 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                             >
                               <Bot className="w-3 h-3" />
                               <span>المُعين</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openMethodology('correction', {
+                                  kind: 'hadith',
+                                  title: `${src.shortName} · حديث رقم ${entry.n}`,
+                                  reference: `${src.arabicName}${entry.c ? ` — ${entry.c}` : ''} — رقم ${entry.n}`,
+                                  excerpt: entry.t.slice(0, 260),
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium cursor-pointer bg-white/[0.05] text-slate-400 hover:text-white border border-white/[0.08]"
+                              title="اقتراح تصحيح لهذا الحديث"
+                            >
+                              <MessageSquarePlus className="w-3 h-3" />
+                              <span>تصحيح</span>
                             </button>
                           </div>
                         </article>
@@ -2413,6 +2663,21 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                     <Bot className="w-3.5 h-3.5" />
                     <span>المُعين</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openMethodology('correction', {
+                        kind: 'hadith',
+                        title: selectedHadith.title,
+                        reference: selectedHadith.sourceSummary,
+                        excerpt: selectedHadith.matn,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium cursor-pointer bg-white/[0.06] text-slate-300 hover:text-white border border-white/10"
+                  >
+                    <MessageSquarePlus className="w-3.5 h-3.5" />
+                    <span>اقتراح تصحيح</span>
+                  </button>
                 </div>
               </div>
             )}
@@ -2534,6 +2799,17 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           </div>
         )}
       </div>
+
+      <NetworkMethodologyModal
+        open={methodologyModal.open}
+        initialTab={methodologyModal.initialTab}
+        correctionContext={methodologyModal.context}
+        totalHadiths={totalSixBooksReal}
+        totalNarrators={net.stats.totalNarrators}
+        totalPaths={net.stats.totalPaths}
+        onClose={() => setMethodologyModal((prev) => ({ ...prev, open: false }))}
+        onNotify={onNotify}
+      />
     </div>
   )
 }

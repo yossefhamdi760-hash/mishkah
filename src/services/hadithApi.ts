@@ -148,18 +148,46 @@ function cleanHadithText(raw: string): string {
     .trim()
 }
 
+function mapGraderNameArabic(name?: string): string | undefined {
+  if (!name) return undefined
+  if (/albani/i.test(name)) return 'الألباني'
+  if (/zubair|ali zai/i.test(name)) return 'الزبير علي زئي'
+  if (/arnaout|arnaut|shu'?aib/i.test(name)) return 'الأرنؤوط'
+  if (/abu\s*dawud/i.test(name)) return 'أبو داود'
+  if (/tirmidhi/i.test(name)) return 'الترمذي'
+  if (/ibn\s*hajar/i.test(name)) return 'ابن حجر'
+  if (/darussalam/i.test(name)) return 'دار السلام'
+  return undefined
+}
+
+function mapGradeArabic(rawGrade: string): string | undefined {
+  const g = rawGrade.trim()
+  if (!g) return undefined
+  // Check compound grades BEFORE single tokens so "Hasan Sahih" is never flattened to "Sahih"
+  if (/hasan\s+sahih\s+gharib/i.test(g)) return 'حسن صحيح غريب'
+  if (/hasan\s+sahih/i.test(g)) return 'حسن صحيح'
+  if (/sahih\s+gharib/i.test(g)) return 'صحيح غريب'
+  if (/hasan\s+gharib/i.test(g)) return 'حسن غريب'
+  if (/da'?if\s+jiddan/i.test(g)) return 'ضعيف جداً'
+  if (/da'?if|weak/i.test(g)) return 'ضعيف'
+  if (/mawdu|fabricat/i.test(g)) return 'موضوع'
+  if (/munkar/i.test(g)) return 'منكر'
+  if (/sahih/i.test(g)) return 'صحيح'
+  if (/hasan/i.test(g)) return 'حسن'
+  if (/gharib/i.test(g)) return 'غريب'
+  if (/mutawatir/i.test(g)) return 'متواتر'
+  return g.length <= 24 ? g : undefined
+}
+
 function pickBestGrade(grades?: Array<{ name?: string; grade?: string }>): string | undefined {
   if (!grades || grades.length === 0) return undefined
-  const preferred = grades.find((g) => g.name && /albani|zubair|arnaut/i.test(g.name) && g.grade)
+  const preferred = grades.find((g) => g.name && /albani|zubair|arnaut|arnaout/i.test(g.name) && g.grade)
   const chosen = preferred ?? grades.find((g) => g.grade)
   if (!chosen?.grade) return undefined
-  const g = chosen.grade.trim()
-  if (/sahih/i.test(g)) return 'صحيح'
-  if (/hasan sahih/i.test(g)) return 'حسن صحيح'
-  if (/hasan/i.test(g)) return 'حسن'
-  if (/daif|da'if|weak/i.test(g)) return 'ضعيف'
-  if (/mawdu/i.test(g)) return 'موضوع'
-  return g.length <= 24 ? g : undefined
+  const label = mapGradeArabic(chosen.grade)
+  if (!label) return undefined
+  const grader = mapGraderNameArabic(chosen.name)
+  return grader ? `حكم ${grader}: ${label}` : `حكم مرفق: ${label}`
 }
 
 export async function getCachedSixBookIds(): Promise<SixBookId[]> {
