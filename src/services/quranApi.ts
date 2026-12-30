@@ -29,6 +29,20 @@ export function getAyahAudioUrl(reciter: ReciterId, globalAyahNumber: number): s
   return `https://cdn.islamic.network/quran/audio/128/${reciter}/${globalAyahNumber}.mp3`
 }
 
+/**
+ * CORS-enabled 128kbps MP3 URL (BunnyCDN via EveryAyah) for fetch() + Blob caching.
+ * cdn.islamic.network omits Access-Control-Allow-Origin headers, which blocks browser fetch().
+ */
+export function getAyahAudioCorsUrl(
+  reciter: ReciterId,
+  surahNumber: number,
+  ayahNumberInSurah: number
+): string {
+  const surahPad = String(surahNumber).padStart(3, '0')
+  const ayahPad = String(ayahNumberInSurah).padStart(3, '0')
+  return `https://everyayah.com/data/${EVERYAYAH_FOLDER_BY_RECITER[reciter]}/${surahPad}${ayahPad}.mp3`
+}
+
 export function getAyahAudioFallbackUrl(
   reciter: ReciterId,
   globalAyahNumber: number,
@@ -38,9 +52,7 @@ export function getAyahAudioFallbackUrl(
   // EveryAyah 128kbps mirror is identical to Islamic Network 128kbps and avoids
   // the HTTP 403 returned by cdn.islamic.network/quran/audio/64/ar.minshawi/*
   if (surahNumber !== undefined && ayahNumberInSurah !== undefined) {
-    const surahPad = String(surahNumber).padStart(3, '0')
-    const ayahPad = String(ayahNumberInSurah).padStart(3, '0')
-    return `https://everyayah.com/data/${EVERYAYAH_FOLDER_BY_RECITER[reciter]}/${surahPad}${ayahPad}.mp3`
+    return getAyahAudioCorsUrl(reciter, surahNumber, ayahNumberInSurah)
   }
   return `https://cdn.islamic.network/quran/audio/64/${reciter}/${globalAyahNumber}.mp3`
 }

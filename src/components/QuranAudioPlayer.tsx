@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { getSettingValue, setSettingValue } from '../db/database'
 import {
-  getAyahAudioFallbackUrl,
+  getAyahAudioCorsUrl,
   getAyahAudioUrl,
   RECITERS,
   toArabicDigits,
@@ -22,38 +22,47 @@ import type { CachedSurah, ReciterId } from '../types'
 
 const RECITER_KEY = 'quran-reciter'
 
-interface AudioSlot {
-  audio: HTMLAudioElement
-  key: string | null
-  surahNumber: number | null
-  ayahIndex: number | null
-  globalAyahNumber: number | null
-  ayahNumberInSurah: number | null
-  reciter: ReciterId | null
-  fallbackAttempted: boolean
-  hasError: boolean
-  preloadErrorHandler: (() => void) | null
+// Batch preloading configuration: preload 5 ayahs ahead, refill when fewer than 3 remain
+const PRELOAD_BATCH_SIZE = 5
+const PRELOAD_REFILL_THRESHOLD = 3
+// Max time to wait on an in-flight Blob fetch before falling back to direct streaming
+const IN_FLIGHT_WAIT_TIMEOUT_MS = 2500
+
+type CacheEntryStatus = 'loading' | 'ready' | 'error'
+
+interface AyahBlobCacheEntry {
+  key: string
+  surahNumber: number
+  ayahIndex: number
+  globalAyahNumber: number
+  ayahNumberInSurah: number
+  reciter: ReciterId
+  corsUrl: string
+  status: CacheEntryStatus
+  blobUrl: string | null
+  controller: AbortController | null
+  promise: Promise<string>
+  resolve: (blobUrl: string) => void
+  reject: (err: unknown) => void
+  epoch: number
+}
+
+interface ActiveDirectPlayback {
+  key: string
+  urls: string[]
+  urlIndex: number
+  isBlob: boolean
+  blobKey: string | null
 }
 
 function makeTrackKey(reciter: ReciterId, surahNumber: number, ayahIndex: number): string {
   return `${reciter}:${surahNumber}:${ayahIndex}`
 }
 
-function createAudioSlot(): AudioSlot {
+function createAudioElement(): HTMLAudioElement {
   const audio = new Audio()
   audio.preload = 'auto'
-  return {
-    audio,
-    key: null,
-    surahNumber: null,
-    ayahIndex: null,
-    globalAyahNumber: null,
-    ayahNumberInSurah: null,
-    reciter: null,
-    fallbackAttempted: false,
-    hasError: false,
-    preloadErrorHandler: null,
-  }
+  return audio
 }
 
 function isAbortError(err: unknown): boolean {
@@ -62,6 +71,27 @@ function isAbortError(err: unknown): boolean {
 
 function isNotAllowedError(err: unknown): boolean {
   return err instanceof DOMException && err.name === 'NotAllowedError'
+}
+
+function waitForBlobWithTimeout(
+  promise: Promise<string>,
+  timeoutMs: number
+): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error('IN_FLIGHT_TIMEOUT'))
+    }, timeoutMs)
+    promise.then(
+      (blobUrl) => {
+        window.clearTimeout(timer)
+        resolve(blobUrl)
+      },
+      (err: unknown) => {
+        window.clearTimeout(timer)
+        reject(err)
+      }
+    )
+  })
 }
 
 interface QuranAudioContextValue {
@@ -103,11 +133,21 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
   children,
   onNotify,
 }) => {
-  // Rolling 3-slot audio buffer pool: active (N) + next (N+1) + lookahead (N+2)
-  const activeSlotRef = useRef<AudioSlot | null>(null)
-  const nextSlotRef = useRef<AudioSlot | null>(null)
-  const lookaheadSlotRef = useRef<AudioSlot | null>(null)
+  // Single reusable unlocked HTMLAudioElement for reliable mobile autoplay & minimal RAM
+  const audioRef = useRef<HTMLAudioElement | null>(null)
   const activeCleanupRef = useRef<(() => void) | null>(null)
+
+  // Local Blob Cache Map (key -> entry with in-flight promise, AbortController, and blob: URL)
+  const blobCacheRef = useRef<Map<string, AyahBlobCacheEntry>>(new Map())
+  const preloadQueueRef = useRef<string[]>([])
+  const queueRunningRef = useRef(false)
+  const cacheEpochRef = useRef(0)
+
+  // Track which Blob key / direct fallback URLs are currently bound to audio.src
+  const activeBlobKeyRef = useRef<string | null>(null)
+  const activePlaybackRef = useRef<ActiveDirectPlayback | null>(null)
+  const isSwappingRef = useRef(false)
+
   const playAyahAtIndexRef = useRef<
     ((surahData: CachedSurah, index: number, reciterId?: ReciterId, resetRepeat?: boolean) => void) | null
   >(null)
@@ -126,7 +166,7 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
   const [repeatDone, setRepeatDone] = useState(0)
   const [audioProgress, setAudioProgress] = useState(0)
 
-  // Refs for latest values inside native audio event listeners
+  // Refs for latest values inside native audio event listeners & async callbacks
   const stateRef = useRef({
     playingSurah,
     playingAyahIndex,
@@ -158,13 +198,6 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
     }
   }, [])
 
-  const detachPreloadListener = useCallback((slot: AudioSlot) => {
-    if (slot.preloadErrorHandler) {
-      slot.audio.removeEventListener('error', slot.preloadErrorHandler)
-      slot.preloadErrorHandler = null
-    }
-  }, [])
-
   const detachActiveListeners = useCallback(() => {
     if (activeCleanupRef.current) {
       activeCleanupRef.current()
@@ -172,151 +205,354 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
     }
   }, [])
 
-  const resetSlot = useCallback(
-    (slot: AudioSlot) => {
-      detachPreloadListener(slot)
-      if (activeSlotRef.current === slot) {
-        detachActiveListeners()
-      }
-      slot.audio.pause()
-      try {
-        slot.audio.currentTime = 0
-      } catch {
-        // ignore if media not ready
-      }
-      slot.audio.removeAttribute('src')
-      slot.audio.load()
-      slot.key = null
-      slot.surahNumber = null
-      slot.ayahIndex = null
-      slot.globalAyahNumber = null
-      slot.ayahNumberInSurah = null
-      slot.reciter = null
-      slot.fallbackAttempted = false
-      slot.hasError = false
-    },
-    [detachActiveListeners, detachPreloadListener]
-  )
+  const ensureAudioElement = useCallback(() => {
+    if (!audioRef.current) {
+      audioRef.current = createAudioElement()
+    }
+    return audioRef.current
+  }, [])
 
-  const ensureSlots = useCallback(() => {
-    if (!activeSlotRef.current) activeSlotRef.current = createAudioSlot()
-    if (!nextSlotRef.current) nextSlotRef.current = createAudioSlot()
-    if (!lookaheadSlotRef.current) lookaheadSlotRef.current = createAudioSlot()
-    return {
-      active: activeSlotRef.current,
-      next: nextSlotRef.current,
-      lookahead: lookaheadSlotRef.current,
+  // Revoke a single cached Blob URL and cancel its fetch if still running
+  const revokeAndRemoveEntry = useCallback((key: string | null) => {
+    if (!key) return
+    const entry = blobCacheRef.current.get(key)
+    if (entry) {
+      if (entry.controller) {
+        entry.controller.abort()
+        entry.controller = null
+      }
+      if (entry.blobUrl) {
+        URL.revokeObjectURL(entry.blobUrl)
+        entry.blobUrl = null
+      }
+      blobCacheRef.current.delete(key)
+    }
+    preloadQueueRef.current = preloadQueueRef.current.filter((k) => k !== key)
+    if (activeBlobKeyRef.current === key) {
+      activeBlobKeyRef.current = null
     }
   }, [])
 
-  const clearPreloadBuffers = useCallback(() => {
-    if (nextSlotRef.current) resetSlot(nextSlotRef.current)
-    if (lookaheadSlotRef.current) resetSlot(lookaheadSlotRef.current)
-  }, [resetSlot])
+  // Cancel all pending preloads and clear every Blob URL from memory
+  const clearBlobCache = useCallback((preserveKey?: string | null) => {
+    cacheEpochRef.current += 1
+    for (const [key, entry] of blobCacheRef.current.entries()) {
+      if (preserveKey && key === preserveKey) {
+        entry.epoch = cacheEpochRef.current
+        continue
+      }
+      if (entry.controller) {
+        entry.controller.abort()
+        entry.controller = null
+      }
+      if (entry.blobUrl) {
+        URL.revokeObjectURL(entry.blobUrl)
+        entry.blobUrl = null
+      }
+      blobCacheRef.current.delete(key)
+    }
+    preloadQueueRef.current = []
+    queueRunningRef.current = false
+    if (!preserveKey || activeBlobKeyRef.current !== preserveKey) {
+      activeBlobKeyRef.current = null
+    }
+  }, [])
 
-  const preloadIntoSlot = useCallback(
-    (slot: AudioSlot, surahData: CachedSurah, index: number, targetReciter: ReciterId) => {
+  // Release the current audio.src cleanly and revoke its Blob if it was playing from memory
+  const releaseActiveMedia = useCallback(() => {
+    const audio = audioRef.current
+    const prevBlobKey = activeBlobKeyRef.current
+    isSwappingRef.current = true
+    try {
+      if (audio) {
+        audio.pause()
+        audio.removeAttribute('src')
+        audio.load()
+      }
+    } finally {
+      isSwappingRef.current = false
+    }
+    activePlaybackRef.current = null
+    if (prevBlobKey) {
+      revokeAndRemoveEntry(prevBlobKey)
+    }
+  }, [revokeAndRemoveEntry])
+
+  // Sequential background worker: downloads queued ayahs one at a time in playback order
+  // so N+1 gets 100% of weak-network bandwidth and completes before the current ayah ends.
+  const pumpPreloadQueue = useCallback(() => {
+    if (queueRunningRef.current) return
+    const workerEpoch = cacheEpochRef.current
+    queueRunningRef.current = true
+
+    const run = async () => {
+      try {
+        while (preloadQueueRef.current.length > 0 && workerEpoch === cacheEpochRef.current) {
+          const nextKey = preloadQueueRef.current.shift()
+          if (!nextKey) continue
+          const entry = blobCacheRef.current.get(nextKey)
+          if (!entry || entry.epoch !== workerEpoch || entry.status !== 'loading' || entry.controller) {
+            continue
+          }
+
+          const controller = new AbortController()
+          entry.controller = controller
+
+          try {
+            const res = await fetch(entry.corsUrl, {
+              signal: controller.signal,
+              mode: 'cors',
+            })
+            if (!res.ok) {
+              throw new Error(`Audio preload HTTP ${res.status}`)
+            }
+            const contentType = res.headers.get('content-type')?.toLowerCase() ?? ''
+            if (
+              contentType &&
+              !contentType.startsWith('audio/') &&
+              contentType !== 'application/octet-stream'
+            ) {
+              throw new Error(`Unexpected audio content-type: ${contentType}`)
+            }
+            const blob = await res.blob()
+            if (blob.size === 0) {
+              throw new Error('Empty audio blob')
+            }
+
+            if (
+              controller.signal.aborted ||
+              entry.epoch !== cacheEpochRef.current ||
+              blobCacheRef.current.get(entry.key) !== entry
+            ) {
+              entry.controller = null
+              entry.reject(new DOMException('Preload aborted', 'AbortError'))
+              continue
+            }
+
+            const blobUrl = URL.createObjectURL(blob)
+
+            // Re-check membership immediately after creating the object URL to guarantee zero leaks
+            if (
+              controller.signal.aborted ||
+              entry.epoch !== cacheEpochRef.current ||
+              blobCacheRef.current.get(entry.key) !== entry
+            ) {
+              URL.revokeObjectURL(blobUrl)
+              entry.controller = null
+              entry.reject(new DOMException('Preload aborted', 'AbortError'))
+              continue
+            }
+
+            entry.blobUrl = blobUrl
+            entry.status = 'ready'
+            entry.controller = null
+            entry.resolve(blobUrl)
+          } catch (err: unknown) {
+            entry.controller = null
+            entry.status = 'error'
+            entry.reject(err)
+          }
+        }
+      } finally {
+        if (workerEpoch === cacheEpochRef.current) {
+          queueRunningRef.current = false
+        }
+      }
+    }
+
+    void run()
+  }, [])
+
+  const enqueueAyahPreload = useCallback(
+    (
+      surahData: CachedSurah,
+      index: number,
+      targetReciter: ReciterId,
+      prioritize = false
+    ): AyahBlobCacheEntry | null => {
       const ayah = surahData.ayahs[index]
-      if (!ayah) {
-        if (slot.key !== null || slot.audio.getAttribute('src')) {
-          resetSlot(slot)
+      if (!ayah) return null
+
+      const key = makeTrackKey(targetReciter, surahData.surahNumber, index)
+      const existing = blobCacheRef.current.get(key)
+      if (existing && (existing.status === 'ready' || existing.status === 'loading')) {
+        if (prioritize && existing.status === 'loading' && !existing.controller) {
+          preloadQueueRef.current = [
+            key,
+            ...preloadQueueRef.current.filter((k) => k !== key),
+          ]
+          pumpPreloadQueue()
         }
-        return
+        return existing
       }
 
-      const desiredKey = makeTrackKey(targetReciter, surahData.surahNumber, index)
-      if (
-        slot.key === desiredKey &&
-        !slot.hasError &&
-        !slot.audio.error &&
-        slot.audio.getAttribute('src')
-      ) {
-        return
+      if (existing) {
+        revokeAndRemoveEntry(key)
       }
 
-      resetSlot(slot)
-      slot.key = desiredKey
-      slot.surahNumber = surahData.surahNumber
-      slot.ayahIndex = index
-      slot.globalAyahNumber = ayah.number
-      slot.ayahNumberInSurah = ayah.numberInSurah
-      slot.reciter = targetReciter
-      slot.fallbackAttempted = false
-      slot.hasError = false
-      slot.audio.preload = 'auto'
+      let resolvePromise!: (blobUrl: string) => void
+      let rejectPromise!: (err: unknown) => void
+      const promise = new Promise<string>((resolve, reject) => {
+        resolvePromise = resolve
+        rejectPromise = reject
+      })
+      // Prevent unhandled rejection warnings for background prefetches not awaited yet
+      void promise.catch(() => undefined)
 
-      const onPreloadError = () => {
-        if (slot.key !== desiredKey || activeSlotRef.current === slot) return
-        if (!slot.audio.getAttribute('src')) return
-        if (!slot.fallbackAttempted) {
-          slot.fallbackAttempted = true
-          slot.audio.src = getAyahAudioFallbackUrl(
-            targetReciter,
-            ayah.number,
-            surahData.surahNumber,
-            ayah.numberInSurah
-          )
-          slot.audio.load()
-        } else {
-          slot.hasError = true
-        }
+      const entry: AyahBlobCacheEntry = {
+        key,
+        surahNumber: surahData.surahNumber,
+        ayahIndex: index,
+        globalAyahNumber: ayah.number,
+        ayahNumberInSurah: ayah.numberInSurah,
+        reciter: targetReciter,
+        corsUrl: getAyahAudioCorsUrl(targetReciter, surahData.surahNumber, ayah.numberInSurah),
+        status: 'loading',
+        blobUrl: null,
+        controller: null,
+        promise,
+        resolve: resolvePromise,
+        reject: rejectPromise,
+        epoch: cacheEpochRef.current,
       }
 
-      slot.preloadErrorHandler = onPreloadError
-      slot.audio.addEventListener('error', onPreloadError)
-      slot.audio.src = getAyahAudioUrl(targetReciter, ayah.number)
-      slot.audio.load()
+      blobCacheRef.current.set(key, entry)
+      if (prioritize) {
+        preloadQueueRef.current = [key, ...preloadQueueRef.current.filter((k) => k !== key)]
+      } else {
+        preloadQueueRef.current.push(key)
+      }
+      pumpPreloadQueue()
+      return entry
     },
-    [resetSlot]
+    [pumpPreloadQueue, revokeAndRemoveEntry]
   )
 
-  const syncPreloadBuffers = useCallback(
+  // Ensures a sliding lookahead buffer of 5 ayahs; triggers next batch of 5 when fewer than 3 remain ahead
+  const ensurePreloadAhead = useCallback(
     (surahData: CachedSurah, currentIndex: number, targetReciter: ReciterId) => {
-      if (!stateRef.current.continuousMode) {
-        clearPreloadBuffers()
+      if (!stateRef.current.continuousMode) return
+
+      const total = surahData.ayahs.length
+      if (currentIndex + 1 >= total) return
+
+      // Count ready or in-flight ayahs ahead of currentIndex
+      let remainingAhead = 0
+      const scanEnd = Math.min(total, currentIndex + PRELOAD_BATCH_SIZE * 2 + 1)
+      for (let i = currentIndex + 1; i < scanEnd; i++) {
+        const entry = blobCacheRef.current.get(makeTrackKey(targetReciter, surahData.surahNumber, i))
+        if (entry && (entry.status === 'ready' || entry.status === 'loading')) {
+          remainingAhead += 1
+        }
+      }
+
+      // Refill with a fresh batch of exactly 5 whenever fewer than 3 ayahs remain preloaded ahead
+      if (remainingAhead < PRELOAD_REFILL_THRESHOLD) {
+        let queuedCount = 0
+        for (let i = currentIndex + 1; i < total && queuedCount < PRELOAD_BATCH_SIZE; i++) {
+          const key = makeTrackKey(targetReciter, surahData.surahNumber, i)
+          const existing = blobCacheRef.current.get(key)
+          if (existing && (existing.status === 'ready' || existing.status === 'loading')) {
+            continue
+          }
+          enqueueAyahPreload(surahData, i, targetReciter, i === currentIndex + 1)
+          queuedCount += 1
+        }
         return
       }
-      const { next, lookahead } = ensureSlots()
-      preloadIntoSlot(next, surahData, currentIndex + 1, targetReciter)
-      preloadIntoSlot(lookahead, surahData, currentIndex + 2, targetReciter)
+
+      // Otherwise still ensure the immediate next ayah (N+1) is queued if missing or failed
+      const immediateNextKey = makeTrackKey(targetReciter, surahData.surahNumber, currentIndex + 1)
+      const immediateNextEntry = blobCacheRef.current.get(immediateNextKey)
+      if (!immediateNextEntry || immediateNextEntry.status === 'error') {
+        enqueueAyahPreload(surahData, currentIndex + 1, targetReciter, true)
+      }
     },
-    [clearPreloadBuffers, ensureSlots, preloadIntoSlot]
+    [enqueueAyahPreload]
+  )
+
+  const attemptNextDirectFallback = useCallback(
+    (audio: HTMLAudioElement, reqId: number): boolean => {
+      const tryNext = (): boolean => {
+        const playback = activePlaybackRef.current
+        if (!playback) return false
+
+        // If a Blob URL unexpectedly failed to decode, revoke it and fall back to direct URLs
+        if (playback.isBlob && playback.blobKey) {
+          revokeAndRemoveEntry(playback.blobKey)
+          playback.isBlob = false
+          playback.blobKey = null
+        }
+
+        const nextUrlIndex = playback.urlIndex + 1
+        if (nextUrlIndex >= playback.urls.length) return false
+
+        playback.urlIndex = nextUrlIndex
+        const fallbackUrl = playback.urls[nextUrlIndex]
+
+        isSwappingRef.current = true
+        try {
+          audio.pause()
+          audio.src = fallbackUrl
+        } finally {
+          isSwappingRef.current = false
+        }
+
+        const playPromise = audio.play()
+        if (playPromise) {
+          playPromise
+            .then(() => {
+              if (requestIdRef.current !== reqId) return
+              setIsLoading(false)
+              setIsPlaying(true)
+            })
+            .catch((err: unknown) => {
+              if (requestIdRef.current !== reqId || isAbortError(err)) return
+              if (isNotAllowedError(err)) {
+                setIsLoading(false)
+                setIsPlaying(false)
+                return
+              }
+              if (!tryNext()) {
+                setIsLoading(false)
+                setIsPlaying(false)
+                onNotify('تعذر تشغيل التلاوة الصوتية حالياً.', 'error')
+              }
+            })
+        }
+        return true
+      }
+
+      return tryNext()
+    },
+    [onNotify, revokeAndRemoveEntry]
   )
 
   const attachActiveListeners = useCallback(
-    (slot: AudioSlot) => {
+    (audio: HTMLAudioElement) => {
       detachActiveListeners()
-      const { audio } = slot
 
       const onTimeUpdate = () => {
-        if (activeSlotRef.current !== slot) return
+        if (audioRef.current !== audio) return
         if (audio.duration && Number.isFinite(audio.duration)) {
           setAudioProgress(Math.min(100, (audio.currentTime / audio.duration) * 100))
         }
       }
       const onPlay = () => {
-        if (activeSlotRef.current !== slot) return
+        if (audioRef.current !== audio) return
         setIsPlaying(true)
       }
       const onPlaying = () => {
-        if (activeSlotRef.current !== slot) return
+        if (audioRef.current !== audio) return
         setIsLoading(false)
         setIsPlaying(true)
-        const {
-          playingSurah: curSurah,
-          playingAyahIndex: curIdx,
-          reciter: curReciter,
-        } = stateRef.current
-        if (curSurah && curIdx !== null) {
-          syncPreloadBuffers(curSurah, curIdx, curReciter)
-        }
       }
       const onWaiting = () => {
-        if (activeSlotRef.current !== slot) return
-        if (!audio.paused) setIsLoading(true)
+        if (audioRef.current !== audio) return
+        if (!audio.paused && !isSwappingRef.current) setIsLoading(true)
       }
       const onPause = () => {
-        if (activeSlotRef.current !== slot) return
+        if (audioRef.current !== audio || isSwappingRef.current) return
         // Avoid flickering paused state during intentional src swap or natural ended boundary
         if (audio.getAttribute('src') && !audio.ended) {
           setIsPlaying(false)
@@ -324,7 +560,7 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
         }
       }
       const onEnded = () => {
-        if (activeSlotRef.current !== slot) return
+        if (audioRef.current !== audio) return
         const {
           playingSurah: curSurah,
           playingAyahIndex: curIdx,
@@ -333,6 +569,7 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
           reciter: curReciter,
         } = stateRef.current
 
+        // Keep the current ayah's Blob alive until all configured repeats complete
         if (curSurah && curIdx !== null && curRepeat > 1) {
           const nextCount = repeatDoneRef.current + 1
           if (nextCount < curRepeat) {
@@ -350,54 +587,22 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
           setRepeatDone(0)
         }
 
-        if (isContinuous && curSurah && curIdx !== null) {
-          if (curIdx + 1 < curSurah.ayahs.length) {
-            playAyahAtIndexRef.current?.(curSurah, curIdx + 1, curReciter, true)
-            return
-          }
+        if (isContinuous && curSurah && curIdx !== null && curIdx + 1 < curSurah.ayahs.length) {
+          playAyahAtIndexRef.current?.(curSurah, curIdx + 1, curReciter, true)
+          return
         }
 
+        // Playback finished (end of surah or continuous mode off): release finished ayah Blob RAM
+        releaseActiveMedia()
         setIsLoading(false)
         setIsPlaying(false)
         setAudioProgress(100)
       }
       const onError = () => {
-        if (activeSlotRef.current !== slot) return
+        if (audioRef.current !== audio || isSwappingRef.current) return
         if (!audio.getAttribute('src')) return
-        const {
-          playingSurah: curSurah,
-          playingAyahIndex: curIdx,
-          reciter: curReciter,
-        } = stateRef.current
-        if (!slot.fallbackAttempted && curSurah && curIdx !== null) {
-          const ayah = curSurah.ayahs[curIdx]
-          if (ayah) {
-            slot.fallbackAttempted = true
-            const reqId = ++requestIdRef.current
-            audio.src = getAyahAudioFallbackUrl(
-              curReciter,
-              ayah.number,
-              curSurah.surahNumber,
-              ayah.numberInSurah
-            )
-            audio.load()
-            audio
-              .play()
-              .then(() => {
-                if (requestIdRef.current !== reqId) return
-                setIsLoading(false)
-                setIsPlaying(true)
-                syncPreloadBuffers(curSurah, curIdx, curReciter)
-              })
-              .catch((err: unknown) => {
-                if (requestIdRef.current !== reqId || isAbortError(err)) return
-                setIsLoading(false)
-                setIsPlaying(false)
-              })
-            return
-          }
-        }
-        slot.hasError = true
+        const reqId = ++requestIdRef.current
+        if (attemptNextDirectFallback(audio, reqId)) return
         setIsLoading(false)
         setIsPlaying(false)
       }
@@ -420,7 +625,7 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
         audio.removeEventListener('error', onError)
       }
     },
-    [detachActiveListeners, syncPreloadBuffers]
+    [attemptNextDirectFallback, detachActiveListeners, releaseActiveMedia]
   )
 
   const playAyahAtIndex = useCallback(
@@ -434,6 +639,16 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
       if (!ayah) return
 
       const targetReciter = reciterId ?? stateRef.current.reciter
+      const prevSurah = stateRef.current.playingSurah
+      const prevIndex = stateRef.current.playingAyahIndex
+      const prevReciter = stateRef.current.reciter
+      const isSequentialNext =
+        prevSurah !== null &&
+        prevIndex !== null &&
+        prevSurah.surahNumber === surahData.surahNumber &&
+        prevReciter === targetReciter &&
+        index === prevIndex + 1
+
       const reqId = ++requestIdRef.current
       shouldResumeWithNewReciterRef.current = false
 
@@ -451,208 +666,182 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
       setPlayingAyahIndex(index)
       setAudioProgress(0)
 
-      const slots = ensureSlots()
-      const desiredKey = makeTrackKey(targetReciter, surahData.surahNumber, index)
-      const isReusable = (slot: AudioSlot) =>
-        slot.key === desiredKey &&
-        !slot.hasError &&
-        !slot.audio.error &&
-        Boolean(slot.audio.getAttribute('src'))
+      const audio = ensureAudioElement()
+      attachActiveListeners(audio)
 
-      const playWithFallback = (
-        slot: AudioSlot,
-        unlockedRecycleSlot: AudioSlot | null
+      const desiredKey = makeTrackKey(targetReciter, surahData.surahNumber, index)
+      const corsUrl = getAyahAudioCorsUrl(targetReciter, surahData.surahNumber, ayah.numberInSurah)
+      const islamicUrl = getAyahAudioUrl(targetReciter, ayah.number)
+      const prevActiveBlobKey = activeBlobKeyRef.current
+
+      // Jumping to another surah, non-adjacent ayah, or reciter: cancel in-flight fetches & wipe cache
+      if (!isSequentialNext) {
+        releaseActiveMedia()
+        clearBlobCache(null)
+      }
+
+      const startSource = (
+        src: string,
+        isBlob: boolean,
+        blobKey: string | null,
+        directFallbackUrls: string[],
+        releasePrevKey: string | null
       ) => {
-        const startFallback = () => {
-          if (slot.fallbackAttempted) {
-            slot.hasError = true
-            setIsLoading(false)
-            setIsPlaying(false)
-            onNotify('تعذر تشغيل التلاوة الصوتية حالياً.', 'error')
-            return
-          }
-          slot.fallbackAttempted = true
-          const fallbackUrl = getAyahAudioFallbackUrl(
-            targetReciter,
-            ayah.number,
-            surahData.surahNumber,
-            ayah.numberInSurah
-          )
-          detachActiveListeners()
-          slot.audio.pause()
-          slot.audio.src = fallbackUrl
-          slot.audio.load()
-          attachActiveListeners(slot)
-          slot.audio
-            .play()
-            .then(() => {
-              if (requestIdRef.current !== reqId) return
-              setIsLoading(false)
-              setIsPlaying(true)
-              syncPreloadBuffers(surahData, index, targetReciter)
-            })
-            .catch((fallbackErr: unknown) => {
-              if (requestIdRef.current !== reqId || isAbortError(fallbackErr)) return
-              slot.hasError = true
-              setIsLoading(false)
-              setIsPlaying(false)
-              onNotify('تعذر تشغيل التلاوة الصوتية حالياً.', 'error')
-            })
+        if (requestIdRef.current !== reqId) return
+
+        activePlaybackRef.current = {
+          key: desiredKey,
+          urls: isBlob ? [src, ...directFallbackUrls] : directFallbackUrls,
+          urlIndex: 0,
+          isBlob,
+          blobKey,
+        }
+        activeBlobKeyRef.current = isBlob ? blobKey : null
+
+        isSwappingRef.current = true
+        try {
+          audio.src = src
+        } finally {
+          isSwappingRef.current = false
         }
 
-        const playPromise = slot.audio.play()
+        // Free the previous ayah's Blob URL only after audio.src has switched off it
+        if (releasePrevKey && releasePrevKey !== blobKey) {
+          revokeAndRemoveEntry(releasePrevKey)
+        }
+
+        // Clean up any stale earlier cached entries during sequential playback
+        if (isSequentialNext) {
+          for (const [key, entry] of blobCacheRef.current.entries()) {
+            if (
+              key !== blobKey &&
+              entry.surahNumber === surahData.surahNumber &&
+              entry.reciter === targetReciter &&
+              entry.ayahIndex < index
+            ) {
+              revokeAndRemoveEntry(key)
+            }
+          }
+        }
+
+        if (isBlob) {
+          setIsLoading(false)
+          setIsPlaying(true)
+        } else {
+          setIsPlaying(false)
+          setIsLoading(true)
+        }
+
+        // Immediately start or top up the 5-ayah background preload batch
+        ensurePreloadAhead(surahData, index, targetReciter)
+
+        const playPromise = audio.play()
         if (playPromise) {
           playPromise
             .then(() => {
               if (requestIdRef.current !== reqId) return
               setIsLoading(false)
               setIsPlaying(true)
-              syncPreloadBuffers(surahData, index, targetReciter)
             })
             .catch((err: unknown) => {
               if (requestIdRef.current !== reqId || isAbortError(err)) return
-              // On strict mobile autoplay policies, a newly swapped Audio element may be rejected
-              // inside onended; retry on the previously user-unlocked element (now warm in HTTP cache).
-              if (
-                isNotAllowedError(err) &&
-                unlockedRecycleSlot &&
-                unlockedRecycleSlot === lookaheadSlotRef.current &&
-                !unlockedRecycleSlot.audio.getAttribute('src')
-              ) {
-                const retryUrl =
-                  slot.audio.getAttribute('src') || getAyahAudioUrl(targetReciter, ayah.number)
-                const wasFallbackAttempted = slot.fallbackAttempted
-                resetSlot(slot)
-                activeSlotRef.current = unlockedRecycleSlot
-                lookaheadSlotRef.current = slot
-                unlockedRecycleSlot.key = desiredKey
-                unlockedRecycleSlot.surahNumber = surahData.surahNumber
-                unlockedRecycleSlot.ayahIndex = index
-                unlockedRecycleSlot.globalAyahNumber = ayah.number
-                unlockedRecycleSlot.ayahNumberInSurah = ayah.numberInSurah
-                unlockedRecycleSlot.reciter = targetReciter
-                unlockedRecycleSlot.fallbackAttempted = wasFallbackAttempted
-                unlockedRecycleSlot.hasError = false
-                unlockedRecycleSlot.audio.preload = 'auto'
-                unlockedRecycleSlot.audio.src = retryUrl
-                unlockedRecycleSlot.audio.load()
-                attachActiveListeners(unlockedRecycleSlot)
-                playWithFallback(unlockedRecycleSlot, null)
+              if (isNotAllowedError(err)) {
+                setIsLoading(false)
+                setIsPlaying(false)
                 return
               }
-              startFallback()
+              if (!attemptNextDirectFallback(audio, reqId)) {
+                setIsLoading(false)
+                setIsPlaying(false)
+                onNotify('تعذر تشغيل التلاوة الصوتية حالياً.', 'error')
+              }
             })
-        } else {
-          syncPreloadBuffers(surahData, index, targetReciter)
         }
       }
 
-      // Fast path 1: N+1 hit — zero-gap promotion from secondary preload buffer
-      if (isReusable(slots.next)) {
-        const oldActive = slots.active
-        const promoted = slots.next
-        const remaining = slots.lookahead
+      const cachedEntry = blobCacheRef.current.get(desiredKey)
 
-        detachActiveListeners()
-        detachPreloadListener(promoted)
-
-        activeSlotRef.current = promoted
-        nextSlotRef.current = remaining
-        lookaheadSlotRef.current = oldActive
-
-        resetSlot(oldActive)
-
-        if (promoted.audio.currentTime !== 0) {
-          try {
-            promoted.audio.currentTime = 0
-          } catch {
-            // ignore if media not seekable yet
-          }
-        }
-
-        const isBuffered = promoted.audio.readyState >= 3
-        if (isBuffered) {
-          setIsLoading(false)
-          setIsPlaying(true)
-        } else {
-          setIsPlaying(false)
-          setIsLoading(true)
-        }
-
-        attachActiveListeners(promoted)
-        playWithFallback(promoted, oldActive)
+      // Fast path: local Blob URL is ready in RAM — play instantaneously with zero network requests
+      if (cachedEntry && cachedEntry.status === 'ready' && cachedEntry.blobUrl) {
+        startSource(
+          cachedEntry.blobUrl,
+          true,
+          desiredKey,
+          [corsUrl, islamicUrl],
+          isSequentialNext ? prevActiveBlobKey : null
+        )
         return
       }
 
-      // Fast path 2: N+2 hit (e.g. user jumped two ayahs ahead)
-      if (isReusable(slots.lookahead)) {
-        const oldActive = slots.active
-        const oldNext = slots.next
-        const promoted = slots.lookahead
-
-        detachActiveListeners()
-        detachPreloadListener(promoted)
-
-        activeSlotRef.current = promoted
-        nextSlotRef.current = oldActive
-        lookaheadSlotRef.current = oldNext
-
-        resetSlot(oldActive)
-        resetSlot(oldNext)
-
-        if (promoted.audio.currentTime !== 0) {
-          try {
-            promoted.audio.currentTime = 0
-          } catch {
-            // ignore if media not seekable yet
+      // In-flight path: await the ongoing download Promise briefly before falling back to direct stream
+      if (cachedEntry && cachedEntry.status === 'loading') {
+        // Free finished previous ayah's Blob and abort any earlier queued/in-flight ayahs
+        if (isSequentialNext) {
+          releaseActiveMedia()
+          for (const [key, entry] of blobCacheRef.current.entries()) {
+            if (
+              key !== desiredKey &&
+              entry.surahNumber === surahData.surahNumber &&
+              entry.reciter === targetReciter &&
+              entry.ayahIndex < index
+            ) {
+              revokeAndRemoveEntry(key)
+            }
           }
         }
+        setIsPlaying(false)
+        setIsLoading(true)
 
-        const isBuffered = promoted.audio.readyState >= 3
-        if (isBuffered) {
-          setIsLoading(false)
-          setIsPlaying(true)
-        } else {
-          setIsPlaying(false)
-          setIsLoading(true)
+        // Ensure this needed ayah is prioritized at the front of the queue
+        if (!cachedEntry.controller) {
+          enqueueAyahPreload(surahData, index, targetReciter, true)
         }
 
-        attachActiveListeners(promoted)
-        playWithFallback(promoted, oldActive)
+        // Keep background preloading queued so upcoming ayahs follow seamlessly
+        ensurePreloadAhead(surahData, index, targetReciter)
+
+        void waitForBlobWithTimeout(cachedEntry.promise, IN_FLIGHT_WAIT_TIMEOUT_MS)
+          .then((blobUrl) => {
+            if (requestIdRef.current !== reqId) return
+            const live = blobCacheRef.current.get(desiredKey)
+            if (live && live.status === 'ready' && live.blobUrl === blobUrl) {
+              startSource(blobUrl, true, desiredKey, [corsUrl, islamicUrl], null)
+              return
+            }
+            startSource(corsUrl, false, null, [corsUrl, islamicUrl], null)
+          })
+          .catch(() => {
+            if (requestIdRef.current !== reqId) return
+            // Cancel the slow/failed Blob download so direct streaming gets full bandwidth & never leaks
+            revokeAndRemoveEntry(desiredKey)
+            // Prefer the mirror CDN first if corsUrl fetch just failed, with corsUrl as secondary direct fallback
+            startSource(islamicUrl, false, null, [islamicUrl, corsUrl], null)
+          })
         return
       }
 
-      // Cold start / reciter change / jump: release all old preload buffers and load fresh
-      clearPreloadBuffers()
-      resetSlot(slots.active)
-
-      slots.active.key = desiredKey
-      slots.active.surahNumber = surahData.surahNumber
-      slots.active.ayahIndex = index
-      slots.active.globalAyahNumber = ayah.number
-      slots.active.ayahNumberInSurah = ayah.numberInSurah
-      slots.active.reciter = targetReciter
-      slots.active.fallbackAttempted = false
-      slots.active.hasError = false
-      slots.active.audio.preload = 'auto'
-
-      setIsPlaying(false)
-      setIsLoading(true)
-
-      attachActiveListeners(slots.active)
-      slots.active.audio.src = getAyahAudioUrl(targetReciter, ayah.number)
-      slots.active.audio.load()
-      playWithFallback(slots.active, null)
+      // Cold start or previously failed preload entry: stream directly & preload N+1..N+5 in background
+      if (cachedEntry) {
+        revokeAndRemoveEntry(desiredKey)
+      }
+      startSource(
+        corsUrl,
+        false,
+        null,
+        [corsUrl, islamicUrl],
+        isSequentialNext ? prevActiveBlobKey : null
+      )
     },
     [
       attachActiveListeners,
-      clearPreloadBuffers,
-      detachActiveListeners,
-      detachPreloadListener,
-      ensureSlots,
+      attemptNextDirectFallback,
+      clearBlobCache,
+      enqueueAyahPreload,
+      ensureAudioElement,
+      ensurePreloadAhead,
       onNotify,
-      resetSlot,
-      syncPreloadBuffers,
+      releaseActiveMedia,
+      revokeAndRemoveEntry,
     ]
   )
 
@@ -661,14 +850,18 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
   }, [playAyahAtIndex])
 
   const togglePlayPause = useCallback(() => {
-    const { playingSurah: curSurah, playingAyahIndex: curIdx, reciter: curReciter } = stateRef.current
+    const {
+      playingSurah: curSurah,
+      playingAyahIndex: curIdx,
+      reciter: curReciter,
+    } = stateRef.current
     if (!curSurah || curIdx === null) return
 
-    const { active } = ensureSlots()
+    const audio = ensureAudioElement()
     if (isPlaying || isLoading) {
-      // Invalidate any pending play/fallback promise from starting after pause
+      // Invalidate any pending play / in-flight await promises from starting after pause
       requestIdRef.current += 1
-      active.audio.pause()
+      audio.pause()
       setIsLoading(false)
       setIsPlaying(false)
       return
@@ -677,9 +870,8 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
     // If reciter changed while paused, or track ended / has no src, start fresh
     if (
       shouldResumeWithNewReciterRef.current ||
-      !active.audio.getAttribute('src') ||
-      active.audio.ended ||
-      active.hasError
+      !audio.getAttribute('src') ||
+      audio.ended
     ) {
       playAyahAtIndex(curSurah, curIdx, curReciter, false)
       return
@@ -687,14 +879,14 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
 
     const reqId = ++requestIdRef.current
     setIsLoading(true)
-    const playPromise = active.audio.play()
+    const playPromise = audio.play()
     if (playPromise) {
       playPromise
         .then(() => {
           if (requestIdRef.current !== reqId) return
           setIsLoading(false)
           setIsPlaying(true)
-          syncPreloadBuffers(curSurah, curIdx, curReciter)
+          ensurePreloadAhead(curSurah, curIdx, curReciter)
         })
         .catch((err: unknown) => {
           if (requestIdRef.current !== reqId || isAbortError(err)) return
@@ -703,7 +895,7 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
           onNotify('تعذر استئناف التلاوة الصوتية.', 'error')
         })
     }
-  }, [ensureSlots, isLoading, isPlaying, onNotify, playAyahAtIndex, syncPreloadBuffers])
+  }, [ensureAudioElement, ensurePreloadAhead, isLoading, isPlaying, onNotify, playAyahAtIndex])
 
   const stopAndClose = useCallback(() => {
     requestIdRef.current += 1
@@ -711,8 +903,8 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
     repeatDoneRef.current = 0
 
     detachActiveListeners()
-    if (activeSlotRef.current) resetSlot(activeSlotRef.current)
-    clearPreloadBuffers()
+    releaseActiveMedia()
+    clearBlobCache(null)
 
     stateRef.current.playingSurah = null
     stateRef.current.playingAyahIndex = null
@@ -723,7 +915,7 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
     setPlayingAyahIndex(null)
     setAudioProgress(0)
     setRepeatDone(0)
-  }, [clearPreloadBuffers, detachActiveListeners, resetSlot])
+  }, [clearBlobCache, detachActiveListeners, releaseActiveMedia])
 
   const playPrevAyah = useCallback(() => {
     const { playingSurah: curSurah, playingAyahIndex: curIdx } = stateRef.current
@@ -742,24 +934,29 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
       setReciter(next)
       stateRef.current.reciter = next
       void setSettingValue(RECITER_KEY, next)
-      // Stop and release any preloaded buffers belonging to the previous reciter
-      clearPreloadBuffers()
 
       const { playingSurah: curSurah, playingAyahIndex: curIdx } = stateRef.current
+      const audio = audioRef.current
+      const activelyPlaying =
+        isPlaying ||
+        isLoading ||
+        Boolean(audio && audio.getAttribute('src') && !audio.paused && !audio.ended)
+
+      // Abort all old reciter downloads & revoke all cached Blob URLs immediately
+      releaseActiveMedia()
+      clearBlobCache(null)
+
       if (curSurah && curIdx !== null) {
-        const activeEl = activeSlotRef.current?.audio
-        const activelyPlaying =
-          isPlaying ||
-          isLoading ||
-          Boolean(activeEl && activeEl.getAttribute('src') && !activeEl.paused && !activeEl.ended)
         if (activelyPlaying) {
           playAyahAtIndex(curSurah, curIdx, next, false)
         } else {
           shouldResumeWithNewReciterRef.current = true
+          setIsPlaying(false)
+          setIsLoading(false)
         }
       }
     },
-    [clearPreloadBuffers, isLoading, isPlaying, playAyahAtIndex]
+    [clearBlobCache, isLoading, isPlaying, playAyahAtIndex, releaseActiveMedia]
   )
 
   const toggleContinuousMode = useCallback(() => {
@@ -772,13 +969,14 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
         reciter: curReciter,
       } = stateRef.current
       if (next && curSurah && curIdx !== null) {
-        syncPreloadBuffers(curSurah, curIdx, curReciter)
+        ensurePreloadAhead(curSurah, curIdx, curReciter)
       } else if (!next) {
-        clearPreloadBuffers()
+        // Cancel queued/preloaded future ayahs while keeping the currently playing Blob intact
+        clearBlobCache(activeBlobKeyRef.current)
       }
       return next
     })
-  }, [clearPreloadBuffers, syncPreloadBuffers])
+  }, [clearBlobCache, ensurePreloadAhead])
 
   const cycleRepeatCount = useCallback(() => {
     setRepeatCount((prev) => {
@@ -796,16 +994,17 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
     })
   }, [onNotify])
 
-  // Initialize audio slots and clean up all buffers on unmount
+  // Initialize audio element and abort/revoke all cached Blobs on unmount
   useEffect(() => {
-    ensureSlots()
+    ensureAudioElement()
     return () => {
       requestIdRef.current += 1
       detachActiveListeners()
-      if (activeSlotRef.current) resetSlot(activeSlotRef.current)
-      clearPreloadBuffers()
+      releaseActiveMedia()
+      clearBlobCache(null)
+      audioRef.current = null
     }
-  }, [clearPreloadBuffers, detachActiveListeners, ensureSlots, resetSlot])
+  }, [clearBlobCache, detachActiveListeners, ensureAudioElement, releaseActiveMedia])
 
   const activePlayingAyah =
     playingSurah && playingAyahIndex !== null
