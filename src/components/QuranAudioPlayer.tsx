@@ -22,6 +22,48 @@ import type { CachedSurah, ReciterId } from '../types'
 
 const RECITER_KEY = 'quran-reciter'
 
+interface AudioSlot {
+  audio: HTMLAudioElement
+  key: string | null
+  surahNumber: number | null
+  ayahIndex: number | null
+  globalAyahNumber: number | null
+  ayahNumberInSurah: number | null
+  reciter: ReciterId | null
+  fallbackAttempted: boolean
+  hasError: boolean
+  preloadErrorHandler: (() => void) | null
+}
+
+function makeTrackKey(reciter: ReciterId, surahNumber: number, ayahIndex: number): string {
+  return `${reciter}:${surahNumber}:${ayahIndex}`
+}
+
+function createAudioSlot(): AudioSlot {
+  const audio = new Audio()
+  audio.preload = 'auto'
+  return {
+    audio,
+    key: null,
+    surahNumber: null,
+    ayahIndex: null,
+    globalAyahNumber: null,
+    ayahNumberInSurah: null,
+    reciter: null,
+    fallbackAttempted: false,
+    hasError: false,
+    preloadErrorHandler: null,
+  }
+}
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError'
+}
+
+function isNotAllowedError(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'NotAllowedError'
+}
+
 interface QuranAudioContextValue {
   reciter: ReciterId
   playingSurah: CachedSurah | null
@@ -61,9 +103,16 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
   children,
   onNotify,
 }) => {
-  const audioRef = useRef<HTMLAudioElement | null>(null)
+  // Rolling 3-slot audio buffer pool: active (N) + next (N+1) + lookahead (N+2)
+  const activeSlotRef = useRef<AudioSlot | null>(null)
+  const nextSlotRef = useRef<AudioSlot | null>(null)
+  const lookaheadSlotRef = useRef<AudioSlot | null>(null)
+  const activeCleanupRef = useRef<(() => void) | null>(null)
+  const playAyahAtIndexRef = useRef<
+    ((surahData: CachedSurah, index: number, reciterId?: ReciterId, resetRepeat?: boolean) => void) | null
+  >(null)
+
   const requestIdRef = useRef(0)
-  const fallbackAttemptedRef = useRef(false)
   const repeatDoneRef = useRef(0)
   const shouldResumeWithNewReciterRef = useRef(false)
 
@@ -99,32 +148,280 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
   useEffect(() => {
     let active = true
     void getSettingValue<ReciterId>(RECITER_KEY, 'ar.alafasy').then((saved) => {
-      if (active && saved) setReciter(saved)
+      if (active && saved) {
+        setReciter(saved)
+        stateRef.current.reciter = saved
+      }
     })
     return () => {
       active = false
     }
   }, [])
 
-  const hardResetAudioElement = useCallback((audio: HTMLAudioElement) => {
-    audio.pause()
-    try {
-      audio.currentTime = 0
-    } catch {
-      // ignore if media not ready
+  const detachPreloadListener = useCallback((slot: AudioSlot) => {
+    if (slot.preloadErrorHandler) {
+      slot.audio.removeEventListener('error', slot.preloadErrorHandler)
+      slot.preloadErrorHandler = null
     }
-    audio.removeAttribute('src')
-    audio.load()
   }, [])
 
-  const getOrCreateAudio = useCallback(() => {
-    if (!audioRef.current) {
-      const el = new Audio()
-      el.preload = 'auto'
-      audioRef.current = el
+  const detachActiveListeners = useCallback(() => {
+    if (activeCleanupRef.current) {
+      activeCleanupRef.current()
+      activeCleanupRef.current = null
     }
-    return audioRef.current
   }, [])
+
+  const resetSlot = useCallback(
+    (slot: AudioSlot) => {
+      detachPreloadListener(slot)
+      if (activeSlotRef.current === slot) {
+        detachActiveListeners()
+      }
+      slot.audio.pause()
+      try {
+        slot.audio.currentTime = 0
+      } catch {
+        // ignore if media not ready
+      }
+      slot.audio.removeAttribute('src')
+      slot.audio.load()
+      slot.key = null
+      slot.surahNumber = null
+      slot.ayahIndex = null
+      slot.globalAyahNumber = null
+      slot.ayahNumberInSurah = null
+      slot.reciter = null
+      slot.fallbackAttempted = false
+      slot.hasError = false
+    },
+    [detachActiveListeners, detachPreloadListener]
+  )
+
+  const ensureSlots = useCallback(() => {
+    if (!activeSlotRef.current) activeSlotRef.current = createAudioSlot()
+    if (!nextSlotRef.current) nextSlotRef.current = createAudioSlot()
+    if (!lookaheadSlotRef.current) lookaheadSlotRef.current = createAudioSlot()
+    return {
+      active: activeSlotRef.current,
+      next: nextSlotRef.current,
+      lookahead: lookaheadSlotRef.current,
+    }
+  }, [])
+
+  const clearPreloadBuffers = useCallback(() => {
+    if (nextSlotRef.current) resetSlot(nextSlotRef.current)
+    if (lookaheadSlotRef.current) resetSlot(lookaheadSlotRef.current)
+  }, [resetSlot])
+
+  const preloadIntoSlot = useCallback(
+    (slot: AudioSlot, surahData: CachedSurah, index: number, targetReciter: ReciterId) => {
+      const ayah = surahData.ayahs[index]
+      if (!ayah) {
+        if (slot.key !== null || slot.audio.getAttribute('src')) {
+          resetSlot(slot)
+        }
+        return
+      }
+
+      const desiredKey = makeTrackKey(targetReciter, surahData.surahNumber, index)
+      if (
+        slot.key === desiredKey &&
+        !slot.hasError &&
+        !slot.audio.error &&
+        slot.audio.getAttribute('src')
+      ) {
+        return
+      }
+
+      resetSlot(slot)
+      slot.key = desiredKey
+      slot.surahNumber = surahData.surahNumber
+      slot.ayahIndex = index
+      slot.globalAyahNumber = ayah.number
+      slot.ayahNumberInSurah = ayah.numberInSurah
+      slot.reciter = targetReciter
+      slot.fallbackAttempted = false
+      slot.hasError = false
+      slot.audio.preload = 'auto'
+
+      const onPreloadError = () => {
+        if (slot.key !== desiredKey || activeSlotRef.current === slot) return
+        if (!slot.audio.getAttribute('src')) return
+        if (!slot.fallbackAttempted) {
+          slot.fallbackAttempted = true
+          slot.audio.src = getAyahAudioFallbackUrl(
+            targetReciter,
+            ayah.number,
+            surahData.surahNumber,
+            ayah.numberInSurah
+          )
+          slot.audio.load()
+        } else {
+          slot.hasError = true
+        }
+      }
+
+      slot.preloadErrorHandler = onPreloadError
+      slot.audio.addEventListener('error', onPreloadError)
+      slot.audio.src = getAyahAudioUrl(targetReciter, ayah.number)
+      slot.audio.load()
+    },
+    [resetSlot]
+  )
+
+  const syncPreloadBuffers = useCallback(
+    (surahData: CachedSurah, currentIndex: number, targetReciter: ReciterId) => {
+      if (!stateRef.current.continuousMode) {
+        clearPreloadBuffers()
+        return
+      }
+      const { next, lookahead } = ensureSlots()
+      preloadIntoSlot(next, surahData, currentIndex + 1, targetReciter)
+      preloadIntoSlot(lookahead, surahData, currentIndex + 2, targetReciter)
+    },
+    [clearPreloadBuffers, ensureSlots, preloadIntoSlot]
+  )
+
+  const attachActiveListeners = useCallback(
+    (slot: AudioSlot) => {
+      detachActiveListeners()
+      const { audio } = slot
+
+      const onTimeUpdate = () => {
+        if (activeSlotRef.current !== slot) return
+        if (audio.duration && Number.isFinite(audio.duration)) {
+          setAudioProgress(Math.min(100, (audio.currentTime / audio.duration) * 100))
+        }
+      }
+      const onPlay = () => {
+        if (activeSlotRef.current !== slot) return
+        setIsPlaying(true)
+      }
+      const onPlaying = () => {
+        if (activeSlotRef.current !== slot) return
+        setIsLoading(false)
+        setIsPlaying(true)
+        const {
+          playingSurah: curSurah,
+          playingAyahIndex: curIdx,
+          reciter: curReciter,
+        } = stateRef.current
+        if (curSurah && curIdx !== null) {
+          syncPreloadBuffers(curSurah, curIdx, curReciter)
+        }
+      }
+      const onWaiting = () => {
+        if (activeSlotRef.current !== slot) return
+        if (!audio.paused) setIsLoading(true)
+      }
+      const onPause = () => {
+        if (activeSlotRef.current !== slot) return
+        // Avoid flickering paused state during intentional src swap or natural ended boundary
+        if (audio.getAttribute('src') && !audio.ended) {
+          setIsPlaying(false)
+          setIsLoading(false)
+        }
+      }
+      const onEnded = () => {
+        if (activeSlotRef.current !== slot) return
+        const {
+          playingSurah: curSurah,
+          playingAyahIndex: curIdx,
+          continuousMode: isContinuous,
+          repeatCount: curRepeat,
+          reciter: curReciter,
+        } = stateRef.current
+
+        if (curSurah && curIdx !== null && curRepeat > 1) {
+          const nextCount = repeatDoneRef.current + 1
+          if (nextCount < curRepeat) {
+            repeatDoneRef.current = nextCount
+            setRepeatDone(nextCount)
+            const reqId = ++requestIdRef.current
+            audio.currentTime = 0
+            audio.play().catch((err: unknown) => {
+              if (requestIdRef.current !== reqId || isAbortError(err)) return
+              setIsPlaying(false)
+            })
+            return
+          }
+          repeatDoneRef.current = 0
+          setRepeatDone(0)
+        }
+
+        if (isContinuous && curSurah && curIdx !== null) {
+          if (curIdx + 1 < curSurah.ayahs.length) {
+            playAyahAtIndexRef.current?.(curSurah, curIdx + 1, curReciter, true)
+            return
+          }
+        }
+
+        setIsLoading(false)
+        setIsPlaying(false)
+        setAudioProgress(100)
+      }
+      const onError = () => {
+        if (activeSlotRef.current !== slot) return
+        if (!audio.getAttribute('src')) return
+        const {
+          playingSurah: curSurah,
+          playingAyahIndex: curIdx,
+          reciter: curReciter,
+        } = stateRef.current
+        if (!slot.fallbackAttempted && curSurah && curIdx !== null) {
+          const ayah = curSurah.ayahs[curIdx]
+          if (ayah) {
+            slot.fallbackAttempted = true
+            const reqId = ++requestIdRef.current
+            audio.src = getAyahAudioFallbackUrl(
+              curReciter,
+              ayah.number,
+              curSurah.surahNumber,
+              ayah.numberInSurah
+            )
+            audio.load()
+            audio
+              .play()
+              .then(() => {
+                if (requestIdRef.current !== reqId) return
+                setIsLoading(false)
+                setIsPlaying(true)
+                syncPreloadBuffers(curSurah, curIdx, curReciter)
+              })
+              .catch((err: unknown) => {
+                if (requestIdRef.current !== reqId || isAbortError(err)) return
+                setIsLoading(false)
+                setIsPlaying(false)
+              })
+            return
+          }
+        }
+        slot.hasError = true
+        setIsLoading(false)
+        setIsPlaying(false)
+      }
+
+      audio.addEventListener('timeupdate', onTimeUpdate)
+      audio.addEventListener('play', onPlay)
+      audio.addEventListener('playing', onPlaying)
+      audio.addEventListener('waiting', onWaiting)
+      audio.addEventListener('pause', onPause)
+      audio.addEventListener('ended', onEnded)
+      audio.addEventListener('error', onError)
+
+      activeCleanupRef.current = () => {
+        audio.removeEventListener('timeupdate', onTimeUpdate)
+        audio.removeEventListener('play', onPlay)
+        audio.removeEventListener('playing', onPlaying)
+        audio.removeEventListener('waiting', onWaiting)
+        audio.removeEventListener('pause', onPause)
+        audio.removeEventListener('ended', onEnded)
+        audio.removeEventListener('error', onError)
+      }
+    },
+    [detachActiveListeners, syncPreloadBuffers]
+  )
 
   const playAyahAtIndex = useCallback(
     (
@@ -138,7 +435,6 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
 
       const targetReciter = reciterId ?? stateRef.current.reciter
       const reqId = ++requestIdRef.current
-      fallbackAttemptedRef.current = false
       shouldResumeWithNewReciterRef.current = false
 
       if (resetRepeat) {
@@ -146,68 +442,233 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
         setRepeatDone(0)
       }
 
-      // Immediately halt and clear any previous audio to prevent overlap
-      const audio = getOrCreateAudio()
-      hardResetAudioElement(audio)
+      // Sync refs immediately so back-to-back native audio events see the new position
+      stateRef.current.playingSurah = surahData
+      stateRef.current.playingAyahIndex = index
+      stateRef.current.reciter = targetReciter
 
       setPlayingSurah(surahData)
       setPlayingAyahIndex(index)
       setAudioProgress(0)
+
+      const slots = ensureSlots()
+      const desiredKey = makeTrackKey(targetReciter, surahData.surahNumber, index)
+      const isReusable = (slot: AudioSlot) =>
+        slot.key === desiredKey &&
+        !slot.hasError &&
+        !slot.audio.error &&
+        Boolean(slot.audio.getAttribute('src'))
+
+      const playWithFallback = (
+        slot: AudioSlot,
+        unlockedRecycleSlot: AudioSlot | null
+      ) => {
+        const startFallback = () => {
+          if (slot.fallbackAttempted) {
+            slot.hasError = true
+            setIsLoading(false)
+            setIsPlaying(false)
+            onNotify('تعذر تشغيل التلاوة الصوتية حالياً.', 'error')
+            return
+          }
+          slot.fallbackAttempted = true
+          const fallbackUrl = getAyahAudioFallbackUrl(
+            targetReciter,
+            ayah.number,
+            surahData.surahNumber,
+            ayah.numberInSurah
+          )
+          detachActiveListeners()
+          slot.audio.pause()
+          slot.audio.src = fallbackUrl
+          slot.audio.load()
+          attachActiveListeners(slot)
+          slot.audio
+            .play()
+            .then(() => {
+              if (requestIdRef.current !== reqId) return
+              setIsLoading(false)
+              setIsPlaying(true)
+              syncPreloadBuffers(surahData, index, targetReciter)
+            })
+            .catch((fallbackErr: unknown) => {
+              if (requestIdRef.current !== reqId || isAbortError(fallbackErr)) return
+              slot.hasError = true
+              setIsLoading(false)
+              setIsPlaying(false)
+              onNotify('تعذر تشغيل التلاوة الصوتية حالياً.', 'error')
+            })
+        }
+
+        const playPromise = slot.audio.play()
+        if (playPromise) {
+          playPromise
+            .then(() => {
+              if (requestIdRef.current !== reqId) return
+              setIsLoading(false)
+              setIsPlaying(true)
+              syncPreloadBuffers(surahData, index, targetReciter)
+            })
+            .catch((err: unknown) => {
+              if (requestIdRef.current !== reqId || isAbortError(err)) return
+              // On strict mobile autoplay policies, a newly swapped Audio element may be rejected
+              // inside onended; retry on the previously user-unlocked element (now warm in HTTP cache).
+              if (
+                isNotAllowedError(err) &&
+                unlockedRecycleSlot &&
+                unlockedRecycleSlot === lookaheadSlotRef.current &&
+                !unlockedRecycleSlot.audio.getAttribute('src')
+              ) {
+                const retryUrl =
+                  slot.audio.getAttribute('src') || getAyahAudioUrl(targetReciter, ayah.number)
+                const wasFallbackAttempted = slot.fallbackAttempted
+                resetSlot(slot)
+                activeSlotRef.current = unlockedRecycleSlot
+                lookaheadSlotRef.current = slot
+                unlockedRecycleSlot.key = desiredKey
+                unlockedRecycleSlot.surahNumber = surahData.surahNumber
+                unlockedRecycleSlot.ayahIndex = index
+                unlockedRecycleSlot.globalAyahNumber = ayah.number
+                unlockedRecycleSlot.ayahNumberInSurah = ayah.numberInSurah
+                unlockedRecycleSlot.reciter = targetReciter
+                unlockedRecycleSlot.fallbackAttempted = wasFallbackAttempted
+                unlockedRecycleSlot.hasError = false
+                unlockedRecycleSlot.audio.preload = 'auto'
+                unlockedRecycleSlot.audio.src = retryUrl
+                unlockedRecycleSlot.audio.load()
+                attachActiveListeners(unlockedRecycleSlot)
+                playWithFallback(unlockedRecycleSlot, null)
+                return
+              }
+              startFallback()
+            })
+        } else {
+          syncPreloadBuffers(surahData, index, targetReciter)
+        }
+      }
+
+      // Fast path 1: N+1 hit — zero-gap promotion from secondary preload buffer
+      if (isReusable(slots.next)) {
+        const oldActive = slots.active
+        const promoted = slots.next
+        const remaining = slots.lookahead
+
+        detachActiveListeners()
+        detachPreloadListener(promoted)
+
+        activeSlotRef.current = promoted
+        nextSlotRef.current = remaining
+        lookaheadSlotRef.current = oldActive
+
+        resetSlot(oldActive)
+
+        if (promoted.audio.currentTime !== 0) {
+          try {
+            promoted.audio.currentTime = 0
+          } catch {
+            // ignore if media not seekable yet
+          }
+        }
+
+        const isBuffered = promoted.audio.readyState >= 3
+        if (isBuffered) {
+          setIsLoading(false)
+          setIsPlaying(true)
+        } else {
+          setIsPlaying(false)
+          setIsLoading(true)
+        }
+
+        attachActiveListeners(promoted)
+        playWithFallback(promoted, oldActive)
+        return
+      }
+
+      // Fast path 2: N+2 hit (e.g. user jumped two ayahs ahead)
+      if (isReusable(slots.lookahead)) {
+        const oldActive = slots.active
+        const oldNext = slots.next
+        const promoted = slots.lookahead
+
+        detachActiveListeners()
+        detachPreloadListener(promoted)
+
+        activeSlotRef.current = promoted
+        nextSlotRef.current = oldActive
+        lookaheadSlotRef.current = oldNext
+
+        resetSlot(oldActive)
+        resetSlot(oldNext)
+
+        if (promoted.audio.currentTime !== 0) {
+          try {
+            promoted.audio.currentTime = 0
+          } catch {
+            // ignore if media not seekable yet
+          }
+        }
+
+        const isBuffered = promoted.audio.readyState >= 3
+        if (isBuffered) {
+          setIsLoading(false)
+          setIsPlaying(true)
+        } else {
+          setIsPlaying(false)
+          setIsLoading(true)
+        }
+
+        attachActiveListeners(promoted)
+        playWithFallback(promoted, oldActive)
+        return
+      }
+
+      // Cold start / reciter change / jump: release all old preload buffers and load fresh
+      clearPreloadBuffers()
+      resetSlot(slots.active)
+
+      slots.active.key = desiredKey
+      slots.active.surahNumber = surahData.surahNumber
+      slots.active.ayahIndex = index
+      slots.active.globalAyahNumber = ayah.number
+      slots.active.ayahNumberInSurah = ayah.numberInSurah
+      slots.active.reciter = targetReciter
+      slots.active.fallbackAttempted = false
+      slots.active.hasError = false
+      slots.active.audio.preload = 'auto'
+
       setIsPlaying(false)
       setIsLoading(true)
 
-      const primaryUrl = getAyahAudioUrl(targetReciter, ayah.number)
-      audio.src = primaryUrl
-      audio.load()
-
-      const playPromise = audio.play()
-      if (playPromise) {
-        playPromise
-          .then(() => {
-            if (requestIdRef.current !== reqId) return
-            setIsLoading(false)
-            setIsPlaying(true)
-          })
-          .catch(() => {
-            if (requestIdRef.current !== reqId) return
-            if (!fallbackAttemptedRef.current) {
-              fallbackAttemptedRef.current = true
-              const fallbackUrl = getAyahAudioFallbackUrl(targetReciter, ayah.number)
-              hardResetAudioElement(audio)
-              audio.src = fallbackUrl
-              audio.load()
-              audio
-                .play()
-                .then(() => {
-                  if (requestIdRef.current !== reqId) return
-                  setIsLoading(false)
-                  setIsPlaying(true)
-                })
-                .catch(() => {
-                  if (requestIdRef.current !== reqId) return
-                  setIsLoading(false)
-                  setIsPlaying(false)
-                  onNotify('تعذر تشغيل التلاوة الصوتية حالياً.', 'error')
-                })
-            } else {
-              setIsLoading(false)
-              setIsPlaying(false)
-            }
-          })
-      }
+      attachActiveListeners(slots.active)
+      slots.active.audio.src = getAyahAudioUrl(targetReciter, ayah.number)
+      slots.active.audio.load()
+      playWithFallback(slots.active, null)
     },
-    [getOrCreateAudio, hardResetAudioElement, onNotify]
+    [
+      attachActiveListeners,
+      clearPreloadBuffers,
+      detachActiveListeners,
+      detachPreloadListener,
+      ensureSlots,
+      onNotify,
+      resetSlot,
+      syncPreloadBuffers,
+    ]
   )
+
+  useEffect(() => {
+    playAyahAtIndexRef.current = playAyahAtIndex
+  }, [playAyahAtIndex])
 
   const togglePlayPause = useCallback(() => {
     const { playingSurah: curSurah, playingAyahIndex: curIdx, reciter: curReciter } = stateRef.current
     if (!curSurah || curIdx === null) return
 
-    const audio = getOrCreateAudio()
+    const { active } = ensureSlots()
     if (isPlaying || isLoading) {
       // Invalidate any pending play/fallback promise from starting after pause
       requestIdRef.current += 1
-      audio.pause()
+      active.audio.pause()
       setIsLoading(false)
       setIsPlaying(false)
       return
@@ -216,8 +677,9 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
     // If reciter changed while paused, or track ended / has no src, start fresh
     if (
       shouldResumeWithNewReciterRef.current ||
-      !audio.getAttribute('src') ||
-      audio.ended
+      !active.audio.getAttribute('src') ||
+      active.audio.ended ||
+      active.hasError
     ) {
       playAyahAtIndex(curSurah, curIdx, curReciter, false)
       return
@@ -225,32 +687,35 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
 
     const reqId = ++requestIdRef.current
     setIsLoading(true)
-    const playPromise = audio.play()
+    const playPromise = active.audio.play()
     if (playPromise) {
       playPromise
         .then(() => {
           if (requestIdRef.current !== reqId) return
           setIsLoading(false)
           setIsPlaying(true)
+          syncPreloadBuffers(curSurah, curIdx, curReciter)
         })
-        .catch(() => {
-          if (requestIdRef.current !== reqId) return
+        .catch((err: unknown) => {
+          if (requestIdRef.current !== reqId || isAbortError(err)) return
           setIsLoading(false)
           setIsPlaying(false)
           onNotify('تعذر استئناف التلاوة الصوتية.', 'error')
         })
     }
-  }, [getOrCreateAudio, isLoading, isPlaying, onNotify, playAyahAtIndex])
+  }, [ensureSlots, isLoading, isPlaying, onNotify, playAyahAtIndex, syncPreloadBuffers])
 
   const stopAndClose = useCallback(() => {
     requestIdRef.current += 1
-    fallbackAttemptedRef.current = false
     shouldResumeWithNewReciterRef.current = false
     repeatDoneRef.current = 0
 
-    if (audioRef.current) {
-      hardResetAudioElement(audioRef.current)
-    }
+    detachActiveListeners()
+    if (activeSlotRef.current) resetSlot(activeSlotRef.current)
+    clearPreloadBuffers()
+
+    stateRef.current.playingSurah = null
+    stateRef.current.playingAyahIndex = null
 
     setIsPlaying(false)
     setIsLoading(false)
@@ -258,7 +723,7 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
     setPlayingAyahIndex(null)
     setAudioProgress(0)
     setRepeatDone(0)
-  }, [hardResetAudioElement])
+  }, [clearPreloadBuffers, detachActiveListeners, resetSlot])
 
   const playPrevAyah = useCallback(() => {
     const { playingSurah: curSurah, playingAyahIndex: curIdx } = stateRef.current
@@ -275,22 +740,45 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
   const handleReciterChange = useCallback(
     (next: ReciterId) => {
       setReciter(next)
+      stateRef.current.reciter = next
       void setSettingValue(RECITER_KEY, next)
+      // Stop and release any preloaded buffers belonging to the previous reciter
+      clearPreloadBuffers()
+
       const { playingSurah: curSurah, playingAyahIndex: curIdx } = stateRef.current
       if (curSurah && curIdx !== null) {
-        if (isPlaying || isLoading) {
+        const activeEl = activeSlotRef.current?.audio
+        const activelyPlaying =
+          isPlaying ||
+          isLoading ||
+          Boolean(activeEl && activeEl.getAttribute('src') && !activeEl.paused && !activeEl.ended)
+        if (activelyPlaying) {
           playAyahAtIndex(curSurah, curIdx, next, false)
         } else {
           shouldResumeWithNewReciterRef.current = true
         }
       }
     },
-    [isLoading, isPlaying, playAyahAtIndex]
+    [clearPreloadBuffers, isLoading, isPlaying, playAyahAtIndex]
   )
 
   const toggleContinuousMode = useCallback(() => {
-    setContinuousMode((v) => !v)
-  }, [])
+    setContinuousMode((v) => {
+      const next = !v
+      stateRef.current.continuousMode = next
+      const {
+        playingSurah: curSurah,
+        playingAyahIndex: curIdx,
+        reciter: curReciter,
+      } = stateRef.current
+      if (next && curSurah && curIdx !== null) {
+        syncPreloadBuffers(curSurah, curIdx, curReciter)
+      } else if (!next) {
+        clearPreloadBuffers()
+      }
+      return next
+    })
+  }, [clearPreloadBuffers, syncPreloadBuffers])
 
   const cycleRepeatCount = useCallback(() => {
     setRepeatCount((prev) => {
@@ -308,122 +796,16 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
     })
   }, [onNotify])
 
-  // Wire up native audio events once on mount
+  // Initialize audio slots and clean up all buffers on unmount
   useEffect(() => {
-    const audio = getOrCreateAudio()
-
-    const onTimeUpdate = () => {
-      if (audio.duration && Number.isFinite(audio.duration)) {
-        setAudioProgress(Math.min(100, (audio.currentTime / audio.duration) * 100))
-      }
-    }
-    const onPlay = () => {
-      setIsPlaying(true)
-    }
-    const onPlaying = () => {
-      setIsLoading(false)
-      setIsPlaying(true)
-    }
-    const onWaiting = () => {
-      if (!audio.paused) setIsLoading(true)
-    }
-    const onPause = () => {
-      // Avoid flickering paused state during intentional src swap inside playAyahAtIndex
-      if (audio.getAttribute('src')) {
-        setIsPlaying(false)
-        setIsLoading(false)
-      }
-    }
-    const onEnded = () => {
-      const {
-        playingSurah: curSurah,
-        playingAyahIndex: curIdx,
-        continuousMode: isContinuous,
-        repeatCount: curRepeat,
-        reciter: curReciter,
-      } = stateRef.current
-
-      if (curSurah && curIdx !== null && curRepeat > 1) {
-        const nextCount = repeatDoneRef.current + 1
-        if (nextCount < curRepeat) {
-          repeatDoneRef.current = nextCount
-          setRepeatDone(nextCount)
-          const reqId = ++requestIdRef.current
-          audio.currentTime = 0
-          audio.play().catch(() => {
-            if (requestIdRef.current !== reqId) return
-            setIsPlaying(false)
-          })
-          return
-        }
-        repeatDoneRef.current = 0
-        setRepeatDone(0)
-      }
-
-      if (isContinuous && curSurah && curIdx !== null) {
-        if (curIdx + 1 < curSurah.ayahs.length) {
-          playAyahAtIndex(curSurah, curIdx + 1, curReciter, true)
-          return
-        }
-      }
-
-      setIsLoading(false)
-      setIsPlaying(false)
-      setAudioProgress(100)
-    }
-    const onError = () => {
-      if (!audio.getAttribute('src')) return
-      const {
-        playingSurah: curSurah,
-        playingAyahIndex: curIdx,
-        reciter: curReciter,
-      } = stateRef.current
-      if (!fallbackAttemptedRef.current && curSurah && curIdx !== null) {
-        const ayah = curSurah.ayahs[curIdx]
-        if (ayah) {
-          fallbackAttemptedRef.current = true
-          const reqId = ++requestIdRef.current
-          audio.src = getAyahAudioFallbackUrl(curReciter, ayah.number)
-          audio.load()
-          audio
-            .play()
-            .then(() => {
-              if (requestIdRef.current !== reqId) return
-              setIsLoading(false)
-              setIsPlaying(true)
-            })
-            .catch(() => {
-              if (requestIdRef.current !== reqId) return
-              setIsLoading(false)
-              setIsPlaying(false)
-            })
-          return
-        }
-      }
-      setIsLoading(false)
-      setIsPlaying(false)
-    }
-
-    audio.addEventListener('timeupdate', onTimeUpdate)
-    audio.addEventListener('play', onPlay)
-    audio.addEventListener('playing', onPlaying)
-    audio.addEventListener('waiting', onWaiting)
-    audio.addEventListener('pause', onPause)
-    audio.addEventListener('ended', onEnded)
-    audio.addEventListener('error', onError)
-
+    ensureSlots()
     return () => {
-      audio.removeEventListener('timeupdate', onTimeUpdate)
-      audio.removeEventListener('play', onPlay)
-      audio.removeEventListener('playing', onPlaying)
-      audio.removeEventListener('waiting', onWaiting)
-      audio.removeEventListener('pause', onPause)
-      audio.removeEventListener('ended', onEnded)
-      audio.removeEventListener('error', onError)
       requestIdRef.current += 1
-      hardResetAudioElement(audio)
+      detachActiveListeners()
+      if (activeSlotRef.current) resetSlot(activeSlotRef.current)
+      clearPreloadBuffers()
     }
-  }, [getOrCreateAudio, hardResetAudioElement, playAyahAtIndex])
+  }, [clearPreloadBuffers, detachActiveListeners, ensureSlots, resetSlot])
 
   const activePlayingAyah =
     playingSurah && playingAyahIndex !== null
@@ -595,7 +977,7 @@ export const QuranMiniAudioPlayer: React.FC<QuranMiniAudioPlayerProps> = ({
                   value={reciter}
                   onChange={(e) => handleReciterChange(e.target.value as ReciterId)}
                   aria-label="اختيار القارئ"
-                  className="bg-transparent text-[10.5px] sm:text-[11px] font-medium outline-none cursor-pointer truncate max-w-[140px] sm:max-w-[180px]"
+                  className="bg-transparent text-[10.5px] sm:text-[11px] font-medium outline-none cursor-pointer truncate max-w-[175px] sm:max-w-[240px]"
                   style={{ color: 'var(--accent-primary)' }}
                 >
                   {RECITERS.map((r) => (
@@ -607,7 +989,7 @@ export const QuranMiniAudioPlayer: React.FC<QuranMiniAudioPlayerProps> = ({
                         color: 'var(--text-primary)',
                       }}
                     >
-                      الشيخ {r.name}
+                      الشيخ {r.name} ({r.style})
                     </option>
                   ))}
                 </select>

@@ -12,6 +12,12 @@ import type { CachedSurah, QuranAyah, ReciterId, ReciterInfo, SurahSummary } fro
 const API_BASE = 'https://api.alquran.cloud/v1'
 const SURAH_LIST_KEY = 'quran-surah-list-v1'
 
+const EVERYAYAH_FOLDER_BY_RECITER: Record<ReciterId, string> = {
+  'ar.husary': 'Husary_128kbps',
+  'ar.minshawi': 'Minshawy_Murattal_128kbps',
+  'ar.alafasy': 'Alafasy_128kbps',
+}
+
 export const RECITERS: ReciterInfo[] = [
   { id: 'ar.husary', name: 'محمود خليل الحصري', shortName: 'الحصري', style: 'مرتّل' },
   { id: 'ar.minshawi', name: 'محمد صديق المنشاوي', shortName: 'المنشاوي', style: 'مرتّل' },
@@ -19,11 +25,23 @@ export const RECITERS: ReciterInfo[] = [
 ]
 
 export function getAyahAudioUrl(reciter: ReciterId, globalAyahNumber: number): string {
-  // Alafasy & Husary have 128kbps; Minshawi works reliably at 128kbps as well
+  // All three reciters (Husary, Minshawi Murattal, Alafasy) are available at 128kbps
   return `https://cdn.islamic.network/quran/audio/128/${reciter}/${globalAyahNumber}.mp3`
 }
 
-export function getAyahAudioFallbackUrl(reciter: ReciterId, globalAyahNumber: number): string {
+export function getAyahAudioFallbackUrl(
+  reciter: ReciterId,
+  globalAyahNumber: number,
+  surahNumber?: number,
+  ayahNumberInSurah?: number
+): string {
+  // EveryAyah 128kbps mirror is identical to Islamic Network 128kbps and avoids
+  // the HTTP 403 returned by cdn.islamic.network/quran/audio/64/ar.minshawi/*
+  if (surahNumber !== undefined && ayahNumberInSurah !== undefined) {
+    const surahPad = String(surahNumber).padStart(3, '0')
+    const ayahPad = String(ayahNumberInSurah).padStart(3, '0')
+    return `https://everyayah.com/data/${EVERYAYAH_FOLDER_BY_RECITER[reciter]}/${surahPad}${ayahPad}.mp3`
+  }
   return `https://cdn.islamic.network/quran/audio/64/${reciter}/${globalAyahNumber}.mp3`
 }
 
