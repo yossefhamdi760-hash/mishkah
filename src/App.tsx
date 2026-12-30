@@ -7,6 +7,7 @@ import { GlobalSearchModal } from './components/GlobalSearchModal'
 import { LunarHomeView } from './components/LunarHomeView'
 import { MobileBottomNav } from './components/MobileBottomNav'
 import { NotificationToggleButton } from './components/NotificationToggleButton'
+import { QuranAudioProvider, QuranMiniAudioPlayer } from './components/QuranAudioPlayer'
 import { SmartReminderBar } from './components/SmartReminderBar'
 import { SmartWelcomeScreen } from './components/SmartWelcomeScreen'
 import { ThemeSwitcher } from './components/ThemeSwitcher'
@@ -377,6 +378,7 @@ export function App() {
   )
 
   return (
+    <QuranAudioProvider onNotify={notify}>
     <div className="min-h-dvh relative">
       {/* Ambient Aura & Tactile Grain */}
       <div className="mishkah-ambient" />
@@ -749,6 +751,15 @@ export function App() {
         onCancel={() => setBookPendingDelete(null)}
       />
 
+      {/* Global Sticky Quran Mini Audio Player (persists across scroll & all sections) */}
+      {!welcomeOpen && (
+        <QuranMiniAudioPlayer
+          onJumpToAyah={(surahNumber, ayahNumber) =>
+            handleNavigateIntent({ section: 'quran', surahNumber, ayahNumber })
+          }
+        />
+      )}
+
       {/* Toasts */}
       <ToastContainer
         toasts={toasts}
@@ -764,6 +775,7 @@ export function App() {
         />
       )}
     </div>
+    </QuranAudioProvider>
   )
 }
 

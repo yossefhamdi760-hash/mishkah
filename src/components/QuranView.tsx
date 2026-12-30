@@ -20,16 +20,12 @@ import {
   PenLine,
   Play,
   Plus,
-  Repeat,
-  Repeat1,
   Search,
-  SkipBack,
-  SkipForward,
   SlidersHorizontal,
   Sparkles,
+  Square,
   Target,
   Trash2,
-  Volume2,
   WifiOff,
   X,
 } from 'lucide-react'
@@ -50,14 +46,12 @@ import {
   fetchAllSurahs,
   fetchSurahTafsirMuyassar,
   fetchSurahUthmani,
-  getAyahAudioFallbackUrl,
-  getAyahAudioUrl,
-  RECITERS,
   searchQuranVerses,
   stripLeadingBismillah,
   toArabicDigits,
   type QuranSearchHit,
 } from '../services/quranApi'
+import { useQuranAudio } from './QuranAudioPlayer'
 import type {
   AiLaunchPayload,
   CachedSurah,
@@ -65,7 +59,6 @@ import type {
   KhatmahPlan,
   QuranAyah,
   QuranBookmark,
-  ReciterId,
   StudioLaunchPayload,
   SurahSummary,
 } from '../types'
@@ -84,7 +77,6 @@ interface QuranViewProps {
 const LAST_SURAH_KEY = 'quran-last-surah'
 const LAST_STOP_KEY = 'mishkah_quran_last_stop_v1'
 const READING_LAYOUT_KEY = 'mishkah_quran_layout_v1'
-const RECITER_KEY = 'quran-reciter'
 const FONT_SIZE_KEY = 'quran-font-size'
 const MUSHAF_PREFS_KEY = 'mishkah_mushaf_prefs_v1'
 
@@ -337,19 +329,18 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [tafsirText, setTafsirText] = useState('')
   const [tafsirMapCache, setTafsirMapCache] = useState<Record<number, Record<number, string>>>({})
 
-  // Audio player state
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-  const [reciter, setReciter] = useState<ReciterId>('ar.alafasy')
-  const [playingSurah, setPlayingSurah] = useState<CachedSurah | null>(null)
-  const [playingAyahIndex, setPlayingAyahIndex] = useState<number | null>(null)
-  const [isPlaying, setIsPlaying] = useState(false)
-  const [continuousMode, setContinuousMode] = useState(true)
-  const [repeatCount, setRepeatCount] = useState<1 | 3 | 5 | 10>(1)
-  const [repeatDone, setRepeatDone] = useState(0)
-  const repeatDoneRef = useRef(0)
-  const [audioProgress, setAudioProgress] = useState(0)
+  // Global Quran audio player context (persists across scroll & section changes)
+  const {
+    playingSurah,
+    activePlayingGlobal,
+    isPlaying,
+    isLoading: audioLoading,
+    hasActiveTrack,
+    playAyahAtIndex,
+    togglePlayPause,
+    stopAndClose,
+  } = useQuranAudio()
   const [copiedId, setCopiedId] = useState<number | null>(null)
-  const fallbackAttemptedRef = useRef(false)
 
   // Smart Khatmah Planner state
   const [khatmahPlan, setKhatmahPlan] = useState<KhatmahPlan | null>(null)
@@ -368,16 +359,14 @@ export const QuranView: React.FC<QuranViewProps> = ({
       fetchAllSurahs(),
       getCachedSurahNumbers(),
       getAllQuranBookmarks(),
-      getSettingValue<ReciterId>(RECITER_KEY, 'ar.alafasy'),
       getSettingValue<number>(FONT_SIZE_KEY, 28),
       getKhatmahPlan(),
     ])
-      .then(([list, cachedNums, bms, savedReciter, savedSize, plan]) => {
+      .then(([list, cachedNums, bms, savedSize, plan]) => {
         if (!active) return
         setSurahs(list)
         setCachedSet(new Set(cachedNums))
         setBookmarks(bms)
-        setReciter(savedReciter)
         setFontSize(savedSize)
         setKhatmahPlan(plan)
         if (plan) setKhatmahDaysInput(plan.targetDays)
@@ -466,126 +455,19 @@ export const QuranView: React.FC<QuranViewProps> = ({
     [onNotify]
   )
 
-  // Audio playback helper
-  const playAyahAtIndex = useCallback(
-    (surahData: CachedSurah, index: number, reciterId: ReciterId = reciter, resetRepeat = true) => {
-      const ayah = surahData.ayahs[index]
-      if (!ayah) return
-      fallbackAttemptedRef.current = false
-      if (resetRepeat) {
-        repeatDoneRef.current = 0
-        setRepeatDone(0)
+  // Helper for toggling a specific ayah (pause if same & playing, stop prev & start if different)
+  const handleAyahPlayClick = useCallback(
+    (surahData: CachedSurah, index: number) => {
+      const targetAyah = surahData.ayahs[index]
+      if (!targetAyah) return
+      if (activePlayingGlobal === targetAyah.number) {
+        togglePlayPause()
+      } else {
+        playAyahAtIndex(surahData, index)
       }
-      setPlayingSurah(surahData)
-      setPlayingAyahIndex(index)
-      setAudioProgress(0)
-
-      if (!audioRef.current) {
-        audioRef.current = new Audio()
-      }
-      const audio = audioRef.current
-      audio.src = getAyahAudioUrl(reciterId, ayah.number)
-      audio
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => {
-          if (!fallbackAttemptedRef.current) {
-            fallbackAttemptedRef.current = true
-            audio.src = getAyahAudioFallbackUrl(reciterId, ayah.number)
-            audio.play().then(() => setIsPlaying(true)).catch(() => {
-              setIsPlaying(false)
-              onNotify('تعذر تشغيل التلاوة الصوتية حالياً.', 'error')
-            })
-          }
-        })
     },
-    [reciter, onNotify]
+    [activePlayingGlobal, playAyahAtIndex, togglePlayPause]
   )
-
-  // Attach audio events
-  useEffect(() => {
-    const audio = audioRef.current ?? new Audio()
-    audioRef.current = audio
-
-    const onTimeUpdate = () => {
-      if (audio.duration && Number.isFinite(audio.duration)) {
-        setAudioProgress((audio.currentTime / audio.duration) * 100)
-      }
-    }
-    const onEnded = () => {
-      // Handle Ayah memorization repeat (3x / 5x / 10x)
-      if (playingSurah && playingAyahIndex !== null && repeatCount > 1) {
-        const nextCount = repeatDoneRef.current + 1
-        if (nextCount < repeatCount) {
-          repeatDoneRef.current = nextCount
-          setRepeatDone(nextCount)
-          audio.currentTime = 0
-          void audio.play().catch(() => setIsPlaying(false))
-          return
-        }
-        repeatDoneRef.current = 0
-        setRepeatDone(0)
-      }
-      if (continuousMode && playingSurah && playingAyahIndex !== null) {
-        if (playingAyahIndex + 1 < playingSurah.ayahs.length) {
-          playAyahAtIndex(playingSurah, playingAyahIndex + 1, reciter, true)
-          return
-        }
-      }
-      setIsPlaying(false)
-      setAudioProgress(100)
-    }
-    const onError = () => {
-      if (!fallbackAttemptedRef.current && playingSurah && playingAyahIndex !== null) {
-        fallbackAttemptedRef.current = true
-        const ayah = playingSurah.ayahs[playingAyahIndex]
-        if (ayah) {
-          audio.src = getAyahAudioFallbackUrl(reciter, ayah.number)
-          void audio.play().catch(() => setIsPlaying(false))
-          return
-        }
-      }
-      setIsPlaying(false)
-    }
-
-    audio.addEventListener('timeupdate', onTimeUpdate)
-    audio.addEventListener('ended', onEnded)
-    audio.addEventListener('error', onError)
-    return () => {
-      audio.removeEventListener('timeupdate', onTimeUpdate)
-      audio.removeEventListener('ended', onEnded)
-      audio.removeEventListener('error', onError)
-    }
-  }, [continuousMode, repeatCount, playingSurah, playingAyahIndex, playAyahAtIndex, reciter])
-
-  // Stop audio on unmount
-  useEffect(() => {
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause()
-        audioRef.current.src = ''
-      }
-    }
-  }, [])
-
-  const togglePlayPause = () => {
-    const audio = audioRef.current
-    if (!audio || playingAyahIndex === null || !playingSurah) return
-    if (isPlaying) {
-      audio.pause()
-      setIsPlaying(false)
-    } else {
-      audio.play().then(() => setIsPlaying(true)).catch(() => undefined)
-    }
-  }
-
-  const handleReciterChange = (next: ReciterId) => {
-    setReciter(next)
-    void setSettingValue(RECITER_KEY, next)
-    if (playingSurah && playingAyahIndex !== null && isPlaying) {
-      playAyahAtIndex(playingSurah, playingAyahIndex, next)
-    }
-  }
 
   const openTafsirForAyah = async (ayah: QuranAyah) => {
     if (!activeSurah) return
@@ -845,15 +727,14 @@ export const QuranView: React.FC<QuranViewProps> = ({
     return { allah, custom }
   }, [activeSurah, mushafPrefs.colorAllah, mushafPrefs.customWord])
 
-  const activePlayingGlobal =
-    playingSurah && playingAyahIndex !== null
-      ? playingSurah.ayahs[playingAyahIndex]?.number
-      : null
-
   return (
     <div
-      className="space-y-6 md:pb-24 animate-fade-in-up"
-      style={{ paddingBottom: 'calc(9.5rem + env(safe-area-inset-bottom, 0px))' }}
+      className="space-y-6 md:pb-28 animate-fade-in-up"
+      style={{
+        paddingBottom: hasActiveTrack
+          ? 'calc(15.5rem + env(safe-area-inset-bottom, 0px))'
+          : 'calc(9.5rem + env(safe-area-inset-bottom, 0px))',
+      }}
     >
       {/* =========================================================
           SURAH INDEX VIEW
@@ -1397,19 +1278,58 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 </button>
               )}
 
-              {/* Play Full Surah */}
-              <button
-                type="button"
-                onClick={() => playAyahAtIndex(activeSurah, 0)}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer hover:brightness-110"
-                style={{
-                  backgroundColor: 'var(--accent-primary)',
-                  color: 'var(--accent-primary-ink)',
-                }}
-              >
-                <Headphones className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">تلاوة السورة</span>
-              </button>
+              {/* Play / Pause / Stop Full Surah */}
+              {playingSurah?.surahNumber === activeSurah.surahNumber ? (
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={togglePlayPause}
+                    className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer hover:brightness-110 transition-all"
+                    style={{
+                      backgroundColor: isPlaying ? 'var(--accent-primary)' : 'var(--accent-secondary)',
+                      color: isPlaying ? 'var(--accent-primary-ink)' : '#FFFFFF',
+                    }}
+                    aria-label={isPlaying ? 'إيقاف مؤقت للتلاوة' : 'متابعة التلاوة'}
+                  >
+                    {audioLoading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : isPlaying ? (
+                      <Pause className="w-3.5 h-3.5 fill-current" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                    )}
+                    <span>{isPlaying ? 'إيقاف مؤقت' : 'متابعة'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={stopAndClose}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer hover:brightness-110 transition-all"
+                    style={{
+                      backgroundColor: 'var(--badge-danger-bg)',
+                      color: 'var(--badge-danger-ink)',
+                      border: '1px solid var(--badge-danger-border)',
+                    }}
+                    aria-label="إيقاف التلاوة وإغلاق المشغّل"
+                    title="إيقاف كامل وإغلاق المشغّل"
+                  >
+                    <Square className="w-3 h-3 fill-current" />
+                    <span className="hidden sm:inline">إيقاف</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => playAyahAtIndex(activeSurah, 0)}
+                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer hover:brightness-110"
+                  style={{
+                    backgroundColor: 'var(--accent-primary)',
+                    color: 'var(--accent-primary-ink)',
+                  }}
+                >
+                  <Headphones className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">تلاوة السورة</span>
+                </button>
+              )}
 
               {/* 3-Mode Layout Switcher: Book / Continuous / List */}
               <div
@@ -2072,8 +1992,12 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
               {/* Mobile Fixed Thumb-Friendly Page Turn Bar (never touches Quranic text!) */}
               <div
-                className={`md:hidden fixed inset-x-3 z-30 flex items-center justify-between gap-2 px-2.5 py-2 rounded-2xl surface-glass ${
-                  immersiveMode ? 'bottom-4' : 'bottom-[calc(4.85rem+env(safe-area-inset-bottom))]'
+                className={`md:hidden fixed inset-x-3 z-30 flex items-center justify-between gap-2 px-2.5 py-2 rounded-2xl surface-glass transition-all duration-200 ${
+                  hasActiveTrack
+                    ? 'bottom-[calc(12.35rem+env(safe-area-inset-bottom,0px))]'
+                    : immersiveMode
+                      ? 'bottom-4'
+                      : 'bottom-[calc(4.85rem+env(safe-area-inset-bottom,0px))]'
                 }`}
                 style={{
                   border: '1px solid var(--border-strong)',
@@ -2247,13 +2171,27 @@ export const QuranView: React.FC<QuranViewProps> = ({
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
-                                playAyahAtIndex(activeSurah, idx)
+                                handleAyahPlayClick(activeSurah, idx)
                               }}
-                              className="p-1.5 rounded-full hover:opacity-80 cursor-pointer"
-                              style={{ color: isPlayingThis ? 'var(--accent-secondary)' : activeMushafTheme.accent }}
-                              aria-label="تشغيل الآية"
+                              className="p-2 rounded-full hover:brightness-110 cursor-pointer transition-colors"
+                              style={{
+                                backgroundColor: isPlayingThis
+                                  ? 'var(--accent-secondary-soft)'
+                                  : activePlayingGlobal === ayah.number
+                                    ? 'var(--accent-primary-soft)'
+                                    : 'transparent',
+                                color: isPlayingThis
+                                  ? 'var(--accent-secondary)'
+                                  : activeMushafTheme.accent,
+                              }}
+                              aria-label={isPlayingThis ? 'إيقاف مؤقت للآية' : 'تشغيل الآية'}
+                              title={isPlayingThis ? 'إيقاف مؤقت' : 'تشغيل الآية'}
                             >
-                              <Volume2 className="w-3.5 h-3.5" />
+                              {isPlayingThis ? (
+                                <Pause className="w-3.5 h-3.5 fill-current" />
+                              ) : (
+                                <Play className="w-3.5 h-3.5 fill-current" />
+                              )}
                             </button>
                           </div>
                         </div>
@@ -2298,9 +2236,12 @@ export const QuranView: React.FC<QuranViewProps> = ({
          ========================================================= */}
       {selectedAyah && activeSurah && (
         <div
-          className="fixed left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl surface-glass rounded-2xl p-3 animate-slide-up"
+          className={`fixed left-1/2 -translate-x-1/2 z-[46] w-[calc(100%-1.5rem)] max-w-2xl surface-glass rounded-2xl p-3 animate-slide-up transition-all ${
+            hasActiveTrack
+              ? 'bottom-[calc(12.2rem+env(safe-area-inset-bottom,0px))] md:bottom-[5.75rem]'
+              : 'bottom-[calc(4.9rem+env(safe-area-inset-bottom,0px))] md:bottom-5'
+          }`}
           style={{
-            bottom: playingSurah ? '5.4rem' : '4.8rem',
             boxShadow: 'var(--shadow-float)',
             border: '1px solid rgba(212, 175, 55, 0.32)',
           }}
@@ -2328,18 +2269,48 @@ export const QuranView: React.FC<QuranViewProps> = ({
               <BookOpen className="w-3.5 h-3.5" />
               <span>التفسير الميسّر</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                const idx = activeSurah.ayahs.findIndex((a) => a.number === selectedAyah.number)
-                if (idx >= 0) playAyahAtIndex(activeSurah, idx)
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer hover:brightness-110"
-              style={{ backgroundColor: 'var(--accent-secondary-soft)', color: 'var(--accent-secondary)', border: '1px solid rgba(59,163,133,0.38)' }}
-            >
-              <Play className="w-3.5 h-3.5" />
-              <span>استماع</span>
-            </button>
+            {activePlayingGlobal === selectedAyah.number ? (
+              <>
+                <button
+                  type="button"
+                  onClick={togglePlayPause}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer hover:brightness-110"
+                  style={{
+                    backgroundColor: isPlaying ? 'var(--accent-primary)' : 'var(--accent-secondary)',
+                    color: isPlaying ? 'var(--accent-primary-ink)' : '#FFFFFF',
+                  }}
+                >
+                  {isPlaying ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                  <span>{isPlaying ? 'إيقاف مؤقت' : 'متابعة'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={stopAndClose}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer hover:brightness-110"
+                  style={{
+                    backgroundColor: 'var(--badge-danger-bg)',
+                    color: 'var(--badge-danger-ink)',
+                    border: '1px solid var(--badge-danger-border)',
+                  }}
+                >
+                  <Square className="w-3 h-3 fill-current" />
+                  <span>إيقاف</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  const idx = activeSurah.ayahs.findIndex((a) => a.number === selectedAyah.number)
+                  if (idx >= 0) playAyahAtIndex(activeSurah, idx)
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer hover:brightness-110"
+                style={{ backgroundColor: 'var(--accent-secondary-soft)', color: 'var(--accent-secondary)', border: '1px solid rgba(59,163,133,0.38)' }}
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>استماع</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void toggleBookmark(selectedAyah)}
@@ -2539,132 +2510,6 @@ export const QuranView: React.FC<QuranViewProps> = ({
         </div>
       )}
 
-      {/* =========================================================
-          Fixed Bottom Quran Audio Player Bar
-         ========================================================= */}
-      {playingSurah && playingAyahIndex !== null && (
-        <div
-          className="fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-3 right-3 md:right-[280px] z-35 max-w-4xl mx-auto surface-glass rounded-2xl overflow-hidden"
-          style={{
-            boxShadow: 'var(--shadow-float)',
-            border: '1px solid var(--border-strong)',
-          }}
-        >
-          {/* Thin top progress line */}
-          <div className="h-[2px] w-full" style={{ backgroundColor: 'var(--track-subtle)' }}>
-            <div
-              className="h-full transition-all duration-150"
-              style={{ width: `${audioProgress}%`, backgroundColor: 'var(--accent-primary)' }}
-            />
-          </div>
-          <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}>
-                <Volume2 className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-                  {playingSurah.meta.name} · آية {toArabicDigits(playingSurah.ayahs[playingAyahIndex]?.numberInSurah || 1)}
-                  {repeatCount > 1 && (
-                    <span className="mr-1.5 text-[10px] font-bold" style={{ color: 'var(--accent-secondary)' }}>
-                      (تكرار {repeatDone + 1}/{repeatCount})
-                    </span>
-                  )}
-                </div>
-                <select
-                  value={reciter}
-                  onChange={(e) => handleReciterChange(e.target.value as ReciterId)}
-                  className="bg-transparent text-[11px] outline-none cursor-pointer"
-                  style={{ color: 'var(--accent-primary)' }}
-                >
-                  {RECITERS.map((r) => (
-                    <option key={r.id} value={r.id} style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}>
-                      الشيخ {r.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {/* Ayah Memorization Repeat Cycle Button (1x -> 3x -> 5x -> 10x) */}
-              <button
-                type="button"
-                onClick={() => {
-                  const seq: Array<1 | 3 | 5 | 10> = [1, 3, 5, 10]
-                  const next = seq[(seq.indexOf(repeatCount) + 1) % seq.length]
-                  setRepeatCount(next)
-                  repeatDoneRef.current = 0
-                  setRepeatDone(0)
-                  onNotify(next === 1 ? 'أُوقف تكرار الآية' : `سيتم تكرار كل آية ${next} مرات للحفظ`, 'info')
-                }}
-                title="تكرار الآية للحفظ (3 / 5 / 10 مرات)"
-                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer transition-colors"
-                style={{
-                  color: repeatCount > 1 ? 'var(--accent-primary)' : 'var(--text-muted)',
-                  backgroundColor: repeatCount > 1 ? 'var(--accent-primary-soft)' : 'transparent',
-                  border: repeatCount > 1 ? '1px solid var(--border-strong)' : '1px solid transparent',
-                }}
-              >
-                <Repeat1 className="w-3.5 h-3.5" />
-                <span>{repeatCount}×</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setContinuousMode((v) => !v)}
-                title="متابعة السورة تلقائياً"
-                className="p-2 rounded-xl cursor-pointer transition-colors"
-                style={{
-                  color: continuousMode ? 'var(--accent-secondary)' : 'var(--text-muted)',
-                  backgroundColor: continuousMode ? 'var(--accent-secondary-soft)' : 'transparent',
-                }}
-              >
-                <Repeat className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled={playingAyahIndex <= 0}
-                onClick={() => playAyahAtIndex(playingSurah, playingAyahIndex - 1)}
-                className="p-2 rounded-xl cursor-pointer disabled:opacity-30"
-                aria-label="الآية السابقة"
-              >
-                <SkipForward className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={togglePlayPause}
-                className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-transform active:scale-95"
-                style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-primary-ink)' }}
-                aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
-              >
-                {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 mr-0.5" />}
-              </button>
-              <button
-                type="button"
-                disabled={playingAyahIndex >= playingSurah.ayahs.length - 1}
-                onClick={() => playAyahAtIndex(playingSurah, playingAyahIndex + 1)}
-                className="p-2 rounded-xl cursor-pointer disabled:opacity-30"
-                aria-label="الآية التالية"
-              >
-                <SkipBack className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  audioRef.current?.pause()
-                  setIsPlaying(false)
-                  setPlayingSurah(null)
-                  setPlayingAyahIndex(null)
-                }}
-                className="p-2 rounded-xl cursor-pointer opacity-60 hover:opacity-100"
-                aria-label="إغلاق المشغل"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
