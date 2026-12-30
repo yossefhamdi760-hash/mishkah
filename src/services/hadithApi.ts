@@ -163,31 +163,40 @@ function mapGraderNameArabic(name?: string): string | undefined {
 function mapGradeArabic(rawGrade: string): string | undefined {
   const g = rawGrade.trim()
   if (!g) return undefined
-  // Check compound grades BEFORE single tokens so "Hasan Sahih" is never flattened to "Sahih"
+  // Check negative/weak grades and compound grades BEFORE single tokens
+  // so nuanced or weak rulings are never flattened to bare "صحيح".
+  if (/not\s+sahih|non[\s-]+sahih|unauthentic|fabricated|mawdu|batil/i.test(g)) return 'موضوع'
+  if (/da'?if\s+jiddan|very\s+weak/i.test(g)) return 'ضعيف جداً'
+  if (/da'?if|weak/i.test(g)) return 'ضعيف'
+  if (/munkar/i.test(g)) return 'منكر'
+  if (/shadh|shadhdh/i.test(g)) return 'شاذ'
+  if (/mudtarib/i.test(g)) return 'مضطرب'
+  if (/mursal/i.test(g)) return 'مرسل'
+  if (/munqati/i.test(g)) return 'منقطع'
   if (/hasan\s+sahih\s+gharib/i.test(g)) return 'حسن صحيح غريب'
   if (/hasan\s+sahih/i.test(g)) return 'حسن صحيح'
   if (/sahih\s+gharib/i.test(g)) return 'صحيح غريب'
   if (/hasan\s+gharib/i.test(g)) return 'حسن غريب'
-  if (/da'?if\s+jiddan/i.test(g)) return 'ضعيف جداً'
-  if (/da'?if|weak/i.test(g)) return 'ضعيف'
-  if (/mawdu|fabricat/i.test(g)) return 'موضوع'
-  if (/munkar/i.test(g)) return 'منكر'
-  if (/sahih/i.test(g)) return 'صحيح'
-  if (/hasan/i.test(g)) return 'حسن'
+  if (/sahih\s+lighairihi|sahih\s+li\s*ghairihi/i.test(g)) return 'صحيح لغيره'
+  if (/hasan\s+lighairihi|hasan\s+li\s*ghairihi/i.test(g)) return 'حسن لغيره'
+  if (/^sahih(\s+isnad|\s+by|\s*$|\s+-\s*)/i.test(g)) return 'صحيح'
+  if (/^hasan(\s+isnad|\s+by|\s*$|\s+-\s*)/i.test(g)) return 'حسن'
   if (/gharib/i.test(g)) return 'غريب'
   if (/mutawatir/i.test(g)) return 'متواتر'
-  return g.length <= 24 ? g : undefined
+  return undefined
 }
 
 function pickBestGrade(grades?: Array<{ name?: string; grade?: string }>): string | undefined {
   if (!grades || grades.length === 0) return undefined
-  const preferred = grades.find((g) => g.name && /albani|zubair|arnaut|arnaout/i.test(g.name) && g.grade)
-  const chosen = preferred ?? grades.find((g) => g.grade)
-  if (!chosen?.grade) return undefined
-  const label = mapGradeArabic(chosen.grade)
-  if (!label) return undefined
+  // Only return a grade when BOTH a recognized scholar/source name AND a valid grade are documented
+  const attributed = grades.filter((g) => g.grade && mapGraderNameArabic(g.name) && mapGradeArabic(g.grade))
+  if (attributed.length === 0) return undefined
+  const preferred = attributed.find((g) => g.name && /albani|zubair|arnaut|arnaout/i.test(g.name))
+  const chosen = preferred ?? attributed[0]
   const grader = mapGraderNameArabic(chosen.name)
-  return grader ? `حكم ${grader}: ${label}` : `حكم مرفق: ${label}`
+  const label = mapGradeArabic(chosen.grade!)
+  if (!grader || !label) return undefined
+  return `حكم ${grader}: ${label}`
 }
 
 export async function getCachedSixBookIds(): Promise<SixBookId[]> {

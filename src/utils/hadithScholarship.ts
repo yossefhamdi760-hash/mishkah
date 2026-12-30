@@ -150,8 +150,8 @@ export function extractCompilerRulingFromText(bookId: SixBookId, rawText: string
   }
 
   if (bookId === 'ibnmajah') {
-    const m = clean.match(/هذا حديث (غريب|منكر|ضعيف|صحيح|حسن)/)
-    if (m && clean.indexOf(m[0]) > clean.length * 0.65) {
+    const m = clean.match(/(?:قال [أا]بو الحسن|قال السندي|تعليق)[^\n\.]{0,40}هذا حديث (غريب|منكر|ضعيف|صحيح|حسن)/)
+    if (m && clean.indexOf(m[0]) > clean.length * 0.5) {
       return `تعليق في السنن: حديث ${m[1].trim()}`
     }
     return undefined
@@ -178,7 +178,7 @@ export interface HadithScholarlyStatus {
 
 function resolveToneForRuling(label: string): HadithRulingTone {
   const norm = stripDiacritics(label)
-  if (/ضعيف|منكر|موضوع|مضطرب|اضطراب|ليس اسناده|ليس إسناده|مرسل|منقطع/.test(norm)) {
+  if (/غير صحيح|لا يصح|ضعيف|منكر|موضوع|مضطرب|اضطراب|ليس اسناده|ليس إسناده|مرسل|منقطع|معلق|شاذ/.test(norm)) {
     return 'graded_caution'
   }
   if (/صحيح/.test(norm) && !/غريب/.test(norm)) {
@@ -194,12 +194,28 @@ function resolveToneForRuling(label: string): HadithRulingTone {
 }
 
 /**
+ * Only accepts an explicit grade string for the Four Sunan when it carries
+ * a documented scholar/compiler attribution (never bare "صحيح" or vague
+ * unattributed labels).
+ */
+const ATTRIBUTED_SUNAN_GRADE_RE = /^(?:قول الترمذي|قول أبي داود|قول النسائي|تعليق في السنن|حكم الألباني|حكم الأرنؤوط|حكم الزبير علي زئي|حكم ابن حجر|حكم دار السلام|حكم أبو داود|حكم أبي داود|حكم الترمذي)\s*:\s*\S+/
+
+function isDocumentedSunanRuling(grade?: string): boolean {
+  if (!grade) return false
+  const trimmed = grade.trim()
+  if (!trimmed) return false
+  return ATTRIBUTED_SUNAN_GRADE_RE.test(trimmed)
+}
+
+/**
  * Classifies any hadith from the Six Books according to strict scholarly ethics:
- * - Sahih al-Bukhari & Sahih Muslim: clearly badged as «من الصحيحين (صحيح)».
- * - Four Sunan WITH an explicit ruling (from API `grades` or compiler's statement):
+ * - Sahih al-Bukhari & Sahih Muslim: clearly badged as «من الصحيحين · صحيح».
+ * - Four Sunan WITH an explicit, documented ruling (attributed scholar grade
+ *   from API `grades` or explicit compiler statement in the Arabic text):
  *   displays the attributed ruling clearly without conflating it with the Sahihayn.
- * - Four Sunan WITHOUT an explicit ruling:
- *   NEVER describes it as sahih — displays «حديث مُسند — يُراجع حكمه» with a calm scholarly note.
+ * - Four Sunan WITHOUT an explicit, documented ruling:
+ *   NEVER describes it as sahih — displays strictly «حديث مُسند — يُراجع حكمه»
+ *   with a clear methodological note.
  */
 export function classifyHadithStatus(
   bookId: SixBookId,
@@ -229,20 +245,12 @@ export function classifyHadithStatus(
 
   const trimmedExplicit = explicitGrade?.trim()
   const compilerRuling = text ? extractCompilerRulingFromText(bookId, text) : undefined
-  const isBareLegacyGrade =
-    Boolean(trimmedExplicit) &&
-    !trimmedExplicit!.includes(':') &&
-    trimmedExplicit!.length <= 16 &&
-    /^(صحيح|حسن|حسن صحيح|ضعيف|موضوع)$/.test(trimmedExplicit!)
 
-  const resolvedRuling =
-    trimmedExplicit && !isBareLegacyGrade
-      ? trimmedExplicit
-      : compilerRuling
-        ? compilerRuling
-        : trimmedExplicit
-          ? `حكم مرفق من المصدر: ${trimmedExplicit}`
-          : undefined
+  const resolvedRuling = isDocumentedSunanRuling(trimmedExplicit)
+    ? trimmedExplicit
+    : compilerRuling && isDocumentedSunanRuling(compilerRuling)
+      ? compilerRuling
+      : undefined
 
   if (resolvedRuling) {
     const tone = resolveToneForRuling(resolvedRuling)
@@ -316,40 +324,4 @@ export function classifyHadithStatus(
       border: 'var(--border-strong)',
     },
   }
-}
-
-export interface CorrectionContextPayload {
-  kind: 'hadith' | 'narrator' | 'book' | 'general'
-  title: string
-  reference?: string
-  excerpt?: string
-}
-
-export const MISHKAH_GITHUB_ISSUES_URL = 'https://github.com/yossefhamdi760-hash/mishkah/issues/new'
-
-export function buildCorrectionIssueUrl(
-  ctx: CorrectionContextPayload | null,
-  category: string,
-  note: string
-): string {
-  const titleParts = ['[تصحيح علمي]', category]
-  if (ctx?.title) titleParts.push(ctx.title)
-  const issueTitle = titleParts.join(' — ')
-  const lines = [
-    '### نوع الملاحظة',
-    category,
-    '',
-    ...(ctx?.reference ? ['### المرجع / الموضع', ctx.reference, ''] : []),
-    ...(ctx?.excerpt ? ['### النص المعروض', `> ${ctx.excerpt.slice(0, 320)}`, ''] : []),
-    '### تفاصيل التصحيح المقترح والمصدر المعتمد',
-    note.trim() || '(يُرجى كتابة التصحيح المقترح مع ذكر المصدر أو رابط التخريج)',
-    '',
-    '---',
-    '_بلاغ مرسل من شبكة الأحاديث والرواة في منصة مِشكاة | Mishkah_',
-  ]
-  const params = new URLSearchParams({
-    title: issueTitle,
-    body: lines.join('\n'),
-  })
-  return `${MISHKAH_GITHUB_ISSUES_URL}?${params.toString()}`
 }

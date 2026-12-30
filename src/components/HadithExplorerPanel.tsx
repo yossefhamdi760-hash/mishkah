@@ -8,7 +8,6 @@ import {
   Copy,
   Download,
   Loader2,
-  MessageSquarePlus,
   RefreshCw,
   Scale,
   Search,
@@ -35,7 +34,6 @@ import {
   SAHIHAYN_METHOD_NOTE,
   SUNAN_REVIEW_NOTE,
   type BookCollectionScope,
-  type CorrectionContextPayload,
 } from '../utils/hadithScholarship'
 
 interface HadithExplorerPanelProps {
@@ -47,7 +45,6 @@ interface HadithExplorerPanelProps {
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void
   onBookLoaded?: (bookId: SixBookId, totalCount: number) => void
   onOpenMethodology?: () => void
-  onSuggestCorrection?: (ctx: CorrectionContextPayload) => void
 }
 
 const PAGE_STEP = 25
@@ -61,7 +58,6 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
   onNotify,
   onBookLoaded,
   onOpenMethodology,
-  onSuggestCorrection,
 }) => {
   const [collectionScope, setCollectionScope] = useState<BookCollectionScope>(initialCollectionScope)
   const [activeBookId, setActiveBookId] = useState<SixBookId>(() =>
@@ -715,29 +711,6 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                           <Bot className="w-3.5 h-3.5" />
                           <span>اسأل المُعين</span>
                         </button>
-                        {onSuggestCorrection && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onSuggestCorrection({
-                                kind: 'hadith',
-                                title: `${activeSource.shortName} · حديث رقم ${entry.num}`,
-                                reference: `${activeSource.arabicName} — رقم ${entry.num}${sectionTitle ? ` (${sectionTitle})` : ''}`,
-                                excerpt: entry.text.slice(0, 260),
-                              })
-                            }
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium cursor-pointer"
-                            style={{
-                              backgroundColor: 'var(--bg-sunken)',
-                              color: 'var(--text-muted)',
-                              border: '1px solid var(--border-subtle)',
-                            }}
-                            title="اقتراح تصحيح لهذا الحديث"
-                          >
-                            <MessageSquarePlus className="w-3.5 h-3.5" />
-                            <span>تصحيح</span>
-                          </button>
-                        )}
                       </div>
                     </div>
                   </article>

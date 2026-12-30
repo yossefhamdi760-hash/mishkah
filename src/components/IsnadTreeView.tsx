@@ -11,7 +11,6 @@ import {
   Layers,
   ListFilter,
   Maximize2,
-  MessageSquarePlus,
   Minimize2,
   Network,
   RotateCcw,
@@ -49,10 +48,8 @@ import {
   SAHIHAYN_METHOD_NOTE,
   SUNAN_REVIEW_NOTE,
   type BookCollectionScope,
-  type CorrectionContextPayload,
 } from '../utils/hadithScholarship'
 import {
-  createCosmicStarfield,
   createNebulaBackdrop,
   getGlowSprite,
   getProphetGlowSprite,
@@ -117,9 +114,27 @@ interface SimpleEdgeRecord {
   to: CanvasNode
   cx: number
   cy: number
+  minX: number
+  maxX: number
+  minY: number
+  maxY: number
   weight: number
   color: string
   bookId?: SixBookId
+}
+
+interface EdgeBatch {
+  color: string
+  tier: 0 | 1 | 2 // 0 = faint/thin, 1 = medium, 2 = major/thick
+  lineWidthBase: number
+  idleAlpha: number
+  edges: EdgeRecord[]
+}
+
+interface SimpleEdgeBatch {
+  color: string
+  isBook: boolean
+  edges: SimpleEdgeRecord[]
 }
 
 // Expanded celestial layout radius so 280+ narrators breathe like a real constellation
@@ -127,11 +142,8 @@ const WORLD_RADIUS = 840
 const BOOK_RING_RADIUS = 925
 const MIN_ZOOM = 0.22
 const MAX_ZOOM = 3.8
+const MAX_DPR = 1.5
 
-// Deterministic cosmic starfield generated once (module level)
-const COSMIC_STARS = createCosmicStarfield(BOOK_RING_RADIUS * 1.65, 380)
-
-// Soft jewel-toned celestial colors per book (harmonious over deep obsidian space)
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v))
 }
@@ -167,15 +179,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [indexOpen, setIndexOpen] = useState(false)
   const [zoomDisplay, setZoomDisplay] = useState(45)
-  const [methodologyModal, setMethodologyModal] = useState<{
-    open: boolean
-    initialTab: 'methodology' | 'correction'
-    context: CorrectionContextPayload | null
-  }>({ open: false, initialTab: 'methodology', context: null })
-
-  const openMethodology = useCallback((initialTab: 'methodology' | 'correction' = 'methodology', context: CorrectionContextPayload | null = null) => {
-    setMethodologyModal({ open: true, initialTab, context })
-  }, [])
+  const [methodologyOpen, setMethodologyOpen] = useState(false)
 
   // Local indexed Six Books side panel filter state
   const [panelBookFilter, setPanelBookFilter] = useState<SixBookId | 'all'>('all')
@@ -213,19 +217,25 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     lastMidY: number
   } | null>(null)
   const zoomSyncTimerRef = useRef<number | null>(null)
+  const interactEndTimerRef = useRef<number | null>(null)
+  const isInteractingRef = useRef(false)
   const hoveredRef = useRef<string | null>(null)
   const nebulaRef = useRef<{ canvas: HTMLCanvasElement; w: number; h: number } | null>(null)
+  const labelWidthCacheRef = useRef<Map<string, number>>(new Map())
   const lastTapRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 })
-
-  // Smooth dimming transition refs (0 = serene full galaxy, 1 = focused constellation)
-  const focusMixRef = useRef<number>(0)
-  const focusTargetRef = useRef<number>(0)
-  const lastRenderStateRef = useRef<{
-    hasFocus: boolean
-    activeNodeIds: Set<string>
-    activeEdgeIds: Set<string>
-  }>({ hasFocus: false, activeNodeIds: new Set(), activeEdgeIds: new Set() })
   const scheduleDrawRef = useRef<() => void>(() => {})
+
+  const markInteracting = useCallback(() => {
+    isInteractingRef.current = true
+    if (interactEndTimerRef.current !== null) {
+      window.clearTimeout(interactEndTimerRef.current)
+    }
+    interactEndTimerRef.current = window.setTimeout(() => {
+      interactEndTimerRef.current = null
+      isInteractingRef.current = false
+      scheduleDrawRef.current()
+    }, 130)
+  }, [])
 
   const scheduleZoomSync = useCallback((zoom: number, immediate = false) => {
     if (immediate) {
@@ -258,6 +268,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     return () => {
       stopCameraMotion()
       if (zoomSyncTimerRef.current !== null) window.clearTimeout(zoomSyncTimerRef.current)
+      if (interactEndTimerRef.current !== null) window.clearTimeout(interactEndTimerRef.current)
     }
   }, [stopCameraMotion])
 
@@ -483,6 +494,43 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     return out
   }, [net, layout.nodeMap])
 
+  // Pre-batched edge buckets by (color, weightTier) for single-stroke Canvas 2D batching
+  const edgeBatches = useMemo<EdgeBatch[]>(() => {
+    const map = new Map<string, EdgeBatch>()
+    for (let i = 0; i < edgeRecords.length; i++) {
+      const e = edgeRecords[i]
+      let tier: 0 | 1 | 2
+      let lineWidthBase: number
+      let idleAlpha: number
+      if (e.kind === 'book') {
+        tier = 2
+        lineWidthBase = 1.05
+        idleAlpha = 0.14
+      } else if (e.weight >= 14) {
+        tier = 2
+        lineWidthBase = 1.35
+        idleAlpha = 0.22
+      } else if (e.weight >= 5) {
+        tier = 1
+        lineWidthBase = 0.9
+        idleAlpha = 0.14
+      } else {
+        tier = 0
+        lineWidthBase = 0.62
+        idleAlpha = 0.09
+      }
+      const key = `${e.color}|${tier}|${e.kind}`
+      let batch = map.get(key)
+      if (!batch) {
+        batch = { color: e.color, tier, lineWidthBase, idleAlpha, edges: [] }
+        map.set(key, batch)
+      }
+      batch.edges.push(e)
+    }
+    // Draw faintest tiers first, strongest hubs on top
+    return Array.from(map.values()).sort((a, b) => a.tier - b.tier)
+  }, [edgeRecords])
+
   const simpleEdges = useMemo<SimpleEdgeRecord[]>(() => {
     const map = new Map<string, SimpleEdgeRecord>()
     const prophetNode = layout.nodeMap.get('prophet')
@@ -503,6 +551,10 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           to: cn,
           cx,
           cy,
+          minX: Math.min(prophetNode.x, cn.x, cx) - 10,
+          maxX: Math.max(prophetNode.x, cn.x, cx) + 10,
+          minY: Math.min(prophetNode.y, cn.y, cy) - 10,
+          maxY: Math.max(prophetNode.y, cn.y, cy) + 10,
           weight: w,
           color: '#34D399',
         })
@@ -520,12 +572,41 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         if (e2) e2.weight += 1
         else {
           const { cx, cy } = makeCurve(compNode, bookNode, 0.14)
-          map.set(k2, { id: k2, from: compNode, to: bookNode, cx, cy, weight: 1, color: bookColor, bookId: bId })
+          map.set(k2, {
+            id: k2,
+            from: compNode,
+            to: bookNode,
+            cx,
+            cy,
+            minX: Math.min(compNode.x, bookNode.x, cx) - 10,
+            maxX: Math.max(compNode.x, bookNode.x, cx) + 10,
+            minY: Math.min(compNode.y, bookNode.y, cy) - 10,
+            maxY: Math.max(compNode.y, bookNode.y, cy) + 10,
+            weight: 1,
+            color: bookColor,
+            bookId: bId,
+          })
         }
       }
     }
     return Array.from(map.values())
   }, [net, layout.nodeMap])
+
+  const simpleEdgeBatches = useMemo<SimpleEdgeBatch[]>(() => {
+    const map = new Map<string, SimpleEdgeBatch>()
+    for (let i = 0; i < simpleEdges.length; i++) {
+      const e = simpleEdges[i]
+      const isBook = Boolean(e.bookId)
+      const key = `${e.color}|${isBook ? 1 : 0}`
+      let batch = map.get(key)
+      if (!batch) {
+        batch = { color: e.color, isBook, edges: [] }
+        map.set(key, batch)
+      }
+      batch.edges.push(e)
+    }
+    return Array.from(map.values())
+  }, [simpleEdges])
 
   const filteredHadiths = useMemo(() => {
     const q = searchQuery.trim()
@@ -679,12 +760,8 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     net,
   ])
 
-  // Preserve the latest focused sets so dimming fade-out looks smooth instead of snapping blank
+  // Redraw strictly on-demand when highlight state changes (0% idle CPU)
   useEffect(() => {
-    focusTargetRef.current = highlightState.hasFocus ? 1 : 0
-    if (highlightState.hasFocus) {
-      lastRenderStateRef.current = highlightState
-    }
     scheduleDrawRef.current()
   }, [highlightState])
 
@@ -705,6 +782,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           y: start.y + (end.y - start.y) * e,
           zoom: start.zoom + (end.zoom - start.zoom) * e,
         }
+        isInteractingRef.current = p < 1
         scheduleZoomSync(camRef.current.zoom, p >= 1)
         scheduleDrawRef.current()
         if (p < 1) {
@@ -773,11 +851,12 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   }, [fitCamera, isExpanded, activeTab])
 
   // =========================================================================
-  // High-Performance Deep-Space HTML5 Canvas 2D Engine
-  // - Offscreen glow sprites & cached nebula backdrop (zero per-frame gradient thrash)
-  // - Strict DPR scaling & viewport culling
-  // - Smooth focus dimming transition (focusMix 0 ↔ 1)
-  // - Gentle low-CPU ambient star twinkle (~12fps idle, paused when hidden/reduced-motion)
+  // Ultra-Light Render-On-Demand HTML5 Canvas 2D Engine
+  // - Zero continuous animation loops (0% CPU when idle!)
+  // - Static offscreen nebula + reduced starfield drawn once per resize
+  // - Pre-grouped path batching (single beginPath()/stroke() per color & tier)
+  // - Strict viewport culling + progressive LOD on zoom/pan
+  // - DPR capped at 1.5, zero shadowBlur
   // =========================================================================
   useEffect(() => {
     if (activeTab !== 'map') return
@@ -787,48 +866,28 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) return
 
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
     const prophetSprite = getProphetGlowSprite()
     let disposed = false
     let pendingRaf = 0
-    let twinkleTimer: number | null = null
-    let lastDrawTime = performance.now()
 
-    const drawFrame = (now = performance.now()) => {
+    const drawFrame = () => {
       pendingRaf = 0
       if (disposed) return
-
-      const dt = Math.min(64, Math.max(8, now - lastDrawTime))
-      lastDrawTime = now
-
-      // Smoothly interpolate focusMix toward target (0 = calm cosmos, 1 = glowing focused paths)
-      const target = focusTargetRef.current
-      const current = focusMixRef.current
-      let needsMoreFrames = false
-      if (Math.abs(target - current) > 0.012) {
-        const speed = target > current ? 0.011 : 0.0085
-        focusMixRef.current = current + (target - current) * Math.min(1, dt * speed)
-        needsMoreFrames = true
-      } else {
-        focusMixRef.current = target
-      }
-      const focusMix = focusMixRef.current
 
       const rect = container.getBoundingClientRect()
       const w = Math.max(240, Math.round(rect.width))
       const h = Math.max(240, Math.round(rect.height))
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR)
 
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr)
-        canvas.height = Math.round(h * dpr)
+      const targetW = Math.round(w * dpr)
+      const targetH = Math.round(h * dpr)
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW
+        canvas.height = targetH
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-      // Regenerate cached deep-space nebula only on resize
+      // Regenerate cached static nebula + starfield offscreen canvas only on resize
       if (!nebulaRef.current || nebulaRef.current.w !== w || nebulaRef.current.h !== h) {
         nebulaRef.current = {
           canvas: createNebulaBackdrop(w, h),
@@ -837,49 +896,36 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         }
       }
 
-      // 1) Blit cached deep-space nebula backdrop
+      // 1) Blit static offscreen backdrop + stars in ONE drawImage call
       ctx.globalAlpha = 1
       ctx.drawImage(nebulaRef.current.canvas, 0, 0, w, h)
 
       const cam = camRef.current
-      const renderHighlight = focusMix > 0.01 ? lastRenderStateRef.current : highlightState
-      const activeNodeIds = renderHighlight.activeNodeIds
-      const activeEdgeIds = renderHighlight.activeEdgeIds
-      const isFocused = focusMix > 0.01
+      const isFocused = highlightState.hasFocus
+      const activeNodeIds = highlightState.activeNodeIds
+      const activeEdgeIds = highlightState.activeEdgeIds
+      const interacting = isInteractingRef.current
 
       const halfW = w / 2
       const halfH = h / 2
-      const pad = 110 / cam.zoom
+      const pad = 70 / cam.zoom
       const vMinX = (-halfW - cam.x) / cam.zoom - pad
       const vMaxX = (halfW - cam.x) / cam.zoom + pad
       const vMinY = (-halfH - cam.y) / cam.zoom - pad
       const vMaxY = (halfH - cam.y) / cam.zoom + pad
       const invZoom = 1 / Math.max(cam.zoom, 0.48)
-      const timeSec = now * 0.001
 
       ctx.save()
       ctx.translate(halfW + cam.x, halfH + cam.y)
       ctx.scale(cam.zoom, cam.zoom)
 
-      // 2) Subtle living deep-space starfield (viewport culled, gentle twinkle)
-      for (let i = 0; i < COSMIC_STARS.length; i++) {
-        const st = COSMIC_STARS[i]
-        if (st.x < vMinX || st.x > vMaxX || st.y < vMinY || st.y > vMaxY) continue
-        const pulse = prefersReducedMotion
-          ? 0
-          : Math.sin(timeSec * st.speed + st.phase) * st.amp
-        ctx.globalAlpha = clamp(st.baseAlpha + pulse, 0.06, 0.92)
-        ctx.fillStyle = st.tint
-        ctx.beginPath()
-        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      ctx.globalAlpha = 1
-
-      // 3) Luminous Orbit Rings & Generation Pills
-      for (const layerMeta of net.layers) {
+      // 2) Orbit Rings (Generation Pills hidden when zoomed far out or panning)
+      const showRingLabels = !interacting && cam.zoom >= 0.42
+      for (let li = 0; li < net.layers.length; li++) {
+        const layerMeta = net.layers[li]
         if (layerMeta.layer === 0) continue
         const isSimpleDim = viewMode === 'simple' && layerMeta.layer >= 2 && layerMeta.layer <= 6
+        if (isSimpleDim && interacting) continue
         const r = WORLD_RADIUS * (layout.ringRatios[layerMeta.layer] ?? layerMeta.radiusRatio)
 
         ctx.beginPath()
@@ -887,140 +933,191 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         ctx.strokeStyle = isSimpleDim
           ? 'rgba(148, 163, 184, 0.04)'
           : layerMeta.layer === 1
-            ? `rgba(52, 211, 153, ${(0.22 * (1 - 0.55 * focusMix)).toFixed(3)})`
-            : `rgba(148, 163, 184, ${(0.11 * (1 - 0.55 * focusMix)).toFixed(3)})`
-        ctx.lineWidth = (layerMeta.layer === 1 ? 1.4 : 0.85) * invZoom
-        if (layerMeta.layer % 2 === 0) ctx.setLineDash([5 * invZoom, 9 * invZoom])
+            ? isFocused
+              ? 'rgba(52, 211, 153, 0.10)'
+              : 'rgba(52, 211, 153, 0.21)'
+            : isFocused
+              ? 'rgba(148, 163, 184, 0.05)'
+              : 'rgba(148, 163, 184, 0.10)'
+        ctx.lineWidth = (layerMeta.layer === 1 ? 1.3 : 0.8) * invZoom
+        if (layerMeta.layer % 2 === 0 && !interacting) {
+          ctx.setLineDash([5 * invZoom, 9 * invZoom])
+        }
         ctx.stroke()
-        ctx.setLineDash([])
+        if (layerMeta.layer % 2 === 0 && !interacting) ctx.setLineDash([])
 
-        // Ring Arabic label at top arc
-        if ((!isSimpleDim || layerMeta.layer === 1) && -r >= vMinY && -r <= vMaxY) {
-          ctx.save()
-          ctx.globalAlpha = 1 - 0.6 * focusMix
-          const fs = clamp(11 / Math.max(cam.zoom, 0.58), 9.5, 16.5)
+        if (showRingLabels && (!isSimpleDim || layerMeta.layer === 1) && -r >= vMinY && -r <= vMaxY) {
+          ctx.globalAlpha = isFocused ? 0.42 : 0.92
+          const fs = clamp(11 / Math.max(cam.zoom, 0.58), 9.5, 16)
           ctx.font = `600 ${fs.toFixed(1)}px "IBM Plex Sans Arabic", sans-serif`
           ctx.textAlign = 'center'
           ctx.textBaseline = 'middle'
           const labelY = -r
           const txt = layerMeta.shortLabel
-          const tw = ctx.measureText(txt).width + 14
-          const th = fs * 1.5
+          const cacheKey = `r|${txt}|${Math.round(fs * 2)}`
+          let tw = labelWidthCacheRef.current.get(cacheKey)
+          if (tw === undefined) {
+            tw = ctx.measureText(txt).width + 14
+            labelWidthCacheRef.current.set(cacheKey, tw)
+          }
+          const th = fs * 1.48
           ctx.fillStyle = 'rgba(5, 9, 20, 0.82)'
           ctx.beginPath()
           ctx.roundRect(-tw / 2, labelY - th / 2, tw, th, th / 2)
           ctx.fill()
-          ctx.strokeStyle = `${layerMeta.color}38`
-          ctx.lineWidth = 0.8 * invZoom
-          ctx.stroke()
           ctx.fillStyle = layerMeta.layer === 1 ? layerMeta.color : 'rgba(226, 232, 240, 0.72)'
           ctx.fillText(txt, 0, labelY)
-          ctx.restore()
+          ctx.globalAlpha = 1
         }
       }
 
       // Outer celestial gateway ring
       ctx.beginPath()
       ctx.arc(0, 0, BOOK_RING_RADIUS, 0, Math.PI * 2)
-      ctx.strokeStyle = `rgba(242, 201, 76, ${(0.28 * (1 - 0.5 * focusMix)).toFixed(3)})`
-      ctx.lineWidth = 1.9 * invZoom
+      ctx.strokeStyle = isFocused ? 'rgba(242, 201, 76, 0.14)' : 'rgba(242, 201, 76, 0.26)'
+      ctx.lineWidth = 1.8 * invZoom
       ctx.stroke()
 
-      // 4) Edges (Viewport-culled + Dual-stroke Silk Bloom on active isnad paths!)
+      // 3) Path-Batched Edges (single beginPath() + stroke() per color/tier bucket!)
       if (viewMode === 'simple') {
-        const activeSimple: SimpleEdgeRecord[] = []
-        for (let i = 0; i < simpleEdges.length; i++) {
-          const e = simpleEdges[i]
-          if (
-            Math.max(e.from.x, e.to.x) < vMinX ||
-            Math.min(e.from.x, e.to.x) > vMaxX ||
-            Math.max(e.from.y, e.to.y) < vMinY ||
-            Math.min(e.from.y, e.to.y) > vMaxY
-          ) {
-            continue
-          }
-          const isActive = isFocused && activeNodeIds.has(e.from.id) && activeNodeIds.has(e.to.id)
-          if (isActive) {
-            activeSimple.push(e)
-            continue
-          }
+        const activeByColor = isFocused ? new Map<string, SimpleEdgeRecord[]>() : null
+
+        for (let bi = 0; bi < simpleEdgeBatches.length; bi++) {
+          const batch = simpleEdgeBatches[bi]
+          const edges = batch.edges
+          let hasPath = false
           ctx.beginPath()
-          ctx.moveTo(e.from.x, e.from.y)
-          ctx.quadraticCurveTo(e.cx, e.cy, e.to.x, e.to.y)
-          ctx.strokeStyle = e.color
-          const idleAlpha = e.bookId ? 0.22 : 0.26
-          ctx.globalAlpha = idleAlpha * (1 - 0.86 * focusMix)
-          ctx.lineWidth = clamp(0.75 + Math.sqrt(e.weight) * 0.28, 0.75, 2.0) * invZoom
-          ctx.stroke()
+          for (let i = 0; i < edges.length; i++) {
+            const e = edges[i]
+            if (e.maxX < vMinX || e.minX > vMaxX || e.maxY < vMinY || e.minY > vMaxY) continue
+            if (activeByColor && activeNodeIds.has(e.from.id) && activeNodeIds.has(e.to.id)) {
+              let list = activeByColor.get(e.color)
+              if (!list) {
+                list = []
+                activeByColor.set(e.color, list)
+              }
+              list.push(e)
+              continue
+            }
+            // Hide faint background links during active pan when zoomed far out
+            if (interacting && !isFocused && cam.zoom < 0.36 && batch.isBook && e.weight < 2) {
+              continue
+            }
+            ctx.moveTo(e.from.x, e.from.y)
+            ctx.quadraticCurveTo(e.cx, e.cy, e.to.x, e.to.y)
+            hasPath = true
+          }
+          if (hasPath) {
+            ctx.strokeStyle = batch.color
+            const idleAlpha = batch.isBook ? 0.2 : 0.24
+            ctx.globalAlpha = isFocused ? idleAlpha * 0.18 : idleAlpha
+            ctx.lineWidth = (batch.isBook ? 1.1 : 1.25) * invZoom
+            ctx.stroke()
+          }
         }
-        // Highlighted luminous simple arcs
-        for (let i = 0; i < activeSimple.length; i++) {
-          const e = activeSimple[i]
-          const baseW = clamp(1.5 + Math.sqrt(e.weight) * 0.72, 1.8, 3.8) * invZoom
-          ctx.beginPath()
-          ctx.moveTo(e.from.x, e.from.y)
-          ctx.quadraticCurveTo(e.cx, e.cy, e.to.x, e.to.y)
-          ctx.strokeStyle = e.color
-          ctx.globalAlpha = 0.26 * focusMix
-          ctx.lineWidth = baseW * 3.1
-          ctx.stroke()
-          ctx.globalAlpha = 0.94 * focusMix
-          ctx.lineWidth = baseW
-          ctx.stroke()
+
+        if (activeByColor) {
+          for (const [color, list] of activeByColor) {
+            ctx.beginPath()
+            for (let i = 0; i < list.length; i++) {
+              const e = list[i]
+              ctx.moveTo(e.from.x, e.from.y)
+              ctx.quadraticCurveTo(e.cx, e.cy, e.to.x, e.to.y)
+            }
+            ctx.strokeStyle = color
+            if (!interacting) {
+              ctx.globalAlpha = 0.24
+              ctx.lineWidth = 6.2 * invZoom
+              ctx.stroke()
+            }
+            ctx.globalAlpha = 0.94
+            ctx.lineWidth = 2.2 * invZoom
+            ctx.stroke()
+          }
         }
         ctx.globalAlpha = 1
       } else {
-        const activeBatch: EdgeRecord[] = []
-        const idleMinWeight = cam.zoom < 0.48 ? 9 : cam.zoom < 0.85 ? 4 : 1
+        // Progressive LOD threshold: hide faint links when zoomed out or moving!
+        const minTierIdle: 0 | 1 | 2 =
+          interacting && cam.zoom < 0.68
+            ? 2
+            : cam.zoom < 0.45
+              ? 2
+              : cam.zoom < 0.85
+                ? 1
+                : 0
+        const activeByColor = isFocused ? new Map<string, EdgeRecord[]>() : null
 
-        for (let i = 0; i < edgeRecords.length; i++) {
-          const e = edgeRecords[i]
-          if (e.maxX < vMinX || e.minX > vMaxX || e.maxY < vMinY || e.minY > vMaxY) continue
-          const isActive = isFocused && activeEdgeIds.has(e.id)
-          if (isActive) {
-            activeBatch.push(e)
-            continue
+        for (let bi = 0; bi < edgeBatches.length; bi++) {
+          const batch = edgeBatches[bi]
+          const skipIdleForBatch =
+            batch.tier < minTierIdle || (isFocused && batch.tier === 0)
+          if (skipIdleForBatch && !activeByColor) continue
+
+          const edges = batch.edges
+          let hasPath = false
+          if (!skipIdleForBatch) ctx.beginPath()
+
+          for (let i = 0; i < edges.length; i++) {
+            const e = edges[i]
+            if (e.maxX < vMinX || e.minX > vMaxX || e.maxY < vMinY || e.minY > vMaxY) continue
+            if (activeByColor && activeEdgeIds.has(e.id)) {
+              let list = activeByColor.get(e.color)
+              if (!list) {
+                list = []
+                activeByColor.set(e.color, list)
+              }
+              list.push(e)
+              continue
+            }
+            if (skipIdleForBatch) continue
+            // Hide faintest links when zoomed far out even inside higher tiers
+            if (isFocused && e.kind === 'isnad' && e.weight < 8) continue
+            ctx.moveTo(e.from.x, e.from.y)
+            ctx.quadraticCurveTo(e.cx, e.cy, e.to.x, e.to.y)
+            hasPath = true
           }
-          if (focusMix < 0.2 && e.kind === 'isnad' && e.weight < idleMinWeight) continue
-          if (focusMix >= 0.2 && e.kind === 'isnad' && e.weight < 6) continue
 
-          ctx.beginPath()
-          ctx.moveTo(e.from.x, e.from.y)
-          ctx.quadraticCurveTo(e.cx, e.cy, e.to.x, e.to.y)
-          const idleAlpha =
-            e.kind === 'book'
-              ? 0.14
-              : clamp(0.08 + Math.log10(e.weight + 1) * 0.085, 0.085, 0.28)
-          ctx.strokeStyle = focusMix > 0.5 ? '#64748B' : e.color
-          ctx.globalAlpha = idleAlpha * (1 - 0.84 * focusMix)
-          ctx.lineWidth = clamp(0.55 + Math.log10(e.weight + 1) * 0.42, 0.55, 1.8) * invZoom
-          ctx.stroke()
+          if (hasPath) {
+            ctx.strokeStyle = isFocused ? '#64748B' : batch.color
+            ctx.globalAlpha = isFocused ? batch.idleAlpha * 0.2 : batch.idleAlpha
+            ctx.lineWidth = batch.lineWidthBase * invZoom
+            ctx.stroke()
+          }
         }
 
-        // Dual-stroke luminous silk bloom for highlighted isnad pathways
-        for (let i = 0; i < activeBatch.length; i++) {
-          const e = activeBatch[i]
-          const coreW = clamp(1.25 + Math.log10(e.weight + 1) * 1.1, 1.45, 4.0) * invZoom
-          ctx.beginPath()
-          ctx.moveTo(e.from.x, e.from.y)
-          ctx.quadraticCurveTo(e.cx, e.cy, e.to.x, e.to.y)
-          ctx.strokeStyle = e.color
-          // Outer soft glow pass
-          ctx.globalAlpha = 0.24 * focusMix
-          ctx.lineWidth = coreW * 3.4
-          ctx.stroke()
-          // Crisp luminous inner filament
-          ctx.globalAlpha = clamp(0.68 + Math.log10(e.weight + 1) * 0.15, 0.72, 0.98) * focusMix
-          ctx.lineWidth = coreW
-          ctx.stroke()
+        // Batched luminous highlighted isnad pathways (2 strokes per color max)
+        if (activeByColor) {
+          for (const [color, list] of activeByColor) {
+            ctx.beginPath()
+            for (let i = 0; i < list.length; i++) {
+              const e = list[i]
+              ctx.moveTo(e.from.x, e.from.y)
+              ctx.quadraticCurveTo(e.cx, e.cy, e.to.x, e.to.y)
+            }
+            ctx.strokeStyle = color
+            if (!interacting) {
+              ctx.globalAlpha = 0.22
+              ctx.lineWidth = 5.4 * invZoom
+              ctx.stroke()
+            }
+            ctx.globalAlpha = 0.9
+            ctx.lineWidth = 1.85 * invZoom
+            ctx.stroke()
+          }
         }
         ctx.globalAlpha = 1
       }
 
-      // 5) Draw Glowing Celestial Nodes using pre-rendered offscreen glow sprites!
+      // 4) Draw Nodes (Viewport-culled + progressive LOD + zero shadowBlur)
+      const labelThresholdHub = 0.44
+      const labelThresholdCompanion = 0.68
+      const labelThresholdAll = 1.15
+      const drawNodeGlows = !interacting && cam.zoom >= 0.34
+
       for (let i = 0; i < layout.nodes.length; i++) {
         const node = layout.nodes[i]
-        const bound = Math.max(node.glowRadius, node.radius + 48)
+        const bound = Math.max(node.glowRadius, node.radius + 42)
         if (
           node.x + bound < vMinX ||
           node.x - bound > vMaxX ||
@@ -1041,20 +1138,18 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           continue
         }
 
-        const nodeAlpha =
-          isNodeActive || isHovered || isSelected ? 1 : 1 - 0.82 * focusMix
+        const nodeAlpha = isNodeActive || isHovered || isSelected ? 1 : 0.2
         ctx.globalAlpha = nodeAlpha
 
-        // Central Sun: Prophet ﷺ
+        // Central Sun: Prophet ﷺ (static cached corona — zero pulsing loop)
         if (node.kind === 'prophet') {
-          const pulse = prefersReducedMotion ? 1 : 1 + Math.sin(timeSec * 1.15) * 0.045
-          const coronaR = node.glowRadius * pulse
+          const coronaR = node.glowRadius
           ctx.drawImage(prophetSprite, -coronaR, -coronaR, coronaR * 2, coronaR * 2)
 
           ctx.beginPath()
           ctx.arc(0, 0, node.radius + 9, 0, Math.PI * 2)
           ctx.strokeStyle = 'rgba(242, 201, 76, 0.5)'
-          ctx.lineWidth = 1.6 * invZoom
+          ctx.lineWidth = 1.5 * invZoom
           ctx.stroke()
 
           ctx.beginPath()
@@ -1075,11 +1170,11 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
 
         // Book Gateway Hexagons
         if (node.kind === 'book') {
-          const r = node.radius + (isHovered || isSelected ? 5.5 : 0)
-          if (isNodeActive || isHovered || isSelected) {
+          const r = node.radius + (isHovered || isSelected ? 5 : 0)
+          if (drawNodeGlows && (isNodeActive || isHovered || isSelected)) {
             const sprite = getGlowSprite(node.color)
-            const gR = r * 2.55
-            ctx.globalAlpha = nodeAlpha * (isSelected || isHovered ? 0.92 : 0.62)
+            const gR = r * 2.4
+            ctx.globalAlpha = nodeAlpha * (isSelected || isHovered ? 0.85 : 0.52)
             ctx.drawImage(sprite, node.x - gR, node.y - gR, gR * 2, gR * 2)
             ctx.globalAlpha = nodeAlpha
           }
@@ -1095,10 +1190,10 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             else ctx.lineTo(px, py)
           }
           ctx.closePath()
-          ctx.fillStyle = 'rgba(8, 13, 28, 0.94)'
+          ctx.fillStyle = 'rgba(8, 13, 28, 0.95)'
           ctx.fill()
           ctx.strokeStyle = node.color
-          ctx.lineWidth = (isSelected || isHovered ? 4 : 2.6) * Math.min(invZoom, 1.8)
+          ctx.lineWidth = (isSelected || isHovered ? 3.8 : 2.5) * Math.min(invZoom, 1.8)
           ctx.stroke()
 
           ctx.fillStyle = '#F8FAFC'
@@ -1113,61 +1208,64 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           continue
         }
 
-        // Narrator Star Nodes with cached offscreen glow sprite!
+        // Narrator Star Nodes
         const r = node.radius + (isSelected ? 4.5 : isHovered ? 3 : 0)
-        if (isNodeActive || isSelected || isHovered) {
+        if (
+          (isSelected || isHovered) ||
+          (drawNodeGlows && (node.isHub || (isFocused && isNodeActive)))
+        ) {
           const sprite = getGlowSprite(node.color)
-          const gR = Math.max(node.glowRadius, r * 2.75) * (isSelected || isHovered ? 1.28 : 1)
+          const gR = Math.max(node.glowRadius, r * 2.5) * (isSelected || isHovered ? 1.2 : 1)
           ctx.globalAlpha =
-            nodeAlpha * (isSelected || isHovered ? 0.95 : node.isHub ? 0.68 : 0.36)
+            nodeAlpha * (isSelected || isHovered ? 0.9 : node.isHub ? 0.56 : 0.34)
           ctx.drawImage(sprite, node.x - gR, node.y - gR, gR * 2, gR * 2)
           ctx.globalAlpha = nodeAlpha
         }
 
-        // Crisp luminous core disc
         ctx.beginPath()
         ctx.arc(node.x, node.y, r, 0, Math.PI * 2)
         ctx.fillStyle = node.color
         ctx.fill()
 
-        // Inner bright specular highlight on major stars
-        if (node.isHub || isSelected || isHovered) {
-          ctx.beginPath()
-          ctx.arc(node.x - r * 0.22, node.y - r * 0.22, r * 0.38, 0, Math.PI * 2)
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.42)'
-          ctx.fill()
-
+        if (isSelected || isHovered || (node.isHub && !interacting)) {
           ctx.beginPath()
           ctx.arc(node.x, node.y, r, 0, Math.PI * 2)
-          ctx.lineWidth = (isSelected ? 2.6 : 1.4) * Math.min(invZoom, 1.5)
+          ctx.lineWidth = (isSelected ? 2.5 : 1.3) * Math.min(invZoom, 1.5)
           ctx.strokeStyle = isSelected ? '#FFFFFF' : 'rgba(6, 10, 20, 0.85)'
           ctx.stroke()
         }
 
-        // Crisp Arabic star labels
+        // Progressive Arabic Labels: hidden during far zoom-out & secondary ones hidden while panning
         const showLabel =
           isSelected ||
           isHovered ||
-          (node.isHub && (cam.zoom >= 0.35 || (isFocused && isNodeActive))) ||
-          (node.layer === 1 && (cam.zoom >= 0.62 || (isFocused && isNodeActive))) ||
-          (isFocused && isNodeActive && focusMix > 0.35 && cam.zoom >= 0.68) ||
-          cam.zoom >= 1.15
+          (isFocused && isNodeActive && (node.isHub || node.layer === 1 || (!interacting && cam.zoom >= 0.72))) ||
+          (!interacting && node.isHub && cam.zoom >= labelThresholdHub) ||
+          (!interacting && node.layer === 1 && cam.zoom >= labelThresholdCompanion) ||
+          (!interacting && cam.zoom >= labelThresholdAll)
 
         if (showLabel) {
-          const fs = clamp((node.isHub ? 12 : 10) / Math.max(cam.zoom, 0.54), 9.5, 16)
+          const fs = clamp((node.isHub ? 12 : 10) / Math.max(cam.zoom, 0.54), 9.5, 15.5)
           ctx.font = `${isSelected || isHovered || node.isHub ? '700' : '500'} ${fs.toFixed(1)}px "IBM Plex Sans Arabic", sans-serif`
           ctx.textAlign = 'center'
           ctx.textBaseline = 'middle'
-          const ly = node.y + r + fs * 0.92
-          const tw = ctx.measureText(node.label).width + 10
-          ctx.fillStyle = 'rgba(5, 9, 20, 0.84)'
-          ctx.beginPath()
-          ctx.roundRect(node.x - tw / 2, ly - fs * 0.66, tw, fs * 1.32, 6)
-          ctx.fill()
-          if (isSelected || isHovered) {
-            ctx.strokeStyle = `${node.color}88`
-            ctx.lineWidth = 0.9 * invZoom
-            ctx.stroke()
+          const ly = node.y + r + fs * 0.9
+          if (!interacting) {
+            const cacheKey = `n|${node.id}|${Math.round(fs * 2)}|${node.isHub || isSelected || isHovered ? 1 : 0}`
+            let tw = labelWidthCacheRef.current.get(cacheKey)
+            if (tw === undefined) {
+              tw = ctx.measureText(node.label).width + 10
+              labelWidthCacheRef.current.set(cacheKey, tw)
+            }
+            ctx.fillStyle = 'rgba(5, 9, 20, 0.84)'
+            ctx.beginPath()
+            ctx.roundRect(node.x - tw / 2, ly - fs * 0.64, tw, fs * 1.28, 6)
+            ctx.fill()
+            if (isSelected || isHovered) {
+              ctx.strokeStyle = `${node.color}88`
+              ctx.lineWidth = 0.9 * invZoom
+              ctx.stroke()
+            }
           }
           ctx.fillStyle = isSelected || isHovered ? '#FFFFFF' : '#ECEFF4'
           ctx.fillText(node.label, node.x, ly)
@@ -1176,10 +1274,6 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
 
       ctx.globalAlpha = 1
       ctx.restore()
-
-      if (needsMoreFrames && !disposed) {
-        pendingRaf = requestAnimationFrame(drawFrame)
-      }
     }
 
     const scheduleDraw = () => {
@@ -1190,26 +1284,16 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     scheduleDrawRef.current = scheduleDraw
     scheduleDraw()
 
-    // Ultra-lightweight ambient twinkle (~10fps idle pulse, stops cleanly when hidden/reduced-motion)
-    if (!prefersReducedMotion) {
-      twinkleTimer = window.setInterval(() => {
-        if (document.hidden || disposed) return
-        if (camAnimRef.current || inertiaRafRef.current) return
-        scheduleDraw()
-      }, 110)
-    }
-
     const ro = new ResizeObserver(scheduleDraw)
     ro.observe(container)
 
     return () => {
       disposed = true
       if (pendingRaf) cancelAnimationFrame(pendingRaf)
-      if (twinkleTimer !== null) window.clearInterval(twinkleTimer)
       ro.disconnect()
       scheduleDrawRef.current = () => {}
     }
-  }, [activeTab, layout, edgeRecords, simpleEdges, net.layers, viewMode, highlightState, selection])
+  }, [activeTab, layout, edgeBatches, simpleEdgeBatches, net.layers, viewMode, highlightState, selection])
 
   // Generous screen-space hit-testing (minimum 28px touch radius on mobile!)
   const pickNode = useCallback(
@@ -1317,6 +1401,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           pinchRef.current.dist = dist
           pinchRef.current.lastMidX = curMidX
           pinchRef.current.lastMidY = curMidY
+          markInteracting()
           scheduleZoomSync(nextZoom)
           scheduleDrawRef.current()
         }
@@ -1327,7 +1412,10 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         const dx = e.clientX - dragRef.current.startX
         const dy = e.clientY - dragRef.current.startY
         const hitThreshold = e.pointerType === 'touch' ? 10 : 5
-        if (Math.hypot(dx, dy) > hitThreshold) dragRef.current.moved = true
+        if (Math.hypot(dx, dy) > hitThreshold) {
+          dragRef.current.moved = true
+          markInteracting()
+        }
 
         const now = performance.now()
         const dt = Math.max(8, now - dragRef.current.lastTime)
@@ -1356,7 +1444,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         }
       }
     },
-    [pickNode, scheduleZoomSync]
+    [pickNode, scheduleZoomSync, markInteracting]
   )
 
   const handlePointerUp = useCallback(
@@ -1432,8 +1520,11 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           vy *= 0.91
           if (Math.hypot(vx, vy) < 0.35) {
             inertiaRafRef.current = 0
+            isInteractingRef.current = false
+            scheduleDrawRef.current()
             return
           }
+          isInteractingRef.current = true
           camRef.current.x += vx
           camRef.current.y += vy
           scheduleDrawRef.current()
@@ -1442,7 +1533,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         inertiaRafRef.current = window.requestAnimationFrame(step)
       }
     },
-    [pickNode, scheduleZoomSync]
+    [pickNode, scheduleZoomSync, markInteracting]
   )
 
   const handleWheel = useCallback((e: React.WheelEvent<HTMLCanvasElement>) => {
@@ -1461,9 +1552,10 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       y: my - (my - camRef.current.y) * ratio,
       zoom: nextZoom,
     }
+    markInteracting()
     scheduleZoomSync(nextZoom)
     scheduleDrawRef.current()
-  }, [stopCameraMotion, scheduleZoomSync])
+  }, [stopCameraMotion, scheduleZoomSync, markInteracting])
 
   const zoomStep = useCallback(
     (factor: number) => {
@@ -1618,19 +1710,15 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           onBookLoaded={(bookId, totalCount) => {
             setLoadedCounts((prev) => ({ ...prev, [bookId]: totalCount }))
           }}
-          onOpenMethodology={() => openMethodology('methodology', null)}
-          onSuggestCorrection={(ctx) => openMethodology('correction', ctx)}
+          onOpenMethodology={() => setMethodologyOpen(true)}
         />
 
         <NetworkMethodologyModal
-          open={methodologyModal.open}
-          initialTab={methodologyModal.initialTab}
-          correctionContext={methodologyModal.context}
+          open={methodologyOpen}
           totalHadiths={totalSixBooksReal}
           totalNarrators={net.stats.totalNarrators}
           totalPaths={net.stats.totalPaths}
-          onClose={() => setMethodologyModal((prev) => ({ ...prev, open: false }))}
-          onNotify={onNotify}
+          onClose={() => setMethodologyOpen(false)}
         />
       </div>
     )
@@ -1716,7 +1804,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => openMethodology('methodology', null)}
+              onClick={() => setMethodologyOpen(true)}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer transition-all hover:text-white"
               style={{ color: 'rgba(247, 220, 136, 0.9)' }}
               title="المنهجية والمصادر العلمية"
@@ -2173,9 +2261,19 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                   <>
                     <span
                       className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full mb-1"
-                      style={{ backgroundColor: 'rgba(212, 175, 55, 0.2)', color: '#F7DC88' }}
+                      style={{
+                        backgroundColor: selectedHadith.books.some(isSahihaynBook)
+                          ? 'rgba(52, 211, 153, 0.16)'
+                          : 'rgba(148, 163, 184, 0.16)',
+                        color: selectedHadith.books.some(isSahihaynBook) ? '#6EE7B7' : '#CBD5E1',
+                        border: selectedHadith.books.some(isSahihaynBook)
+                          ? '1px solid rgba(52, 211, 153, 0.34)'
+                          : '1px solid rgba(148, 163, 184, 0.28)',
+                      }}
                     >
-                      {selectedHadith.ruling}
+                      {selectedHadith.books.some(isSahihaynBook)
+                        ? `${selectedHadith.ruling} · من الصحيحين`
+                        : 'حديث مُسند — يُراجع حكمه'}
                     </span>
                     <h3 className="text-sm font-bold leading-snug text-white">
                       {selectedHadith.title}
@@ -2195,26 +2293,9 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
 
             {selectedNarrator && (
               <div className="space-y-2.5 text-xs">
-                <div className="rounded-xl p-2.5 text-[11px] bg-white/[0.04] text-slate-300 border border-white/[0.06] flex items-center justify-between gap-2">
-                  <div>
-                    <strong className="text-[#F7DC88]">درجة التوثيق:</strong>{' '}
-                    {selectedNarrator.reliability}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openMethodology('correction', {
-                        kind: 'narrator',
-                        title: selectedNarrator.shortName,
-                        reference: `${selectedNarrator.name} (${selectedNarrator.era})`,
-                      })
-                    }
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold shrink-0 cursor-pointer bg-white/[0.06] text-slate-300 hover:text-white border border-white/10"
-                    title="اقتراح تصحيح لهذه الترجمة أو روابطها"
-                  >
-                    <MessageSquarePlus className="w-3 h-3" />
-                    <span>تصحيح</span>
-                  </button>
+                <div className="rounded-xl p-2.5 text-[11px] bg-white/[0.04] text-slate-300 border border-white/[0.06]">
+                  <strong className="text-[#F7DC88]">درجة التوثيق:</strong>{' '}
+                  {selectedNarrator.reliability}
                 </div>
                 <p className="leading-relaxed text-[11.5px] text-slate-300">
                   {selectedNarrator.bio}
@@ -2520,22 +2601,6 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                               <Bot className="w-3 h-3" />
                               <span>المُعين</span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openMethodology('correction', {
-                                  kind: 'hadith',
-                                  title: `${src.shortName} · حديث رقم ${entry.n}`,
-                                  reference: `${src.arabicName}${entry.c ? ` — ${entry.c}` : ''} — رقم ${entry.n}`,
-                                  excerpt: entry.t.slice(0, 260),
-                                })
-                              }
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium cursor-pointer bg-white/[0.05] text-slate-400 hover:text-white border border-white/[0.08]"
-                              title="اقتراح تصحيح لهذا الحديث"
-                            >
-                              <MessageSquarePlus className="w-3 h-3" />
-                              <span>تصحيح</span>
-                            </button>
                           </div>
                         </article>
                       )
@@ -2663,21 +2728,6 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                     <Bot className="w-3.5 h-3.5" />
                     <span>المُعين</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openMethodology('correction', {
-                        kind: 'hadith',
-                        title: selectedHadith.title,
-                        reference: selectedHadith.sourceSummary,
-                        excerpt: selectedHadith.matn,
-                      })
-                    }
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium cursor-pointer bg-white/[0.06] text-slate-300 hover:text-white border border-white/10"
-                  >
-                    <MessageSquarePlus className="w-3.5 h-3.5" />
-                    <span>اقتراح تصحيح</span>
-                  </button>
                 </div>
               </div>
             )}
@@ -2801,14 +2851,11 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       </div>
 
       <NetworkMethodologyModal
-        open={methodologyModal.open}
-        initialTab={methodologyModal.initialTab}
-        correctionContext={methodologyModal.context}
+        open={methodologyOpen}
         totalHadiths={totalSixBooksReal}
         totalNarrators={net.stats.totalNarrators}
         totalPaths={net.stats.totalPaths}
-        onClose={() => setMethodologyModal((prev) => ({ ...prev, open: false }))}
-        onNotify={onNotify}
+        onClose={() => setMethodologyOpen(false)}
       />
     </div>
   )

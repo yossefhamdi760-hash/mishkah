@@ -1,31 +1,20 @@
 /**
- * Offscreen Canvas Sprite & Nebula Cache for the Cosmic Hadith Network
- * --------------------------------------------------------------------
- * Pre-renders radial glow sprites and deep-space nebula layers once so each
- * 60fps animation frame stamps cached bitmaps via `drawImage` instead of
- * allocating hundreds of slow per-frame `createRadialGradient` objects.
+ * Offscreen Canvas Sprite & Static Nebula/Starfield Cache
+ * -------------------------------------------------------
+ * Pre-renders radial glow sprites and the complete deep-space nebula + starfield
+ * ONCE onto offscreen canvases so render-on-demand frames blit cached bitmaps
+ * with zero per-frame gradients or star arcs.
  */
-
-export interface CosmicStar {
-  x: number
-  y: number
-  r: number
-  baseAlpha: number
-  phase: number
-  speed: number
-  amp: number
-  tint: string
-}
 
 const glowSpriteCache = new Map<string, HTMLCanvasElement>()
 let prophetSpriteCache: HTMLCanvasElement | null = null
 
 const STAR_TINTS = [
-  '#E8EEFC', // cool crisp white
-  '#F5ECD2', // warm ivory gold
-  '#CBE0FF', // pale sapphire
-  '#D6F5EB', // subtle starlight emerald
-  '#E9DCFF', // delicate lavender mist
+  'rgba(232, 238, 252, ',
+  'rgba(245, 236, 210, ',
+  'rgba(203, 224, 255, ',
+  'rgba(214, 245, 235, ',
+  'rgba(233, 220, 255, ',
 ]
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
@@ -42,14 +31,14 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
 }
 
 /**
- * Returns a cached 96x96 soft radial bloom sprite for any hex color.
+ * Returns a cached 64x64 soft radial bloom sprite for any hex color.
  */
 export function getGlowSprite(hexColor: string): HTMLCanvasElement {
   const key = hexColor.toLowerCase()
   const cached = glowSpriteCache.get(key)
   if (cached) return cached
 
-  const size = 96
+  const size = 64
   const half = size / 2
   const canvas = document.createElement('canvas')
   canvas.width = size
@@ -58,9 +47,9 @@ export function getGlowSprite(hexColor: string): HTMLCanvasElement {
   if (ctx) {
     const { r, g, b } = hexToRgb(hexColor)
     const grad = ctx.createRadialGradient(half, half, 0, half, half, half)
-    grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.92)`)
-    grad.addColorStop(0.22, `rgba(${r}, ${g}, ${b}, 0.44)`)
-    grad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, 0.12)`)
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.88)`)
+    grad.addColorStop(0.24, `rgba(${r}, ${g}, ${b}, 0.38)`)
+    grad.addColorStop(0.58, `rgba(${r}, ${g}, ${b}, 0.1)`)
     grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`)
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, size, size)
@@ -76,18 +65,18 @@ export function getGlowSprite(hexColor: string): HTMLCanvasElement {
 export function getProphetGlowSprite(): HTMLCanvasElement {
   if (prophetSpriteCache) return prophetSpriteCache
 
-  const size = 256
+  const size = 192
   const half = size / 2
   const canvas = document.createElement('canvas')
   canvas.width = size
   canvas.height = size
   const ctx = canvas.getContext('2d')
   if (ctx) {
-    const grad = ctx.createRadialGradient(half, half, 8, half, half, half)
-    grad.addColorStop(0, 'rgba(255, 245, 200, 0.95)')
-    grad.addColorStop(0.18, 'rgba(242, 201, 76, 0.56)')
-    grad.addColorStop(0.45, 'rgba(212, 165, 45, 0.18)')
-    grad.addColorStop(0.75, 'rgba(155, 118, 28, 0.05)')
+    const grad = ctx.createRadialGradient(half, half, 6, half, half, half)
+    grad.addColorStop(0, 'rgba(255, 245, 200, 0.92)')
+    grad.addColorStop(0.2, 'rgba(242, 201, 76, 0.52)')
+    grad.addColorStop(0.48, 'rgba(212, 165, 45, 0.16)')
+    grad.addColorStop(0.78, 'rgba(155, 118, 28, 0.04)')
     grad.addColorStop(1, 'rgba(120, 88, 18, 0)')
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, size, size)
@@ -98,40 +87,14 @@ export function getProphetGlowSprite(): HTMLCanvasElement {
 }
 
 /**
- * Generates a deterministic calm deep-space starfield with subtle twinkle parameters.
- */
-export function createCosmicStarfield(maxRadius: number, count = 380): CosmicStar[] {
-  const stars: CosmicStar[] = []
-  for (let i = 0; i < count; i++) {
-    const s1 = ((i * 9301 + 49297) % 233280) / 233280
-    const s2 = ((i * 4517 + 12937) % 233280) / 233280
-    const s3 = ((i * 7919 + 31337) % 233280) / 233280
-    const angle = s1 * Math.PI * 2
-    const r = 45 + Math.sqrt(s2) * maxRadius
-    const isBright = i % 19 === 0
-    const isMedium = i % 6 === 0
-    stars.push({
-      x: Math.cos(angle) * r,
-      y: Math.sin(angle) * r,
-      r: isBright ? 2.15 : isMedium ? 1.35 : 0.8 + s3 * 0.35,
-      baseAlpha: isBright ? 0.72 : isMedium ? 0.45 : 0.16 + s3 * 0.28,
-      phase: s3 * Math.PI * 2,
-      speed: 0.45 + (i % 7) * 0.16,
-      amp: isBright ? 0.26 : isMedium ? 0.18 : 0.08,
-      tint: STAR_TINTS[i % STAR_TINTS.length],
-    })
-  }
-  return stars
-}
-
-/**
- * Renders the serene deep-space midnight nebula backdrop once per container size.
+ * Renders the serene deep-space midnight nebula and a reduced static starfield
+ * ONCE per container size onto a half-resolution offscreen canvas.
  */
 export function createNebulaBackdrop(width: number, height: number): HTMLCanvasElement {
   const w = Math.max(240, Math.round(width))
   const h = Math.max(240, Math.round(height))
   const canvas = document.createElement('canvas')
-  // Render at half-res (smooth gradients look identical & take 4x less memory/fill time!)
+  // Half-res keeps gradients velvety smooth while slashing fill-rate by 4x
   const scale = 0.5
   canvas.width = Math.max(120, Math.round(w * scale))
   canvas.height = Math.max(120, Math.round(h * scale))
@@ -143,20 +106,27 @@ export function createNebulaBackdrop(width: number, height: number): HTMLCanvasE
   const maxDim = Math.max(cw, ch)
 
   // Deep obsidian-navy base vignette
-  const base = ctx.createRadialGradient(cw * 0.5, ch * 0.5, maxDim * 0.04, cw * 0.5, ch * 0.5, maxDim * 0.78)
+  const base = ctx.createRadialGradient(
+    cw * 0.5,
+    ch * 0.5,
+    maxDim * 0.04,
+    cw * 0.5,
+    ch * 0.5,
+    maxDim * 0.78
+  )
   base.addColorStop(0, '#0C1428')
   base.addColorStop(0.45, '#070B18')
   base.addColorStop(1, '#020409')
   ctx.fillStyle = base
   ctx.fillRect(0, 0, cw, ch)
 
-  // Soft celestial nebula wisps (gold center-warmth, deep emerald, indigo-violet)
+  // Soft celestial nebula wisps
   const wisps: Array<{ cx: number; cy: number; r: number; color: string }> = [
     { cx: cw * 0.5, cy: ch * 0.5, r: maxDim * 0.32, color: 'rgba(212, 175, 55, 0.075)' },
-    { cx: cw * 0.18, cy: ch * 0.24, r: maxDim * 0.38, color: 'rgba(56, 128, 224, 0.085)' },
+    { cx: cw * 0.18, cy: ch * 0.24, r: maxDim * 0.38, color: 'rgba(56, 128, 224, 0.08)' },
     { cx: cw * 0.84, cy: ch * 0.74, r: maxDim * 0.42, color: 'rgba(42, 157, 128, 0.07)' },
-    { cx: cw * 0.78, cy: ch * 0.2, r: maxDim * 0.32, color: 'rgba(139, 92, 246, 0.075)' },
-    { cx: cw * 0.24, cy: ch * 0.82, r: maxDim * 0.3, color: 'rgba(196, 114, 182, 0.05)' },
+    { cx: cw * 0.78, cy: ch * 0.2, r: maxDim * 0.32, color: 'rgba(139, 92, 246, 0.07)' },
+    { cx: cw * 0.24, cy: ch * 0.82, r: maxDim * 0.3, color: 'rgba(196, 114, 182, 0.045)' },
   ]
 
   for (const wisp of wisps) {
@@ -167,14 +137,17 @@ export function createNebulaBackdrop(width: number, height: number): HTMLCanvasE
     ctx.fillRect(0, 0, cw, ch)
   }
 
-  // Screen-space ultra-subtle micro-stars anchored in the deep background
-  const bgStars = 140
-  for (let i = 0; i < bgStars; i++) {
-    const sx = ((i * 7331 + 19381) % 10000) / 10000 * cw
-    const sy = ((i * 4219 + 51727) % 10000) / 10000 * ch
-    const alpha = 0.08 + ((i * 19) % 30) / 100
-    ctx.fillStyle = `rgba(226, 232, 248, ${alpha.toFixed(2)})`
-    ctx.fillRect(sx, sy, i % 9 === 0 ? 1.4 : 0.9, i % 9 === 0 ? 1.4 : 0.9)
+  // Reduced static starfield drawn once (no animation loop, zero runtime CPU)
+  const totalStars = 140
+  for (let i = 0; i < totalStars; i++) {
+    const sx = (((i * 7331 + 19381) % 10000) / 10000) * cw
+    const sy = (((i * 4219 + 51727) % 10000) / 10000) * ch
+    const isBright = i % 19 === 0
+    const isMedium = i % 6 === 0
+    const alpha = isBright ? 0.58 : isMedium ? 0.36 : 0.14 + ((i * 19) % 24) / 100
+    const size = isBright ? 1.8 : isMedium ? 1.2 : 0.85
+    ctx.fillStyle = `${STAR_TINTS[i % STAR_TINTS.length]}${alpha.toFixed(2)})`
+    ctx.fillRect(sx, sy, size, size)
   }
 
   return canvas
