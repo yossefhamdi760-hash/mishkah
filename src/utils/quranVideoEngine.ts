@@ -1254,10 +1254,12 @@ function getSafeTextBounds(
   }
 }
 
+// Extra-generous Uthmani line spacing so high Quranic waqf signs (ج، صلى، قلى، م، لا)
+// and stacked diacritics never collide with hamzas/descenders on the line above.
 function getLineHeightFactor(aspect: QuranVideoAspect, lineCount: number): number {
-  if (aspect === '16:9') return lineCount >= 5 ? 1.92 : 2.1
-  if (aspect === '9:16') return lineCount >= 7 ? 1.98 : 2.16
-  return lineCount >= 5 ? 1.96 : 2.14
+  if (aspect === '16:9') return lineCount >= 5 ? 2.34 : 2.52
+  if (aspect === '9:16') return lineCount >= 7 ? 2.4 : 2.6
+  return lineCount >= 5 ? 2.38 : 2.56
 }
 
 function fitSingleBlockLayout(
@@ -1365,7 +1367,7 @@ function buildAyahSlides(
   return [
     {
       text: framedText,
-      layout: { lines, fontSize: 18, lineHeightPx: 18 * 1.9, weight: 400 },
+      layout: { lines, fontSize: 18, lineHeightPx: 18 * 2.35, weight: 400 },
       charWeight: 1,
     },
   ]

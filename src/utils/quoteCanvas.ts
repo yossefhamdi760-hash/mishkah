@@ -53,13 +53,15 @@ export const QUOTE_FONT_STACK: Record<QuoteFontFamily, string> = {
   scheherazade: '"Scheherazade New", "Noto Naskh Arabic", "Amiri", serif',
 }
 
+// Generous base line-heights so tall Quranic waqf signs (ج، صلى، قلى، م، لا) and
+// stacked tashkeel (shadda + fatha/kasra/hamza) never collide with the line above.
 const FONT_BASE_LINE_HEIGHT: Record<QuoteFontFamily, number> = {
-  quran: 2.02,
-  amiri: 1.72,
-  naskh: 1.72,
-  ruqaa: 1.9,
-  ibm: 1.62,
-  scheherazade: 1.85,
+  quran: 2.52,
+  amiri: 2.08,
+  naskh: 2.08,
+  ruqaa: 2.22,
+  ibm: 1.86,
+  scheherazade: 2.3,
 }
 
 export type CanonicalArtTemplate =
@@ -1370,8 +1372,12 @@ export function renderQuoteCardToCanvas(
   const brandTopY = config.anonymousCharity ? height - 40 : brandY - brandPillH / 2
   const fontFamily: QuoteFontFamily = config.fontFamily || 'amiri'
   const fontStack = QUOTE_FONT_STACK[fontFamily] || QUOTE_FONT_STACK.amiri
+  const rawLineHeightFactor =
+    (FONT_BASE_LINE_HEIGHT[fontFamily] || 2.08) * (config.lineHeightMultiplier || 1.0)
   const lineHeightFactor =
-    (FONT_BASE_LINE_HEIGHT[fontFamily] || 1.72) * (config.lineHeightMultiplier || 1.0)
+    fontFamily === 'quran' || fontFamily === 'scheherazade'
+      ? Math.max(2.1, rawLineHeightFactor)
+      : Math.max(1.6, rawLineHeightFactor)
 
   if (tpl === 'verify') {
     const topBadgeY = isStory ? 190 : 138
@@ -1444,11 +1450,11 @@ export function renderQuoteCardToCanvas(
       while (fs >= 26) {
         ctx.font = `700 ${fs}px ${fontStack}`
         lines = wrapArabicText(ctx, `«${altText}»`, boxW - 40)
-        lh = Math.round(fs * 1.65)
+        lh = Math.round(fs * (fontFamily === 'quran' || fontFamily === 'scheherazade' ? 2.25 : 1.95))
         if (lines.length * lh <= maxH) break
         fs -= 2
       }
-      let y = (isStory ? 1130 : 695) - (lines.length * lh) / 2 + fs * 0.8
+      let y = (isStory ? 1130 : 695) - (lines.length * lh) / 2 + lh * 0.5 + fs * 0.24
       ctx.fillStyle = inkPrimary
       for (const ln of lines) {
         ctx.fillText(ln, width / 2, y)
@@ -1609,7 +1615,7 @@ export function renderQuoteCardToCanvas(
               ? 0.47
               : 0.49
 
-      let startY = height * baseCenterRatio - totalBlockHeight / 2 + fontSize * 0.82
+      let startY = height * baseCenterRatio - totalBlockHeight / 2 + lineHeight * 0.5 + fontSize * 0.24
 
       // Soft drop shadow on photo/dark backgrounds for razor-sharp pop
       if (hasCustomPhoto || (!isLightTheme && (isGlass || tpl === 'eclipse'))) {
