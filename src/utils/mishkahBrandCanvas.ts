@@ -121,9 +121,9 @@ export interface MishkahBrandFooterMetrics {
 }
 
 /**
- * Proportional high-visibility sizing helper so the Mishkah logo/name (bottom-right)
- * and platform URL (bottom-left) are roughly 2× larger, matching in visual weight,
- * and effortless to read at a glance on phone screens across all aspect ratios.
+ * Proportional balanced sizing helper — calm midpoint between subtle and prominent
+ * (~25–30% smaller than the oversized version) so the brand & URL stay clearly legible
+ * without stealing visual focus from the Quranic verse or quote.
  */
 export function getMishkahBrandFooterMetrics(width: number, height: number): MishkahBrandFooterMetrics {
   const minDim = Math.min(width, height)
@@ -131,15 +131,15 @@ export function getMishkahBrandFooterMetrics(width: number, height: number): Mis
   const isWide = width / Math.max(1, height) > 1.5
   const rawScale = minDim / 1080
   const scale = isWide
-    ? Math.max(0.92, rawScale * 1.14)
+    ? Math.max(0.84, rawScale * 1.06)
     : isVertical
-      ? Math.max(0.94, rawScale * 1.04)
-      : Math.max(0.92, rawScale)
+      ? Math.max(0.85, rawScale * 1.03)
+      : Math.max(0.84, rawScale)
 
-  const iconSize = Math.round(68 * scale)
-  const padX = Math.round(22 * scale)
-  const padY = Math.round(10 * scale)
-  const gap = Math.round(14 * scale)
+  const iconSize = Math.round(50 * scale)
+  const padX = Math.round(16 * scale)
+  const padY = Math.round(7 * scale)
+  const gap = Math.round(10 * scale)
   const pillH = iconSize + padY * 2
 
   return {
@@ -149,10 +149,10 @@ export function getMishkahBrandFooterMetrics(width: number, height: number): Mis
     padY,
     gap,
     pillH,
-    arFontSize: Math.round(50 * scale),
-    sepFontSize: Math.round(26 * scale),
-    enFontSize: Math.round(19 * scale),
-    urlFontSize: Math.round(32 * scale),
+    arFontSize: Math.round(37 * scale),
+    sepFontSize: Math.round(20 * scale),
+    enFontSize: Math.round(14 * scale),
+    urlFontSize: Math.round(24 * scale),
   }
 }
 
@@ -222,13 +222,13 @@ export function drawMishkahBrandFooter(params: MishkahBrandFooterParams): void {
 
   const base = getMishkahBrandFooterMetrics(width, height)
   const pillFill =
-    params.pillBg ?? (isLight ? 'rgba(255, 250, 240, 0.96)' : 'rgba(6, 10, 18, 0.88)')
+    params.pillBg ?? (isLight ? 'rgba(255, 250, 240, 0.56)' : 'rgba(6, 10, 18, 0.42)')
   const pillStroke =
-    params.pillBorder ?? (isLight ? `${accentColor}B0` : `${accentColor}B8`)
+    params.pillBorder ?? (isLight ? `${accentColor}4A` : `${accentColor}44`)
   const latinFontFamily = '"IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, -apple-system, sans-serif'
 
   const rawSpan = Math.max(240, rightEdgeX - leftEdgeX)
-  const minCenterGapBase = Math.round(24 * base.scale)
+  const minCenterGapBase = Math.round(22 * base.scale)
   const pubClean = publisherName?.trim() || ''
 
   const measureLayout = (fit: number, includeLatinLabel: boolean) => {
@@ -238,15 +238,15 @@ export function drawMishkahBrandFooter(params: MishkahBrandFooterParams): void {
     const padY = Math.round(base.padY * fit)
     const gap = Math.round(base.gap * fit)
     const pillH = iconSize + padY * 2
-    const arFontSize = Math.max(18, Math.round(base.arFontSize * fit))
-    const sepFontSize = Math.max(12, Math.round(base.sepFontSize * fit))
-    const enFontSize = Math.max(10, Math.round(base.enFontSize * fit))
-    const urlFontSize = Math.max(14, Math.round(base.urlFontSize * fit))
+    const arFontSize = Math.max(16, Math.round(base.arFontSize * fit))
+    const sepFontSize = Math.max(11, Math.round(base.sepFontSize * fit))
+    const enFontSize = Math.max(9, Math.round(base.enFontSize * fit))
+    const urlFontSize = Math.max(13, Math.round(base.urlFontSize * fit))
 
     const arFont = `700 ${arFontSize}px "Amiri", "IBM Plex Sans Arabic", serif`
-    const sepFont = `600 ${sepFontSize}px ${latinFontFamily}`
-    const enFont = `700 ${enFontSize}px ${latinFontFamily}`
-    const urlFont = `700 ${urlFontSize}px ${latinFontFamily}`
+    const sepFont = `500 ${sepFontSize}px ${latinFontFamily}`
+    const enFont = `600 ${enFontSize}px ${latinFontFamily}`
+    const urlFont = `600 ${urlFontSize}px ${latinFontFamily}`
 
     ctx.direction = 'ltr'
     ctx.font = urlFont
@@ -340,13 +340,13 @@ export function drawMishkahBrandFooter(params: MishkahBrandFooterParams): void {
   const pillY = centerY - pillH / 2
   const pillR = pillH / 2
 
-  // Helper for high-contrast pill container with crisp border and gentle elevation shadow
+  // Helper for refined translucent pill container with delicate 1–1.2px border
   const drawPillContainer = (x: number, w: number) => {
     ctx.save()
     ctx.globalAlpha = 1
-    ctx.shadowColor = isLight ? 'rgba(30, 20, 10, 0.16)' : 'rgba(0, 0, 0, 0.48)'
-    ctx.shadowBlur = Math.round(14 * m.scale)
-    ctx.shadowOffsetY = Math.round(3 * m.scale)
+    ctx.shadowColor = isLight ? 'rgba(30, 20, 10, 0.08)' : 'rgba(0, 0, 0, 0.22)'
+    ctx.shadowBlur = Math.round(8 * m.scale)
+    ctx.shadowOffsetY = Math.round(2 * m.scale)
     ctx.beginPath()
     ctx.roundRect(x, pillY, w, pillH, pillR)
     ctx.fillStyle = pillFill
@@ -355,7 +355,7 @@ export function drawMishkahBrandFooter(params: MishkahBrandFooterParams): void {
     ctx.shadowBlur = 0
     ctx.shadowOffsetY = 0
     ctx.strokeStyle = pillStroke
-    ctx.lineWidth = Math.max(1.6, 2.2 * m.scale)
+    ctx.lineWidth = Math.max(1.0, Math.min(1.2, 1.1 * m.scale))
     ctx.stroke()
     ctx.restore()
   }
@@ -405,19 +405,19 @@ export function drawMishkahBrandFooter(params: MishkahBrandFooterParams): void {
     )
   }
 
-  // Crisp icon tile border for razor definition on every theme
+  // Subtle icon tile border for clean integration on every theme
   ctx.save()
   ctx.beginPath()
   ctx.roundRect(iconX, iconY, m.iconSize, m.iconSize, iconR)
   ctx.strokeStyle = pillStroke
-  ctx.lineWidth = Math.max(1.2, 1.5 * m.scale)
+  ctx.lineWidth = Math.max(0.8, Math.min(1.0, 0.9 * m.scale))
   ctx.stroke()
   ctx.restore()
 
   cursorX = iconX - m.gap
 
   ctx.textBaseline = 'middle'
-  ctx.globalAlpha = 1
+  ctx.globalAlpha = 0.94
   ctx.fillStyle = isLight ? '#1B130B' : accentColor
   ctx.direction = 'rtl'
   ctx.textAlign = 'right'
@@ -426,29 +426,29 @@ export function drawMishkahBrandFooter(params: MishkahBrandFooterParams): void {
   cursorX -= m.wArabic
 
   if (m.includeLatinLabel) {
-    ctx.globalAlpha = 0.78
+    ctx.globalAlpha = 0.56
     ctx.fillStyle = inkMuted
     ctx.textAlign = 'center'
     ctx.font = m.sepFont
     ctx.fillText('·', cursorX - m.wDot / 2, centerY + 1)
     cursorX -= m.wDot
 
-    ctx.globalAlpha = 1
+    ctx.globalAlpha = 0.88
     ctx.fillStyle = isLight ? accentColor : inkPrimary
     ctx.direction = 'ltr'
     ctx.textAlign = 'right'
     ctx.font = m.enFont
-    setLetterSpacing(ctx, `${(1.8 * m.scale).toFixed(1)}px`)
+    setLetterSpacing(ctx, `${(1.6 * m.scale).toFixed(1)}px`)
     ctx.fillText('MISHKAH', cursorX, centerY + 1)
     setLetterSpacing(ctx, '0px')
   }
 
   // -------------------------------------------------------
-  // 2. LEFT PILL: mishkah.cryovion.workers.dev (exact same baseline & bold clarity)
+  // 2. LEFT PILL: mishkah.cryovion.workers.dev (exact same baseline & refined clarity)
   // -------------------------------------------------------
   drawPillContainer(leftEdgeX, m.urlPillW)
 
-  ctx.globalAlpha = 1
+  ctx.globalAlpha = 0.90
   ctx.fillStyle = isLight ? '#1B130B' : inkPrimary
   ctx.direction = 'ltr'
   ctx.textAlign = 'left'
