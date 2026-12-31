@@ -106,6 +106,7 @@ export interface ReaderSettings {
   focusMode: boolean
   timerMinutes: number
   readingMode: ReadingMode
+  numeralSystem?: 'arabic' | 'hindi'
 }
 
 export type QuoteTemplate =

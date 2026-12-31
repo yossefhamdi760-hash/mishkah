@@ -1,0 +1,67 @@
+{
+  "name": "مِشكاة | Mishkah",
+  "short_name": "مِشكاة",
+  "description": "منصة إسلامية حديثة: المرصد الفلكي الهجري، المصحف الشريف، مواقيت الصلاة والقبلة، الأذكار، شبكة الأحاديث والأسانيد، خريطة رحلات الأئمة، ووردي اليومي.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#07090D",
+  "theme_color": "#07090D",
+  "categories": ["lifestyle", "education", "books"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "شبكة الأحاديث",
+      "short_name": "الشبكة",
+      "url": "/?section=isnad",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "وردي اليومي",
+      "short_name": "وردي",
+      "url": "/?section=wird",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "المصحف الشريف",
+      "short_name": "المصحف",
+      "url": "/?section=quran",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "المواقيت والقبلة",
+      "short_name": "القبلة",
+      "url": "/?section=prayer",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

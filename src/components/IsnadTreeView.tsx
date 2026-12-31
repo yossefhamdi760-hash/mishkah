@@ -6,10 +6,14 @@ import {
   Bot,
   Check,
   CheckCircle2,
+  Clock,
   Compass,
   Copy,
+  Flag,
+  GitBranch,
   Layers,
   ListFilter,
+  MapPin,
   Maximize2,
   Minimize2,
   Network,
@@ -55,7 +59,17 @@ import {
   getProphetGlowSprite,
 } from '../utils/networkSprites'
 import { HadithExplorerPanel } from './HadithExplorerPanel'
+import { HadithIsnadModal, type HadithIsnadModalTarget } from './HadithIsnadModal'
+import { ImamsGeoMapView } from './ImamsGeoMapView'
+import { NarratorTimelineView } from './NarratorTimelineView'
 import { NetworkMethodologyModal } from './NetworkMethodologyModal'
+import { ReportErrorModal, type ErrorReportTarget } from './ReportErrorModal'
+import {
+  classifyNarratorGrade,
+  getChaptersForBook,
+  NARRATOR_GRADES,
+} from '../utils/narratorMeta'
+import { useNumerals } from '../utils/numerals'
 
 interface IsnadTreeViewProps {
   onOpenStudio: (payload: StudioLaunchPayload) => void
@@ -65,7 +79,8 @@ interface IsnadTreeViewProps {
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void
 }
 
-type ActiveTab = 'map' | 'explorer'
+type ActiveTab = 'map' | 'explorer' | 'geo' | 'timeline'
+type NodeColorMode = 'layer' | 'grade'
 
 type FocusMode = 'none' | 'filter' | 'entity'
 
@@ -165,7 +180,12 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 
+  const { fmt, fmtNum } = useNumerals()
   const [activeTab, setActiveTab] = useState<ActiveTab>('map')
+  const [colorMode, setColorMode] = useState<NodeColorMode>('layer')
+  const [activeChapterFilter, setActiveChapterFilter] = useState<string>('all')
+  const [isnadModalTarget, setIsnadModalTarget] = useState<HadithIsnadModalTarget | null>(null)
+  const [reportErrorTarget, setReportErrorTarget] = useState<ErrorReportTarget | null>(null)
   const [explorerSeed, setExplorerSeed] = useState<{ bookId: HadithBookId; query: string }>({
     bookId: 'bukhari',
     query: '',
@@ -424,7 +444,10 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           radius: nodeR,
           glowRadius,
           layer: n.layer,
-          color: layerColorMap.get(n.layer) ?? '#94A3B8',
+          color:
+            colorMode === 'grade'
+              ? classifyNarratorGrade(n).color
+              : layerColorMap.get(n.layer) ?? '#94A3B8',
           hitRadius: Math.max(nodeR + 10, 18),
           weight: realCount,
           linkedHadithsCount: linkedCount,
@@ -464,7 +487,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     })
 
     return { nodes, nodeMap, ringRatios }
-  }, [net, loadedCounts])
+  }, [net, loadedCounts, colorMode])
 
   // Precomputed edge geometry for zero-allocation 60fps draws
   const edgeRecords = useMemo<EdgeRecord[]>(() => {
@@ -653,6 +676,25 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   // - focusMode === 'filter': collection scope (Sahihayn / Sunan & Masanid), single book,
   //   book hover/selection, theme filter, or broad search
   //   -> preserves calm default line thickness, alpha, LOD culling & zoom-gated label rules
+  // Chapters inside the currently selected book filter
+  const chapterOptions = useMemo(() => {
+    if (activeBookFilter === 'all') return []
+    return getChaptersForBook(net, activeBookFilter)
+  }, [net, activeBookFilter])
+
+  // Narrator mention counts inside the active book + chapter filter
+  const chapterNarratorCounts = useMemo(() => {
+    if (activeBookFilter === 'all' || activeChapterFilter === 'all') return null
+    const map = new Map<string, number>()
+    for (const h of net.hadithPool) {
+      if (h.b !== activeBookFilter || (h.c || '').trim() !== activeChapterFilter) continue
+      for (const nid of h.r) {
+        map.set(nid, (map.get(nid) ?? 0) + 1)
+      }
+    }
+    return map
+  }, [net, activeBookFilter, activeChapterFilter])
+
   const highlightState = useMemo(() => {
     const activeNodeIds = new Set<string>()
     const activeEdgeIds = new Set<string>()
@@ -771,15 +813,29 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         focusMode = 'filter'
         const targetBookNodeId = `book:${activeBookFilter}`
         activeNodeIds.add(targetBookNodeId)
-        for (const e of edgeRecords) {
-          const matches =
-            e.kind === 'book'
-              ? e.to.id === targetBookNodeId
-              : e.bookIds.includes(activeBookFilter)
-          if (matches) {
-            activeEdgeIds.add(e.id)
-            activeNodeIds.add(e.from.id)
-            activeNodeIds.add(e.to.id)
+        if (activeChapterFilter !== 'all' && chapterNarratorCounts) {
+          activeNodeIds.add('prophet')
+          for (const nid of chapterNarratorCounts.keys()) {
+            activeNodeIds.add(nid)
+          }
+          for (const e of edgeRecords) {
+            if (activeNodeIds.has(e.from.id) && activeNodeIds.has(e.to.id)) {
+              if (e.kind === 'book' ? e.to.id === targetBookNodeId : e.bookIds.includes(activeBookFilter)) {
+                activeEdgeIds.add(e.id)
+              }
+            }
+          }
+        } else {
+          for (const e of edgeRecords) {
+            const matches =
+              e.kind === 'book'
+                ? e.to.id === targetBookNodeId
+                : e.bookIds.includes(activeBookFilter)
+            if (matches) {
+              activeEdgeIds.add(e.id)
+              activeNodeIds.add(e.from.id)
+              activeNodeIds.add(e.to.id)
+            }
           }
         }
       } else if (collectionScope !== 'all') {
@@ -841,6 +897,8 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     hoveredNodeId,
     activeTheme,
     activeBookFilter,
+    activeChapterFilter,
+    chapterNarratorCounts,
     collectionScope,
     searchQuery,
     filteredHadiths,
@@ -919,7 +977,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     [layout.nodeMap, flyToWorld]
   )
 
-  // Deep link support (e.g., from Home page «عرض الحديث في الشبكة»)
+  // Deep link support (e.g., from Home page «عرض الحديث في الشبكة» or Wird/Isnad jump to narrator)
   useEffect(() => {
     if (!initialHadithId) return
     const h = net.hadithsById.get(initialHadithId)
@@ -932,9 +990,15 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
           flyToWorld(compNode.x * 0.55, compNode.y * 0.55, 0.58, 560)
         }
       }, 120)
+    } else if (net.narratorsById.has(initialHadithId)) {
+      setActiveTab('map')
+      setSelection({ type: 'narrator', id: initialHadithId })
+      window.setTimeout(() => {
+        focusNodeCamera(initialHadithId, 0.92)
+      }, 160)
     }
     onClearInitialHadith?.()
-  }, [initialHadithId, net.hadithsById, onClearInitialHadith, layout.nodeMap, flyToWorld])
+  }, [initialHadithId, net.hadithsById, net.narratorsById, onClearInitialHadith, layout.nodeMap, flyToWorld, focusNodeCamera])
 
   useEffect(() => {
     if (activeTab !== 'map') return
@@ -1365,39 +1429,45 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         }
 
         // Progressive Arabic Labels: never force all names on filter; keep zoom-out clean!
+        const chapterCount = chapterNarratorCounts?.get(node.id)
         const showLabel =
           isSelected ||
           isHovered ||
+          (chapterCount !== undefined && !interacting && cam.zoom >= 0.42) ||
           (isEntityFocus && isNodeActive && (node.isHub || node.layer === 1 || (!interacting && cam.zoom >= 0.72))) ||
           (isNodeActive && !interacting && node.isHub && cam.zoom >= labelThresholdHub) ||
           (isNodeActive && !interacting && node.layer === 1 && cam.zoom >= labelThresholdCompanion) ||
           (isNodeActive && !interacting && cam.zoom >= labelThresholdAll)
 
         if (showLabel) {
+          const displayLabel =
+            chapterCount !== undefined
+              ? `${node.label} (${fmt(chapterCount)})`
+              : node.label
           const fs = clamp((node.isHub ? 12 : 10) / Math.max(cam.zoom, 0.54), 9.5, 15.5)
           ctx.font = `${isSelected || isHovered || node.isHub ? '700' : '500'} ${fs.toFixed(1)}px "IBM Plex Sans Arabic", sans-serif`
           ctx.textAlign = 'center'
           ctx.textBaseline = 'middle'
           const ly = node.y + r + fs * 0.9
           if (!interacting) {
-            const cacheKey = `n|${node.id}|${Math.round(fs * 2)}|${node.isHub || isSelected || isHovered ? 1 : 0}`
+            const cacheKey = `n|${displayLabel}|${Math.round(fs * 2)}|${node.isHub || isSelected || isHovered ? 1 : 0}`
             let tw = labelWidthCacheRef.current.get(cacheKey)
             if (tw === undefined) {
-              tw = ctx.measureText(node.label).width + 10
+              tw = ctx.measureText(displayLabel).width + 10
               labelWidthCacheRef.current.set(cacheKey, tw)
             }
             ctx.fillStyle = 'rgba(5, 9, 20, 0.84)'
             ctx.beginPath()
             ctx.roundRect(node.x - tw / 2, ly - fs * 0.64, tw, fs * 1.28, 6)
             ctx.fill()
-            if (isSelected || isHovered) {
+            if (isSelected || isHovered || chapterCount !== undefined) {
               ctx.strokeStyle = `${node.color}88`
               ctx.lineWidth = 0.9 * invZoom
               ctx.stroke()
             }
           }
           ctx.fillStyle = isSelected || isHovered ? '#FFFFFF' : '#ECEFF4'
-          ctx.fillText(node.label, node.x, ly)
+          ctx.fillText(displayLabel, node.x, ly)
         }
       }
 
@@ -1422,7 +1492,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
       ro.disconnect()
       scheduleDrawRef.current = () => {}
     }
-  }, [activeTab, layout, edgeBatches, simpleEdgeBatches, net.layers, viewMode])
+  }, [activeTab, layout, edgeBatches, simpleEdgeBatches, net.layers, viewMode, chapterNarratorCounts, fmt])
 
   // Generous screen-space hit-testing (minimum 28px touch radius on mobile!)
   const pickNode = useCallback(
@@ -1782,6 +1852,77 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
   }
 
   // =========================================================================
+  const focusNarratorFromSubView = (narratorId: string) => {
+    setActiveTab('map')
+    setSelection({ type: 'narrator', id: narratorId })
+    window.setTimeout(() => focusNodeCamera(narratorId, 0.92), 180)
+  }
+
+  // Reusable sub-navigation pill for secondary tabs
+  const renderSecondaryTabs = (current: ActiveTab) => (
+    <div
+      className="inline-flex items-center p-1 rounded-2xl self-start sm:self-auto overflow-x-auto max-w-full no-scrollbar"
+      style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-strong)' }}
+    >
+      {(
+        [
+          { id: 'map', label: 'الكوكبة الحية', icon: Compass },
+          { id: 'explorer', label: 'المستكشف', icon: BookOpen },
+          { id: 'geo', label: 'خريطة الرحلات', icon: MapPin },
+          { id: 'timeline', label: 'الخط الزمني', icon: Clock },
+        ] as const
+      ).map((tab) => {
+        const Icon = tab.icon
+        const active = current === tab.id
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all shrink-0"
+            style={{
+              backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
+              color: active ? 'var(--accent-primary-ink)' : 'var(--text-secondary)',
+            }}
+          >
+            <Icon className="w-3.5 h-3.5" />
+            <span>{tab.label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  // TAB 3: Historic Imams Journeys & Geographic Narrators Map
+  if (activeTab === 'geo') {
+    return (
+      <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 pb-nav-safe space-y-4 animate-fade-in-up">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h1 className="font-reading text-2xl sm:text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
+            خريطة رحلات الأئمة وتوزيع الرواة
+          </h1>
+          {renderSecondaryTabs('geo')}
+        </div>
+        <ImamsGeoMapView onSelectNarrator={focusNarratorFromSubView} />
+      </div>
+    )
+  }
+
+  // TAB 4: Interactive Narrators Timeline (1 AH - 300 AH)
+  if (activeTab === 'timeline') {
+    return (
+      <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 pb-nav-safe space-y-4 animate-fade-in-up">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h1 className="font-reading text-2xl sm:text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
+            الخط الزمني للرواة ({fmt('1')} – {fmt('300')} هـ)
+          </h1>
+          {renderSecondaryTabs('timeline')}
+        </div>
+        <NarratorTimelineView onSelectNarrator={focusNarratorFromSubView} onNotify={onNotify} />
+      </div>
+    )
+  }
+
   // TAB 2: Full Real Nine Books Hadith Explorer (spacious standard container)
   // =========================================================================
   if (activeTab === 'explorer') {
@@ -1801,32 +1942,11 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
               <span>مستكشف الكتب التسعة الكامل</span>
             </div>
             <h1 className="font-reading text-2xl sm:text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
-              تصفح {totalNineBooksReal.toLocaleString('en-US')} حديثاً مُسنداً
+              تصفح {fmtNum(totalNineBooksReal)} حديثاً مُسنداً
             </h1>
           </div>
 
-          <div
-            className="inline-flex items-center p-1 rounded-2xl self-start sm:self-auto"
-            style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-strong)' }}
-          >
-            <button
-              type="button"
-              onClick={() => setActiveTab('map')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              <Compass className="w-3.5 h-3.5" />
-              <span>العودة للكوكبة الحية</span>
-            </button>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
-              style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-primary-ink)' }}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>المستكشف</span>
-            </button>
-          </div>
+          {renderSecondaryTabs('explorer')}
         </div>
 
         <HadithExplorerPanel
@@ -1840,6 +1960,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             setLoadedCounts((prev) => ({ ...prev, [bookId]: totalCount }))
           }}
           onOpenMethodology={() => setMethodologyOpen(true)}
+          onSelectNarrator={focusNarratorFromSubView}
         />
 
         <NetworkMethodologyModal
@@ -1918,8 +2039,27 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
               style={{ color: 'rgba(226, 232, 240, 0.78)' }}
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">مستكشف الكتب التسعة</span>
-              <span className="sm:hidden">المستكشف</span>
+              <span className="hidden sm:inline">المستكشف</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('geo')}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer transition-all hover:text-white"
+              style={{ color: 'rgba(226, 232, 240, 0.78)' }}
+              title="خريطة رحلات الأئمة وتوزيع الرواة"
+            >
+              <MapPin className="w-3.5 h-3.5 text-[#34D399]" />
+              <span className="hidden md:inline">الرحلات</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('timeline')}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer transition-all hover:text-white"
+              style={{ color: 'rgba(226, 232, 240, 0.78)' }}
+              title="الخط الزمني للرواة (1–300 هـ)"
+            >
+              <Clock className="w-3.5 h-3.5 text-[#A78BFA]" />
+              <span className="hidden md:inline">الزمني</span>
             </button>
             <button
               type="button"
@@ -2227,6 +2367,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
               type="button"
               onClick={() => {
                 setActiveBookFilter('all')
+                setActiveChapterFilter('all')
                 setActiveTheme('all')
               }}
               className="px-2.5 py-1 rounded-xl text-[10.5px] font-semibold shrink-0 cursor-pointer transition-all"
@@ -2249,7 +2390,11 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                 <button
                   key={book.id}
                   type="button"
-                  onClick={() => setActiveBookFilter(active ? 'all' : book.id)}
+                  onClick={() => {
+                    const nextBook = active ? 'all' : book.id
+                    setActiveBookFilter(nextBook)
+                    setActiveChapterFilter('all')
+                  }}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10.5px] font-semibold shrink-0 cursor-pointer transition-all hover:text-white"
                   style={{
                     backgroundColor: active ? `${book.color}2E` : 'transparent',
@@ -2270,21 +2415,85 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
             })}
           </div>
 
-          {/* Desktop subtle Layer Color Legend */}
+          {/* Chapter/Bab filter when a specific Imam/book is selected */}
+          {activeBookFilter !== 'all' && chapterOptions.length > 0 && (
+            <div
+              className="pointer-events-auto flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-2xl w-fit max-w-full"
+              style={{
+                backgroundColor: 'rgba(6, 10, 22, 0.84)',
+                backdropFilter: 'blur(16px)',
+                border: '1px solid rgba(242, 201, 76, 0.28)',
+              }}
+            >
+              <span className="text-[10.5px] font-bold text-[#F7DC88] shrink-0">الباب/الكتاب:</span>
+              <select
+                value={activeChapterFilter}
+                onChange={(e) => setActiveChapterFilter(e.target.value)}
+                className="bg-transparent text-[11px] font-semibold text-slate-100 outline-none cursor-pointer max-w-[210px] sm:max-w-[260px]"
+              >
+                <option value="all" className="bg-[#070B14] text-slate-100">
+                  جميع الأبواب ({fmt(chapterOptions.length)})
+                </option>
+                {chapterOptions.map((ch) => (
+                  <option key={ch.chapter} value={ch.chapter} className="bg-[#070B14] text-slate-100">
+                    {ch.chapter} ({fmt(ch.count)})
+                  </option>
+                ))}
+              </select>
+              {activeChapterFilter !== 'all' && chapterNarratorCounts && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#34D399]/18 text-[#6EE7B7] font-semibold tabular-nums">
+                  {fmt(chapterNarratorCounts.size)} راوٍ في الباب
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Color Mode Toggle & Adaptive Color Legend */}
           <div
-            className="hidden md:flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-xl text-[10px] text-slate-300/80 w-fit"
+            className="pointer-events-auto hidden md:flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-xl text-[10px] text-slate-300/85 w-fit"
             style={{
-              backgroundColor: 'rgba(6, 10, 22, 0.6)',
+              backgroundColor: 'rgba(6, 10, 22, 0.68)',
               backdropFilter: 'blur(12px)',
-              border: '1px solid rgba(148, 163, 184, 0.12)',
+              border: '1px solid rgba(148, 163, 184, 0.14)',
             }}
           >
-            {net.layers.map((l) => (
-              <span key={l.layer} className="inline-flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: l.color, boxShadow: `0 0 6px ${l.color}` }} />
-                <span>{l.shortLabel}</span>
-              </span>
-            ))}
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-white/5 border border-white/10 ml-1">
+              <button
+                type="button"
+                onClick={() => setColorMode('layer')}
+                className="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer"
+                style={{
+                  backgroundColor: colorMode === 'layer' ? 'rgba(212, 175, 55, 0.25)' : 'transparent',
+                  color: colorMode === 'layer' ? '#F7DC88' : '#94A3B8',
+                }}
+              >
+                حسب الطبقة
+              </button>
+              <button
+                type="button"
+                onClick={() => setColorMode('grade')}
+                className="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer"
+                style={{
+                  backgroundColor: colorMode === 'grade' ? 'rgba(56, 189, 248, 0.25)' : 'transparent',
+                  color: colorMode === 'grade' ? '#7DD3FC' : '#94A3B8',
+                }}
+              >
+                حسب الدرجة
+              </button>
+            </div>
+            {colorMode === 'layer'
+              ? net.layers.map((l) => (
+                  <span key={l.layer} className="inline-flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: l.color, boxShadow: `0 0 6px ${l.color}` }} />
+                    <span>{l.shortLabel}</span>
+                  </span>
+                ))
+              : NARRATOR_GRADES.map((g) => (
+                  <span key={g.key} className="inline-flex items-center gap-1" title={g.description}>
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: g.color, boxShadow: `0 0 6px ${g.color}` }} />
+                    <span>{g.shortLabel}</span>
+                  </span>
+                ))}
           </div>
         </div>
 
@@ -2422,13 +2631,62 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
 
             {selectedNarrator && (
               <div className="space-y-2.5 text-xs">
-                <div className="rounded-xl p-2.5 text-[11px] bg-white/[0.04] text-slate-300 border border-white/[0.06]">
-                  <strong className="text-[#F7DC88]">درجة التوثيق:</strong>{' '}
-                  {selectedNarrator.reliability}
+                <div className="rounded-xl p-2.5 text-[11px] bg-white/[0.04] text-slate-300 border border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <strong className="text-[#F7DC88]">درجة التوثيق:</strong>{' '}
+                    <span style={{ color: classifyNarratorGrade(selectedNarrator).color }}>
+                      {selectedNarrator.reliability}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setReportErrorTarget({
+                        kind: 'narrator',
+                        id: selectedNarrator.id,
+                        title: selectedNarrator.name,
+                        source: selectedNarrator.era,
+                        excerpt: selectedNarrator.bio,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold cursor-pointer bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25"
+                  >
+                    <Flag className="w-3 h-3" />
+                    <span>أبلغ عن خطأ</span>
+                  </button>
                 </div>
+
+                {activeChapterFilter !== 'all' && chapterNarratorCounts && (
+                  <div className="rounded-xl px-3 py-1.5 text-[10.5px] bg-[#34D399]/12 border border-[#34D399]/28 text-[#6EE7B7] font-semibold">
+                    مواضع ذكره في «{activeChapterFilter}»: {fmt(chapterNarratorCounts.get(selectedNarrator.id) ?? 0)}
+                  </div>
+                )}
+
                 <p className="leading-relaxed text-[11.5px] text-slate-300">
                   {selectedNarrator.bio}
                 </p>
+
+                {/* Book mention distribution bars */}
+                {selectedNarrator.bookCounts && Object.keys(selectedNarrator.bookCounts).length > 0 && (
+                  <div className="rounded-xl p-2.5 bg-white/[0.03] border border-white/[0.06] space-y-1.5">
+                    <div className="text-[10px] font-bold text-slate-300">
+                      مواضع ذكره عبر الكتب التسعة ({fmtNum(selectedNarrator.narrationCount)} إجمالاً)
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {HADITH_BOOK_SOURCES.filter((b) => (selectedNarrator.bookCounts?.[b.id] ?? 0) > 0).map((b) => (
+                        <div
+                          key={b.id}
+                          className="rounded-lg px-2 py-1 text-[9.5px] flex items-center justify-between gap-1 bg-black/30"
+                        >
+                          <span className="truncate" style={{ color: b.color }}>{b.shortName}</span>
+                          <span className="tabular-nums font-bold text-slate-200">
+                            {fmt(selectedNarrator.bookCounts?.[b.id] ?? 0)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {(selectedNarrator.teachers?.length ?? 0) > 0 && (
                   <div className="space-y-1">
@@ -2719,6 +2977,39 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
                             <button
                               type="button"
                               onClick={() =>
+                                setIsnadModalTarget({
+                                  bookId: entry.b,
+                                  num: entry.n,
+                                  chapter: entry.c,
+                                  text: entry.t,
+                                  grade: entry.g,
+                                  narratorIds: entry.r,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer bg-sky-500/18 text-sky-300 hover:bg-sky-500/28"
+                            >
+                              <GitBranch className="w-3 h-3" />
+                              <span>شجرة السند</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReportErrorTarget({
+                                  kind: 'hadith',
+                                  id: `${entry.b}-${entry.n}`,
+                                  title: `${src.arabicName} · حديث ${fmt(entry.n)}`,
+                                  source: entry.c || src.arabicName,
+                                  excerpt: entry.t.slice(0, 180),
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                            >
+                              <Flag className="w-3 h-3" />
+                              <span>أبلغ عن خطأ</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
                                 onOpenAi({
                                   contextText: `${entry.t}\n(${src.arabicName} · حديث رقم ${entry.n})`,
                                   contextTitle: `${src.shortName} #${entry.n}`,
@@ -2987,6 +3278,22 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
         totalNarrators={net.stats.totalNarrators}
         totalPaths={net.stats.totalPaths}
         onClose={() => setMethodologyOpen(false)}
+      />
+
+      <HadithIsnadModal
+        target={isnadModalTarget}
+        onClose={() => setIsnadModalTarget(null)}
+        onSelectNarrator={(nid) => {
+          setSelection({ type: 'narrator', id: nid })
+          focusNodeCamera(nid, 0.92)
+        }}
+        onReportError={(t) => setReportErrorTarget(t)}
+      />
+
+      <ReportErrorModal
+        target={reportErrorTarget}
+        onClose={() => setReportErrorTarget(null)}
+        onNotify={onNotify}
       />
     </div>
   )

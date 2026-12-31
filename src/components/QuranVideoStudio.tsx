@@ -10,6 +10,8 @@ import {
   List,
   Loader2,
   Minus,
+  Pause,
+  Play,
   Plus,
   RectangleHorizontal,
   RectangleVertical,
@@ -23,6 +25,8 @@ import {
 import { SURAH_INDEX } from '../data/surahIndex'
 import {
   fetchSurahUthmani,
+  getAyahAudioCorsUrl,
+  getAyahAudioUrl,
   RECITERS,
   stripLeadingBismillah,
   toArabicDigits,
@@ -36,6 +40,8 @@ import type {
 import { arabicIncludes } from '../utils/arabicNormalize'
 import { ensureFontsLoaded } from '../utils/quoteCanvas'
 import {
+  AYAH_GAP_SECONDS,
+  buildPreviewAyahLayouts,
   detectSupportedVideoMime,
   detectVideoExportCapability,
   formatFileSize,
@@ -46,7 +52,9 @@ import {
   preloadMishkahLogo,
   QURAN_VIDEO_ASPECTS,
   QURAN_VIDEO_THEMES,
+  renderLivePreviewFrame,
   renderQuranVideoPreview,
+  type PreviewAyahLayoutSet,
   type QuranVideoDisplayOptions,
   type VideoExportCapability,
   type VideoExportProgress,
@@ -180,6 +188,16 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
   const [exportError, setExportError] = useState<string | null>(null)
   const [showResultVideo, setShowResultVideo] = useState(false)
 
+  // Live preview playback state (before export)
+  const [previewPlaying, setPreviewPlaying] = useState(false)
+  const [previewPausedMidway, setPreviewPausedMidway] = useState(false)
+  const [previewBuffering, setPreviewBuffering] = useState(false)
+  const [previewAyahIndex, setPreviewAyahIndex] = useState(0)
+  const [previewCurrentTime, setPreviewCurrentTime] = useState(0)
+  const [previewDuration, setPreviewDuration] = useState(0)
+  const [previewOverallProgress, setPreviewOverallProgress] = useState(0)
+  const [previewError, setPreviewError] = useState<string | null>(null)
+
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const previewStageRef = useRef<HTMLElement>(null)
@@ -189,6 +207,27 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
   const selectOnMouseUpRef = useRef<{ from: boolean; to: boolean }>({ from: false, to: false })
   const activePickerItemRef = useRef<HTMLButtonElement | null>(null)
   const pickerSearchInputRef = useRef<HTMLInputElement>(null)
+
+  // Live preview audio & animation refs
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null)
+  const previewPreloadRef = useRef<HTMLAudioElement | null>(null)
+  const previewRafRef = useRef<number>(0)
+  const previewGapTimerRef = useRef<number>(0)
+  const previewSessionRef = useRef<number>(0)
+  const previewIndexRef = useRef<number>(0)
+  const previewInGapRef = useRef<boolean>(false)
+  const previewActiveRef = useRef<boolean>(false)
+  const previewPlayingRef = useRef<boolean>(false)
+  const previewStartedPerfRef = useRef<number>(0)
+  const previewLastUiPerfRef = useRef<number>(0)
+  const previewLayoutsRef = useRef<PreviewAyahLayoutSet[]>([])
+  const startPreviewAtIndexRef = useRef<(index: number, initialFraction?: number) => void>(() => undefined)
+  const optionsRef = useRef<QuranVideoDisplayOptions>(options)
+  const surahNumberRef = useRef<number>(surahNumber)
+  const reciterIdRef = useRef<ReciterId>(reciterId)
+  const surahNameRef = useRef<string>('')
+  const reciterNameRef = useRef<string>('')
+  const selectedAyahsRef = useRef<CachedSurah['ayahs']>([])
 
   const supportedMime = useMemo(() => detectSupportedVideoMime(), [])
   const exportSupported = useMemo(() => isVideoExportSupported(), [])
@@ -217,6 +256,28 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
       (a) => a.numberInSurah >= normalizedFrom && a.numberInSurah <= normalizedTo
     )
   }, [surahData, surahNumber, normalizedFrom, normalizedTo])
+
+  const activeSurahName = surahData?.meta.name ?? activeSurahMeta.name
+  const selectionKey = `${surahNumber}:${normalizedFrom}:${normalizedTo}:${reciterId}`
+  const prevSelectionKeyRef = useRef<string>(selectionKey)
+
+  const previewMarkerFractions = useMemo(() => {
+    if (selectedCount <= 1 || selectedCount > 30) return []
+    return Array.from({ length: selectedCount - 1 }, (_, i) => (i + 1) / selectedCount)
+  }, [selectedCount])
+
+  const currentPreviewAyah =
+    selectedAyahs[Math.min(previewAyahIndex, Math.max(0, selectedAyahs.length - 1))] ?? null
+
+  // Keep refs synchronized for live RAF canvas loop
+  useEffect(() => {
+    optionsRef.current = options
+    surahNumberRef.current = surahNumber
+    reciterIdRef.current = reciterId
+    surahNameRef.current = activeSurahName
+    reciterNameRef.current = activeReciter.name
+    selectedAyahsRef.current = selectedAyahs
+  }, [options, surahNumber, reciterId, activeSurahName, activeReciter.name, selectedAyahs])
 
   const activeSurahAyahs = useMemo(
     () => (surahData && surahData.surahNumber === surahNumber ? surahData.ayahs : []),
@@ -325,9 +386,368 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
     }
   }, [surahNumber])
 
-  // Cleanup any object URL & abort active recording on unmount
+  const releasePreviewAudio = useCallback(() => {
+    previewSessionRef.current += 1
+    if (previewRafRef.current) {
+      window.cancelAnimationFrame(previewRafRef.current)
+      previewRafRef.current = 0
+    }
+    if (previewGapTimerRef.current) {
+      window.clearTimeout(previewGapTimerRef.current)
+      previewGapTimerRef.current = 0
+    }
+    if (previewAudioRef.current) {
+      try {
+        previewAudioRef.current.pause()
+        previewAudioRef.current.currentTime = 0
+        previewAudioRef.current.onended = null
+        previewAudioRef.current.onerror = null
+        previewAudioRef.current.onwaiting = null
+        previewAudioRef.current.onplaying = null
+        previewAudioRef.current.oncanplay = null
+        previewAudioRef.current.onloadedmetadata = null
+        previewAudioRef.current.src = ''
+        previewAudioRef.current.load()
+      } catch {
+        // Ignore cleanup errors
+      }
+      previewAudioRef.current = null
+    }
+    if (previewPreloadRef.current) {
+      try {
+        previewPreloadRef.current.pause()
+        previewPreloadRef.current.src = ''
+        previewPreloadRef.current.load()
+      } catch {
+        // Ignore cleanup errors
+      }
+      previewPreloadRef.current = null
+    }
+    previewInGapRef.current = false
+  }, [])
+
+  const stopPreviewPlayback = useCallback(
+    (resetUi = true) => {
+      releasePreviewAudio()
+      previewActiveRef.current = false
+      previewPlayingRef.current = false
+      previewIndexRef.current = 0
+      if (resetUi) {
+        setPreviewPlaying(false)
+        setPreviewPausedMidway(false)
+        setPreviewBuffering(false)
+        setPreviewAyahIndex(0)
+        setPreviewCurrentTime(0)
+        setPreviewDuration(0)
+        setPreviewOverallProgress(0)
+        setPreviewError(null)
+      }
+    },
+    [releasePreviewAudio]
+  )
+
+  const preloadNextPreviewAyah = useCallback((nextIndex: number) => {
+    const ayahs = selectedAyahsRef.current
+    if (nextIndex < 0 || nextIndex >= ayahs.length) return
+    const nextAyah = ayahs[nextIndex]
+    try {
+      if (previewPreloadRef.current) {
+        previewPreloadRef.current.src = ''
+        previewPreloadRef.current = null
+      }
+      const nextAudio = new Audio()
+      nextAudio.preload = 'auto'
+      nextAudio.src = getAyahAudioCorsUrl(
+        reciterIdRef.current,
+        surahNumberRef.current,
+        nextAyah.numberInSurah
+      )
+      previewPreloadRef.current = nextAudio
+    } catch {
+      // Ignore preload errors
+    }
+  }, [])
+
+  const drawCurrentPreviewFrame = useCallback(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const layouts = previewLayoutsRef.current
+    const idx = Math.max(0, Math.min(previewIndexRef.current, layouts.length - 1))
+    const layoutSet = layouts[idx]
+    if (!layoutSet) return
+
+    const audio = previewAudioRef.current
+    const curTime = audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0
+    const dur =
+      audio && Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : layoutSet.estimatedSeconds
+    const total = Math.max(1, layouts.length)
+    const fracInAyah = previewInGapRef.current ? 1 : Math.max(0, Math.min(1, curTime / Math.max(0.25, dur)))
+    const overall = Math.max(0, Math.min(1, (idx + fracInAyah) / total))
+    const markers =
+      total > 1 && total <= 30
+        ? Array.from({ length: total - 1 }, (_, i) => (i + 1) / total)
+        : undefined
+    const ambientPhase = ((performance.now() - previewStartedPerfRef.current) / 1000) * 1.15
+
+    renderLivePreviewFrame({
+      canvas,
+      surahName: surahNameRef.current,
+      reciterName: reciterNameRef.current,
+      layoutSet,
+      options: optionsRef.current,
+      ayahCurrentTime: curTime,
+      ayahDuration: dur,
+      overallProgress: overall,
+      markerFractions: markers,
+      ambientPhase,
+      inGap: previewInGapRef.current,
+    })
+
+    const perfNow = performance.now()
+    if (perfNow - previewLastUiPerfRef.current >= 90) {
+      previewLastUiPerfRef.current = perfNow
+      setPreviewCurrentTime(curTime)
+      setPreviewDuration(dur)
+      setPreviewOverallProgress(overall)
+    }
+  }, [])
+
+  const startPreviewRafLoop = useCallback(() => {
+    if (previewRafRef.current) {
+      window.cancelAnimationFrame(previewRafRef.current)
+      previewRafRef.current = 0
+    }
+    const tick = () => {
+      if (!previewActiveRef.current) return
+      drawCurrentPreviewFrame()
+      if (previewPlayingRef.current || previewInGapRef.current) {
+        previewRafRef.current = window.requestAnimationFrame(tick)
+      } else {
+        previewRafRef.current = 0
+      }
+    }
+    previewRafRef.current = window.requestAnimationFrame(tick)
+  }, [drawCurrentPreviewFrame])
+
+  const startPreviewAtIndex = useCallback(
+    (index: number, initialFraction = 0) => {
+      const ayahs = selectedAyahsRef.current
+      const canvas = canvasRef.current
+      if (!canvas || ayahs.length === 0) return
+
+      // Ensure layouts exist for current selection & options
+      if (previewLayoutsRef.current.length !== ayahs.length) {
+        previewLayoutsRef.current = buildPreviewAyahLayouts(
+          canvas,
+          surahNumberRef.current,
+          ayahs,
+          optionsRef.current
+        )
+      }
+
+      const safeIdx = Math.max(0, Math.min(ayahs.length - 1, index))
+      const ayah = ayahs[safeIdx]
+
+      // Clean any prior audio/timer before starting this index
+      releasePreviewAudio()
+      const sessionId = previewSessionRef.current
+
+      previewActiveRef.current = true
+      previewPlayingRef.current = true
+      previewIndexRef.current = safeIdx
+      previewInGapRef.current = false
+      if (!previewStartedPerfRef.current) previewStartedPerfRef.current = performance.now()
+      previewLastUiPerfRef.current = 0
+
+      setPreviewError(null)
+      setPreviewPlaying(true)
+      setPreviewPausedMidway(false)
+      setPreviewBuffering(true)
+      setPreviewAyahIndex(safeIdx)
+      setPreviewCurrentTime(0)
+      setPreviewOverallProgress(safeIdx / Math.max(1, ayahs.length))
+
+      const audio = new Audio()
+      audio.preload = 'auto'
+      const primaryUrl = getAyahAudioCorsUrl(
+        reciterIdRef.current,
+        surahNumberRef.current,
+        ayah.numberInSurah
+      )
+      const fallbackUrl = getAyahAudioUrl(reciterIdRef.current, ayah.number)
+      let triedFallback = false
+
+      const handleSeekOnLoad = () => {
+        if (previewSessionRef.current !== sessionId) return
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          setPreviewDuration(audio.duration)
+          if (initialFraction > 0.01 && initialFraction < 0.99) {
+            try {
+              audio.currentTime = audio.duration * initialFraction
+            } catch {
+              // Ignore seek errors before buffer ready
+            }
+          }
+        }
+      }
+
+      audio.onloadedmetadata = handleSeekOnLoad
+      audio.onwaiting = () => {
+        if (previewSessionRef.current !== sessionId) return
+        setPreviewBuffering(true)
+      }
+      audio.oncanplay = () => {
+        if (previewSessionRef.current !== sessionId) return
+        setPreviewBuffering(false)
+      }
+      audio.onplaying = () => {
+        if (previewSessionRef.current !== sessionId) return
+        setPreviewBuffering(false)
+        setPreviewPlaying(true)
+        preloadNextPreviewAyah(safeIdx + 1)
+      }
+      audio.onended = () => {
+        if (previewSessionRef.current !== sessionId) return
+        const total = selectedAyahsRef.current.length
+        if (safeIdx < total - 1) {
+          previewInGapRef.current = true
+          drawCurrentPreviewFrame()
+          setPreviewOverallProgress((safeIdx + 1) / Math.max(1, total))
+          previewGapTimerRef.current = window.setTimeout(() => {
+            if (previewSessionRef.current !== sessionId) return
+            previewInGapRef.current = false
+            startPreviewAtIndexRef.current(safeIdx + 1, 0)
+          }, Math.round(AYAH_GAP_SECONDS * 1000))
+        } else {
+          // Finished entire selected range cleanly
+          stopPreviewPlayback(true)
+        }
+      }
+      audio.onerror = () => {
+        if (previewSessionRef.current !== sessionId) return
+        if (!triedFallback && fallbackUrl !== primaryUrl) {
+          triedFallback = true
+          audio.src = fallbackUrl
+          void audio.play().catch(() => {
+            if (previewSessionRef.current !== sessionId) return
+            setPreviewError(`تعذر تشغيل تلاوة الآية ${toArabicDigits(ayah.numberInSurah)}. تحقق من الاتصال بالإنترنت.`)
+            stopPreviewPlayback(false)
+            setPreviewPlaying(false)
+            setPreviewBuffering(false)
+            setPreviewPausedMidway(false)
+          })
+          return
+        }
+        setPreviewError(`تعذر تشغيل تلاوة الآية ${toArabicDigits(ayah.numberInSurah)}. تحقق من الاتصال بالإنترنت.`)
+        stopPreviewPlayback(false)
+        setPreviewPlaying(false)
+        setPreviewBuffering(false)
+        setPreviewPausedMidway(false)
+      }
+
+      previewAudioRef.current = audio
+      audio.src = primaryUrl
+      startPreviewRafLoop()
+
+      void audio.play().catch((err: unknown) => {
+        if (previewSessionRef.current !== sessionId) return
+        // Auto-retry fallback URL only if not user-gesture blocked
+        const isNotAllowed = err instanceof DOMException && err.name === 'NotAllowedError'
+        if (isNotAllowed) {
+          setPreviewError('اضغط زر التشغيل مرة أخرى للسماح بتشغيل الصوت في متصفحك.')
+        } else {
+          setPreviewError(`تعذر تشغيل صوت الآية ${toArabicDigits(ayah.numberInSurah)}.`)
+        }
+        stopPreviewPlayback(false)
+        setPreviewPlaying(false)
+        setPreviewBuffering(false)
+        setPreviewPausedMidway(false)
+      })
+    },
+    [drawCurrentPreviewFrame, preloadNextPreviewAyah, releasePreviewAudio, startPreviewRafLoop, stopPreviewPlayback]
+  )
+
+  const handleTogglePreviewPlayback = useCallback(() => {
+    if (isExporting || showResultVideo || selectedAyahs.length === 0) return
+
+    if (previewPlaying) {
+      // Pause right here so user can inspect the frame or resume seamlessly
+      previewPlayingRef.current = false
+      if (previewGapTimerRef.current) {
+        window.clearTimeout(previewGapTimerRef.current)
+        previewGapTimerRef.current = 0
+        previewInGapRef.current = false
+      }
+      if (previewRafRef.current) {
+        window.cancelAnimationFrame(previewRafRef.current)
+        previewRafRef.current = 0
+      }
+      try {
+        previewAudioRef.current?.pause()
+      } catch {
+        // Ignore
+      }
+      setPreviewPlaying(false)
+      setPreviewBuffering(false)
+      setPreviewPausedMidway(true)
+      drawCurrentPreviewFrame()
+      return
+    }
+
+    if (previewPausedMidway && previewAudioRef.current && previewActiveRef.current) {
+      const audio = previewAudioRef.current
+      const sessionId = previewSessionRef.current
+      previewPlayingRef.current = true
+      setPreviewPlaying(true)
+      setPreviewPausedMidway(false)
+      setPreviewError(null)
+      startPreviewRafLoop()
+      void audio.play().catch(() => {
+        if (previewSessionRef.current !== sessionId) return
+        startPreviewAtIndex(previewIndexRef.current, 0)
+      })
+      return
+    }
+
+    // Start fresh from the first selected ayah
+    startPreviewAtIndex(0, 0)
+  }, [
+    drawCurrentPreviewFrame,
+    isExporting,
+    previewPausedMidway,
+    previewPlaying,
+    selectedAyahs.length,
+    showResultVideo,
+    startPreviewAtIndex,
+    startPreviewRafLoop,
+  ])
+
+  const handleSeekPreviewBar = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (isExporting || showResultVideo || selectedAyahs.length === 0) return
+      const rect = e.currentTarget.getBoundingClientRect()
+      if (rect.width <= 0) return
+      // RTL-aware progress bar: right edge = 0%, left edge = 100%
+      const rawRatio = (rect.right - e.clientX) / rect.width
+      const ratio = Math.max(0, Math.min(0.999, rawRatio))
+      const exactIdx = ratio * selectedAyahs.length
+      const targetIdx = Math.min(selectedAyahs.length - 1, Math.floor(exactIdx))
+      const withinAyahFrac = exactIdx - targetIdx
+      startPreviewAtIndex(targetIdx, withinAyahFrac)
+    },
+    [isExporting, selectedAyahs.length, showResultVideo, startPreviewAtIndex]
+  )
+
+  useEffect(() => {
+    startPreviewAtIndexRef.current = startPreviewAtIndex
+  }, [startPreviewAtIndex])
+
+  // Cleanup any object URL, preview audio & abort active recording on unmount
   useEffect(() => {
     return () => {
+      stopPreviewPlayback(false)
       abortControllerRef.current?.abort()
       abortControllerRef.current = null
       if (resultUrlRef.current) {
@@ -335,7 +755,41 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
         resultUrlRef.current = null
       }
     }
-  }, [])
+  }, [stopPreviewPlayback])
+
+  // Mandatory auto-stop & reset if Surah, verse range, or Reciter changes
+  useEffect(() => {
+    if (prevSelectionKeyRef.current !== selectionKey) {
+      prevSelectionKeyRef.current = selectionKey
+      releasePreviewAudio()
+      previewActiveRef.current = false
+      previewPlayingRef.current = false
+      previewIndexRef.current = 0
+    }
+  }, [selectionKey, releasePreviewAudio])
+
+  // Recompute preview slide layouts whenever selection, aspect, display toggles, fonts, or logo change
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas || selectedAyahs.length === 0 || isExporting || showResultVideo) {
+      previewLayoutsRef.current = []
+      return
+    }
+    previewLayoutsRef.current = buildPreviewAyahLayouts(canvas, surahNumber, selectedAyahs, options)
+    // If paused midway or actively playing, immediately redraw with the updated theme/layout
+    if (previewActiveRef.current) {
+      drawCurrentPreviewFrame()
+    }
+  }, [
+    selectedAyahs,
+    surahNumber,
+    options,
+    fontsReady,
+    logoReady,
+    isExporting,
+    showResultVideo,
+    drawCurrentPreviewFrame,
+  ])
 
   const clearPreviousResult = useCallback(() => {
     if (resultUrlRef.current) {
@@ -348,9 +802,9 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
     setProgress(INITIAL_PROGRESS)
   }, [])
 
-  // Render live canvas preview whenever settings or ayah selection change (not while recording!)
+  // Render static canvas preview whenever settings or ayah selection change (not while recording or live-previewing!)
   useEffect(() => {
-    if (isExporting || showResultVideo) return
+    if (isExporting || showResultVideo || previewPlaying || previewPausedMidway) return
     const canvas = canvasRef.current
     if (!canvas) return
     const previewAyah = selectedAyahs[0] ?? null
@@ -359,37 +813,43 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
 
     renderQuranVideoPreview(canvas, {
       surahNumber,
-      surahName: surahData?.meta.name ?? activeSurahMeta.name,
+      surahName: activeSurahName,
       reciterName: activeReciter.name,
       ayah: previewAyah,
       options,
       sampleProgress,
+      markerFractions: previewMarkerFractions,
     })
   }, [
     isExporting,
     showResultVideo,
+    previewPlaying,
+    previewPausedMidway,
     fontsReady,
     logoReady,
     surahNumber,
-    surahData,
-    activeSurahMeta.name,
+    activeSurahName,
     activeReciter.name,
     selectedAyahs,
     selectedCount,
     options,
+    previewMarkerFractions,
   ])
 
   const applyRange = useCallback(
     (nextFrom: number, nextTo: number) => {
       const clampedFrom = clampAyahNumber(nextFrom, activeSurahMeta.ayahs)
       const clampedTo = clampAyahNumber(nextTo, activeSurahMeta.ayahs)
+      if (clampedFrom !== fromAyah || clampedTo !== toAyah) {
+        stopPreviewPlayback(true)
+      }
       setFromAyah(clampedFrom)
       setToAyah(clampedTo)
       setFromInput(String(clampedFrom))
       setToInput(String(clampedTo))
       if (exportResult) setShowResultVideo(false)
     },
-    [activeSurahMeta.ayahs, exportResult]
+    [activeSurahMeta.ayahs, exportResult, fromAyah, stopPreviewPlayback, toAyah]
   )
 
   const commitBound = useCallback(
@@ -499,6 +959,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
   }
 
   const handleSurahChange = (nextSurah: number) => {
+    stopPreviewPlayback(true)
     const meta = SURAH_INDEX.find((s) => s.number === nextSurah) ?? SURAH_INDEX[0]
     const nextTo = Math.min(7, meta.ayahs)
     setSurahNumber(nextSurah)
@@ -513,6 +974,8 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
 
   const handleStartExport = async () => {
     if (isExporting) return
+    // Always stop & reset live preview playback before starting export
+    stopPreviewPlayback(true)
     const canvas = canvasRef.current
     if (!canvas) return
     if (!exportSupported) {
@@ -600,6 +1063,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
 
   const handleReplayPreview = () => {
     if (!exportResult) return
+    stopPreviewPlayback(true)
     setShowResultVideo(true)
     previewStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     window.requestAnimationFrame(() => {
@@ -616,6 +1080,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
 
   const handleReset = () => {
     if (isExporting) return
+    stopPreviewPlayback(true)
     const resetTo = Math.min(7, initialMeta.ayahs)
     setOptions(DEFAULT_DISPLAY_OPTIONS)
     setSurahNumber(safeInitialSurah)
@@ -933,8 +1398,11 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                 type="button"
                 disabled={isExporting}
                 onClick={() => {
-                  setReciterId(r.id)
-                  if (exportResult) setShowResultVideo(false)
+                  if (r.id !== reciterId) {
+                    stopPreviewPlayback(true)
+                    setReciterId(r.id)
+                    if (exportResult) setShowResultVideo(false)
+                  }
                 }}
                 className="w-full px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-right cursor-pointer transition-all disabled:opacity-55"
                 style={{
@@ -1288,7 +1756,12 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
             {exportResult && !isExporting && (
               <button
                 type="button"
-                onClick={() => setShowResultVideo((v) => !v)}
+                onClick={() => {
+                  if (!showResultVideo) {
+                    stopPreviewPlayback(true)
+                  }
+                  setShowResultVideo((v) => !v)
+                }}
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer transition-all hover:brightness-110 shrink-0"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
@@ -1368,6 +1841,157 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
               />
             )}
           </div>
+
+          {/* Live Preview Audio & Sync Playback Bar (below canvas before export) */}
+          {!isExporting && !showResultVideo && (
+            <div
+              className="relative z-10 shrink-0 w-full px-3.5 sm:px-5 pb-3 pt-1"
+            >
+              <div
+                className="w-full max-w-2xl mx-auto rounded-2xl px-3 py-2 flex flex-col gap-1.5"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--bg-elevated) 92%, transparent)',
+                  border: '1px solid var(--border-subtle)',
+                  backdropFilter: 'blur(12px)',
+                  WebkitBackdropFilter: 'blur(12px)',
+                  boxShadow: '0 8px 24px -14px rgba(0, 0, 0, 0.55)',
+                }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {/* Play / Pause Button */}
+                  <button
+                    type="button"
+                    disabled={loadingSurah || selectedAyahs.length === 0}
+                    onClick={handleTogglePreviewPlayback}
+                    aria-label={previewPlaying ? 'إيقاف المعاينة مؤقتاً' : 'معاينة وتشغيل التلاوة'}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-xl text-[11.5px] font-bold shrink-0 cursor-pointer transition-all hover:brightness-105 active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                    style={{
+                      backgroundColor: previewPlaying
+                        ? 'var(--accent-primary-soft)'
+                        : 'var(--accent-primary)',
+                      color: previewPlaying
+                        ? 'var(--accent-primary)'
+                        : 'var(--accent-primary-ink)',
+                      border: previewPlaying
+                        ? '1px solid var(--accent-primary)'
+                        : '1px solid transparent',
+                    }}
+                  >
+                    {previewBuffering && previewPlaying ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    ) : previewPlaying ? (
+                      <Pause className="w-3.5 h-3.5 shrink-0 fill-current" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5 shrink-0 fill-current" />
+                    )}
+                    <span>{previewPlaying ? 'إيقاف مؤقت' : previewPausedMidway ? 'متابعة' : 'معاينة / تشغيل'}</span>
+                  </button>
+
+                  {/* Progress Track + Ayah Indicator */}
+                  <div className="flex-1 min-w-0 flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2 text-[10.5px] min-w-0">
+                      <span
+                        className="inline-flex items-center gap-1.5 font-semibold truncate"
+                        style={{ color: previewPlaying || previewPausedMidway ? 'var(--accent-primary)' : 'var(--text-secondary)' }}
+                      >
+                        {(previewPlaying || previewPausedMidway) && (
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${previewPlaying ? 'animate-soft-pulse' : ''}`}
+                            style={{ backgroundColor: 'var(--accent-primary)' }}
+                          />
+                        )}
+                        <span className="truncate">
+                          {currentPreviewAyah
+                            ? `الآية ${toArabicDigits(currentPreviewAyah.numberInSurah)}`
+                            : `الآية ${toArabicDigits(normalizedFrom)}`}
+                          {selectedCount > 1 && (
+                            <span className="opacity-70 font-normal mr-1">
+                              ({toArabicDigits(Math.min(previewAyahIndex + 1, selectedCount))} / {toArabicDigits(selectedCount)})
+                            </span>
+                          )}
+                        </span>
+                      </span>
+
+                      <span
+                        className="text-[10px] tabular-nums shrink-0 font-medium"
+                        dir="ltr"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {previewPlaying || previewPausedMidway
+                          ? `${formatVideoDuration(previewCurrentTime)} / ${formatVideoDuration(previewDuration)}`
+                          : activeReciter.shortName}
+                      </span>
+                    </div>
+
+                    {/* Interactive Progress Bar */}
+                    <div
+                      role="slider"
+                      tabIndex={0}
+                      aria-label="شريط تقدم معاينة الفيديو"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(previewOverallProgress * 100)}
+                      onClick={handleSeekPreviewBar}
+                      onKeyDown={(e) => {
+                        if (selectedAyahs.length === 0) return
+                        if (e.key === 'ArrowLeft') {
+                          e.preventDefault()
+                          startPreviewAtIndex(Math.min(selectedAyahs.length - 1, previewAyahIndex + 1), 0)
+                        } else if (e.key === 'ArrowRight') {
+                          e.preventDefault()
+                          startPreviewAtIndex(Math.max(0, previewAyahIndex - 1), 0)
+                        }
+                      }}
+                      className="relative w-full h-2 rounded-full overflow-hidden cursor-pointer select-none"
+                      style={{ backgroundColor: 'var(--track-subtle)' }}
+                    >
+                      <div
+                        className="absolute inset-y-0 right-0 rounded-full transition-[width] duration-75"
+                        style={{
+                          width: `${Math.max(0, Math.min(100, previewOverallProgress * 100))}%`,
+                          background: 'linear-gradient(270deg, var(--accent-secondary), var(--accent-primary))',
+                        }}
+                      />
+                      {previewMarkerFractions.map((frac, i) => (
+                        <span
+                          key={i}
+                          className="absolute inset-y-0 w-[1.5px] pointer-events-none"
+                          style={{
+                            right: `${frac * 100}%`,
+                            backgroundColor: 'rgba(0, 0, 0, 0.35)',
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Stop / Reset Preview Button (shown while active or paused mid-preview) */}
+                  {(previewPlaying || previewPausedMidway) && (
+                    <button
+                      type="button"
+                      onClick={() => stopPreviewPlayback(true)}
+                      title="إيقاف وتصفير المعاينة"
+                      aria-label="إيقاف وتصفير المعاينة"
+                      className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 cursor-pointer transition-colors hover:brightness-110"
+                      style={{
+                        backgroundColor: 'var(--bg-sunken)',
+                        color: 'var(--text-secondary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <Square className="w-3 h-3 fill-current" />
+                    </button>
+                  )}
+                </div>
+
+                {previewError && (
+                  <p className="text-[10.5px] font-medium px-1" style={{ color: '#EE96A1' }}>
+                    {previewError}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
         </section>
       </div>
 

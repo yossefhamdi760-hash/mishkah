@@ -1,8 +1,9 @@
-const CACHE_VERSION = 'mishkah-v2.0.0'
+const CACHE_VERSION = 'mishkah-v2.1.0'
 const CORE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/manifest.json',
   '/favicon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

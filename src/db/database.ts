@@ -90,6 +90,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   focusMode: false,
   timerMinutes: 25,
   readingMode: 'scroll',
+  numeralSystem: 'arabic',
 }
 
 let dbPromise: Promise<IDBPDatabase<MishkahDB>> | null = null

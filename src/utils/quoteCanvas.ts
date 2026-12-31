@@ -8,6 +8,10 @@ import type {
   QuoteTemplate,
 } from '../types'
 import {
+  drawMishkahBrandFooter,
+  preloadMishkahLogo,
+} from './mishkahBrandCanvas'
+import {
   drawAmbientLighting,
   drawAndalusianArtwork,
   drawAuroraGlassArtwork,
@@ -601,65 +605,6 @@ function wrapArabicText(
   return lines
 }
 
-/** Compact iconic Mishkah arch lantern emblem matching BrandLogo.tsx */
-function drawMishkahArchEmblem(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  scale: number,
-  color: string,
-  cutoutColor: string,
-  alpha = 1
-) {
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.scale(scale, scale)
-  ctx.globalAlpha = alpha
-
-  ctx.beginPath()
-  ctx.moveTo(0, -21)
-  ctx.bezierCurveTo(-9, -15, -15, -7, -15, 5)
-  ctx.lineTo(-15, 19)
-  ctx.lineTo(15, 19)
-  ctx.lineTo(15, 5)
-  ctx.bezierCurveTo(15, -7, 9, -15, 0, -21)
-  ctx.closePath()
-  ctx.strokeStyle = color
-  ctx.lineWidth = 2.4
-  ctx.lineJoin = 'round'
-  ctx.stroke()
-
-  ctx.beginPath()
-  ctx.moveTo(0, -19)
-  ctx.lineTo(0, -8)
-  ctx.lineWidth = 1.6
-  ctx.stroke()
-
-  ctx.beginPath()
-  ctx.moveTo(0, -7)
-  ctx.bezierCurveTo(-5.2, -0.5, -7.2, 4, -7.2, 8)
-  ctx.arc(0, 8, 7.2, Math.PI, 0, true)
-  ctx.bezierCurveTo(7.2, 4, 5.2, -0.5, 0, -7)
-  ctx.closePath()
-  ctx.fillStyle = color
-  ctx.fill()
-
-  ctx.beginPath()
-  ctx.arc(0, 9.2, 2.3, 0, Math.PI * 2)
-  ctx.fillStyle = cutoutColor
-  ctx.fill()
-
-  ctx.beginPath()
-  ctx.moveTo(-19, 23)
-  ctx.lineTo(19, 23)
-  ctx.strokeStyle = color
-  ctx.lineWidth = 2
-  ctx.lineCap = 'round'
-  ctx.stroke()
-
-  ctx.restore()
-}
-
 function drawRoundedPill(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -765,86 +710,6 @@ function drawOptionalExtraFrame(
     ctx.fill()
     ctx.stroke()
   }
-  ctx.restore()
-}
-
-/** Clean bottom platform signature: small Mishkah arch icon + «مِشكاة  ·  MISHKAH» */
-function drawMishkahSignature(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  y: number,
-  color: string,
-  cutoutColor: string,
-  isLight: boolean,
-  isStory: boolean,
-  isLandscape: boolean,
-  publisherName?: string
-) {
-  ctx.save()
-  const fontSize = isStory ? 22 : isLandscape ? 17 : 19
-  const iconScale = isStory ? 0.56 : isLandscape ? 0.44 : 0.49
-  const alpha = isLight ? 0.78 : 0.84
-  const gap = isStory ? 14 : 11
-
-  const pub = publisherName?.trim()
-  const arabicText = pub ? `${pub}  ·  مِشكاة` : 'مِشكاة'
-  const latinText = pub ? '' : 'MISHKAH'
-  const dotText = pub ? '' : '·'
-
-  const arabicFont = `600 ${fontSize + 2}px "Amiri", "IBM Plex Sans Arabic", serif`
-  const sepFont = `400 ${fontSize - 2}px "IBM Plex Sans Arabic", system-ui, sans-serif`
-  const latinFont = `600 ${Math.round(fontSize * 0.66)}px "IBM Plex Sans Arabic", system-ui, sans-serif`
-
-  ctx.font = arabicFont
-  const wArabic = ctx.measureText(arabicText).width
-  ctx.font = sepFont
-  const wDot = dotText ? ctx.measureText(dotText).width + 18 : 0
-  ctx.font = latinFont
-  if (latinText && 'letterSpacing' in ctx) {
-    ;(ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '2.5px'
-  }
-  const wLatin = latinText ? ctx.measureText(latinText).width + 2 : 0
-  const iconW = 30 * iconScale
-
-  const totalW = iconW + gap + wArabic + wDot + wLatin
-  let cursorX = width / 2 + totalW / 2
-
-  ctx.fillStyle = color
-  ctx.globalAlpha = alpha
-  ctx.textBaseline = 'middle'
-
-  drawMishkahArchEmblem(ctx, cursorX - iconW / 2, y - 1, iconScale, color, cutoutColor, alpha)
-  cursorX -= iconW + gap
-
-  if ('letterSpacing' in ctx) {
-    ;(ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px'
-  }
-  ctx.direction = 'rtl'
-  ctx.textAlign = 'right'
-  ctx.font = arabicFont
-  ctx.fillText(arabicText, cursorX, y)
-  cursorX -= wArabic
-
-  if (dotText && latinText) {
-    ctx.globalAlpha = alpha * 0.55
-    ctx.textAlign = 'center'
-    ctx.font = sepFont
-    ctx.fillText(dotText, cursorX - wDot / 2, y)
-    cursorX -= wDot
-
-    ctx.globalAlpha = alpha * 0.88
-    ctx.direction = 'ltr'
-    ctx.textAlign = 'right'
-    ctx.font = latinFont
-    if ('letterSpacing' in ctx) {
-      ;(ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '2.5px'
-    }
-    ctx.fillText(latinText, cursorX, y + 1)
-    if ('letterSpacing' in ctx) {
-      ;(ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px'
-    }
-  }
-
   ctx.restore()
 }
 
@@ -1234,7 +1099,11 @@ export function renderQuoteCardToCanvas(
       ctx.textAlign = 'center'
       ctx.font = `600 ${isStory ? 28 : 23}px "IBM Plex Sans Arabic", system-ui, sans-serif`
       ctx.fillStyle = '#7ED3B7'
-      ctx.fillText(config.author.trim(), width / 2, isStory ? height - 290 : height - 155)
+      ctx.fillText(
+        config.author.trim(),
+        width / 2,
+        isStory ? height - 290 : isLandscape ? height - 155 : height - 180
+      )
       ctx.restore()
     }
   } else {
@@ -1327,16 +1196,16 @@ export function renderQuoteCardToCanvas(
         ? isStory
           ? 860
           : isPortrait
-            ? 600
+            ? 580
             : isLandscape
-              ? 280
-              : 430
+              ? 245
+              : 410
         : isStory
           ? 1040
           : isPortrait
             ? 740
             : isLandscape
-              ? 350
+              ? 340
               : 540
 
       let fontSize = Math.round(
@@ -1409,15 +1278,21 @@ export function renderQuoteCardToCanvas(
             : height - 268
         : isLandscape
           ? isGlass
-            ? height - 142
-            : height - 134
+            ? height - 168
+            : isManuscript
+              ? height - 170
+              : height - 166
           : isPortrait
-            ? isMihrab
-              ? height - 228
-              : height - 212
-            : isMihrab
-              ? height - 196
-              : height - 186
+            ? isGlass
+              ? height - 238
+              : isMihrab
+                ? height - 228
+                : height - 216
+            : isGlass
+              ? height - 226
+              : isMihrab
+                ? height - 212
+                : height - 208
 
       if (isManuscript) {
         drawOrnateArabesqueDivider(ctx, width / 2, footerBaseY - 46, 86, frameColor)
@@ -1466,56 +1341,13 @@ export function renderQuoteCardToCanvas(
       ctx.restore()
     } else if (isManuscript) {
       // Subtle arabesque divider below quote on manuscript even when source is empty
-      const ornY = isStory ? height - 250 : isLandscape ? height - 134 : height - 188
+      const ornY = isStory ? height - 250 : isLandscape ? height - 148 : height - 188
       drawOrnateArabesqueDivider(ctx, width / 2, ornY, isLandscape ? 64 : 84, frameColor)
     }
   }
 
   // ---------------------------------------------------------
-  // 4. Clean Platform Signature ONLY («مِشكاة · MISHKAH» + Mishkah icon)
-  // ---------------------------------------------------------
-  if (!config.anonymousCharity) {
-    const brandY = isStory
-      ? tpl === 'glass'
-        ? height - 182
-        : tpl === 'mihrab'
-          ? height - 102
-          : tpl === 'editorial'
-            ? height - 138
-            : height - 116
-      : isLandscape
-        ? tpl === 'glass'
-          ? height - 92
-          : tpl === 'mihrab'
-            ? height - 52
-            : height - 62
-        : isPortrait
-          ? tpl === 'glass'
-            ? height - 126
-            : tpl === 'mihrab'
-              ? height - 74
-              : height - 88
-          : tpl === 'glass'
-            ? height - 120
-            : tpl === 'mihrab'
-              ? height - 72
-              : height - 84
-
-    drawMishkahSignature(
-      ctx,
-      width,
-      brandY,
-      frameColor,
-      cutoutBg,
-      isLightTheme,
-      isStory,
-      isLandscape,
-      config.publisherName
-    )
-  }
-
-  // ---------------------------------------------------------
-  // 5. Texture & Lighting Engine Overlay (unifies depth!)
+  // 4. Texture & Lighting Engine Overlay (unifies depth!)
   // ---------------------------------------------------------
   const textureType = config.textureType || 'none'
   const textureOpacity = config.textureOpacity ?? 26
@@ -1527,13 +1359,100 @@ export function renderQuoteCardToCanvas(
   if (lightMode !== 'none') {
     drawAmbientLighting(ctx, width, height, lightMode, frameColor, isLightTheme)
   }
+
+  // ---------------------------------------------------------
+  // 5. High-clarity Platform Brand (bottom-right) & Website URL (bottom-left)
+  //    Drawn AFTER texture/lighting so both pills stay razor-sharp on phones
+  // ---------------------------------------------------------
+  if (!config.anonymousCharity) {
+    const brandY = isStory
+      ? tpl === 'glass'
+        ? height - 186
+        : tpl === 'mihrab'
+          ? height - 82
+          : tpl === 'editorial'
+            ? height - 114
+            : tpl === 'manuscript'
+              ? height - 138
+              : height - 126
+      : isLandscape
+        ? tpl === 'glass'
+          ? height - 94
+          : tpl === 'mihrab'
+            ? height - 46
+            : tpl === 'editorial'
+              ? height - 52
+              : tpl === 'manuscript'
+                ? height - 96
+                : height - 78
+        : isPortrait
+          ? tpl === 'glass'
+            ? height - 136
+            : tpl === 'mihrab'
+              ? height - 62
+              : tpl === 'editorial'
+                ? height - 74
+                : tpl === 'manuscript'
+                  ? height - 122
+                  : height - 108
+          : tpl === 'glass'
+            ? height - 136
+            : tpl === 'mihrab'
+              ? height - 62
+              : tpl === 'editorial'
+                ? height - 74
+                : tpl === 'manuscript'
+                  ? height - 116
+                  : height - 102
+
+    const sideMarginX =
+      tpl === 'glass'
+        ? (isStory ? 72 : isLandscape ? 92 : 78) + (isLandscape ? 28 : 34)
+        : tpl === 'editorial'
+          ? isStory
+            ? 84
+            : isLandscape
+              ? 88
+              : 82
+          : tpl === 'mihrab'
+            ? isStory
+              ? 76
+              : isLandscape
+                ? 86
+                : 78
+            : tpl === 'manuscript'
+              ? (isStory ? 62 : isLandscape ? 42 : 52) + 18 + (isLandscape ? 26 : 30)
+              : (isStory ? 66 : isLandscape ? 44 : 56) + (isLandscape ? 24 : 26)
+
+    drawMishkahBrandFooter({
+      ctx,
+      width,
+      height,
+      centerY: brandY,
+      leftEdgeX: sideMarginX,
+      rightEdgeX: width - sideMarginX,
+      isLight: isLightTheme,
+      accentColor: frameColor,
+      inkPrimary,
+      inkMuted,
+      publisherName: config.publisherName,
+    })
+  }
 }
 
 export async function exportQuoteCardPng(
   config: QuoteCardConfig,
   filename = 'mishkah-card'
 ): Promise<void> {
-  await ensureFontsLoaded()
+  await Promise.all([
+    ensureFontsLoaded(),
+    !config.anonymousCharity
+      ? Promise.race([
+          preloadMishkahLogo(),
+          new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+        ])
+      : Promise.resolve(null),
+  ])
   const customImageEl = config.customBgImage ? await preloadCardImage(config.customBgImage) : null
   const canvas = document.createElement('canvas')
   renderQuoteCardToCanvas(canvas, config, { isExport: true, customImageEl })
@@ -1569,7 +1488,15 @@ export async function copyQuoteCardToClipboard(config: QuoteCardConfig): Promise
   if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
     return false
   }
-  await ensureFontsLoaded()
+  await Promise.all([
+    ensureFontsLoaded(),
+    !config.anonymousCharity
+      ? Promise.race([
+          preloadMishkahLogo(),
+          new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+        ])
+      : Promise.resolve(null),
+  ])
   const customImageEl = config.customBgImage ? await preloadCardImage(config.customBgImage) : null
   const canvas = document.createElement('canvas')
   renderQuoteCardToCanvas(canvas, config, { isExport: true, customImageEl })

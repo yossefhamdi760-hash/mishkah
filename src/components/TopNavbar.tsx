@@ -17,7 +17,9 @@ import {
 import type { AppSection, ThemeMode } from '../types'
 import { BrandLogo } from './BrandLogo'
 import { NotificationToggleButton } from './NotificationToggleButton'
+import { PwaInstallButton } from './PwaInstallButton'
 import { ThemeSwitcher } from './ThemeSwitcher'
+import { useNumerals } from '../utils/numerals'
 
 interface TopNavbarProps {
   activeSection: AppSection
@@ -71,6 +73,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   onOpenSearch,
   onNotify,
 }) => {
+  const { numerals, toggleNumerals } = useNumerals()
   const [moreOpen, setMoreOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const isMoreActive = MORE_NAV.some((item) => item.id === activeSection)
@@ -334,6 +337,31 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             >
               ⌘K
             </kbd>
+          </button>
+
+          <PwaInstallButton onNotify={onNotify} />
+
+          <button
+            type="button"
+            onClick={() => {
+              toggleNumerals()
+              onNotify?.(
+                numerals === 'arabic'
+                  ? 'تم تبديل الأرقام إلى الهندية (١٢٣)'
+                  : 'تم تبديل الأرقام إلى العربية (123)',
+                'info'
+              )
+            }}
+            title={numerals === 'arabic' ? 'التبديل إلى الأرقام الهندية (١٢٣)' : 'التبديل إلى الأرقام العربية (123)'}
+            aria-label="تبديل شكل الأرقام"
+            className="inline-flex items-center justify-center h-9 px-2.5 rounded-full text-[11px] font-bold cursor-pointer transition-all hover:brightness-110 active:scale-95 shrink-0 tabular-nums"
+            style={{
+              backgroundColor: isCosmicMode ? 'rgba(255,255,255,0.06)' : 'var(--bg-elevated)',
+              color: isCosmicMode ? '#F7DC88' : 'var(--text-secondary)',
+              border: isCosmicMode ? '1px solid rgba(255,255,255,0.1)' : '1px solid var(--border-subtle)',
+            }}
+          >
+            {numerals === 'arabic' ? '١٢٣' : '123'}
           </button>
 
           <NotificationToggleButton compact onNotify={onNotify} />

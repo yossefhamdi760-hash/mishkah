@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Flag,
+  GitBranch,
   Loader2,
   RefreshCw,
   Scale,
@@ -36,6 +38,9 @@ import {
   SUNAN_REVIEW_NOTE,
   type BookCollectionScope,
 } from '../utils/hadithScholarship'
+import { useNumerals } from '../utils/numerals'
+import { HadithIsnadModal, type HadithIsnadModalTarget } from './HadithIsnadModal'
+import { ReportErrorModal, type ErrorReportTarget } from './ReportErrorModal'
 
 interface HadithExplorerPanelProps {
   initialBookId?: HadithBookId
@@ -46,6 +51,7 @@ interface HadithExplorerPanelProps {
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void
   onBookLoaded?: (bookId: HadithBookId, totalCount: number) => void
   onOpenMethodology?: () => void
+  onSelectNarrator?: (narratorId: string) => void
 }
 
 const PAGE_STEP = 25
@@ -59,8 +65,12 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
   onNotify,
   onBookLoaded,
   onOpenMethodology,
+  onSelectNarrator,
 }) => {
+  const { fmt } = useNumerals()
   const [collectionScope, setCollectionScope] = useState<BookCollectionScope>(initialCollectionScope)
+  const [isnadTarget, setIsnadTarget] = useState<HadithIsnadModalTarget | null>(null)
+  const [reportTarget, setReportTarget] = useState<ErrorReportTarget | null>(null)
   const [activeBookId, setActiveBookId] = useState<HadithBookId>(() =>
     matchesCollectionScope(initialBookId, initialCollectionScope)
       ? initialBookId
@@ -705,6 +715,40 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                         <button
                           type="button"
                           onClick={() =>
+                            setIsnadTarget({
+                              bookId: activeBookId,
+                              num: entry.num,
+                              chapter: sectionTitle,
+                              text: entry.text,
+                              grade: entry.grade,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer"
+                          style={{ backgroundColor: 'var(--bg-elevated-2)', color: 'var(--accent-primary)' }}
+                        >
+                          <GitBranch className="w-3.5 h-3.5" />
+                          <span>شجرة السند</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReportTarget({
+                              kind: 'hadith',
+                              id: `${activeBookId}-${entry.num}`,
+                              title: `${activeSource.arabicName} · حديث ${fmt(entry.num)}`,
+                              source: sectionTitle || activeSource.arabicName,
+                              excerpt: entry.text.slice(0, 180),
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer"
+                          style={{ backgroundColor: 'var(--badge-warn-bg)', color: 'var(--badge-warn-ink)' }}
+                        >
+                          <Flag className="w-3.5 h-3.5" />
+                          <span>أبلغ عن خطأ</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
                             onOpenAi({
                               contextText: `${entry.text}\n(${activeSource.arabicName} · حديث رقم ${entry.num})`,
                               contextTitle: `${activeSource.shortName} #${entry.num}`,
@@ -743,6 +787,18 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
           )}
         </>
       )}
+
+      <HadithIsnadModal
+        target={isnadTarget}
+        onClose={() => setIsnadTarget(null)}
+        onSelectNarrator={onSelectNarrator}
+        onReportError={(t) => setReportTarget(t)}
+      />
+      <ReportErrorModal
+        target={reportTarget}
+        onClose={() => setReportTarget(null)}
+        onNotify={onNotify}
+      />
     </div>
   )
 }

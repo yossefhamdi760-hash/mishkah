@@ -26,9 +26,12 @@ import {
   type HeatmapCell,
   type WorshipBadge,
 } from '../utils/worshipStats'
+import { useNumerals } from '../utils/numerals'
+import { HadithWirdSection } from './HadithWirdSection'
 
 interface WirdViewProps {
   onNavigate: (section: AppSection) => void
+  onNavigateToIsnad?: (narratorId: string) => void
   onNotify: (message: string, tone?: 'success' | 'info' | 'error') => void
 }
 
@@ -41,11 +44,13 @@ const BADGE_ICONS: Record<WorshipBadge['icon'], React.ComponentType<{ className?
   sparkles: Sparkles,
 }
 
-export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNotify }) => {
+export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNavigateToIsnad, onNotify }) => {
+  const { fmt } = useNumerals()
   const [logs, setLogs] = useState<WorshipDayLog[]>([])
   const [khatmahPlan, setKhatmahPlan] = useState<KhatmahPlan | null>(null)
   const [heatmapRange, setHeatmapRange] = useState<'6m' | '1y'>('1y')
   const [hoveredCell, setHoveredCell] = useState<HeatmapCell | null>(null)
+  const [activeTab, setActiveTab] = useState<'all' | 'hadith' | 'worship'>('all')
 
   const refresh = useCallback(async () => {
     const [allLogs, plan] = await Promise.all([getAllWorshipLogs(), getKhatmahPlan()])
@@ -162,6 +167,42 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNotify }) => {
         </div>
       </section>
 
+      {/* Sub-tabs for Hadith Wird vs Worship Log */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(
+          [
+            { id: 'all', label: 'الكل' },
+            { id: 'hadith', label: 'وردي من الحديث' },
+            { id: 'worship', label: 'سجل العبادات والأوسمة' },
+          ] as const
+        ).map((tab) => {
+          const active = activeTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className="px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition-all"
+              style={{
+                backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
+                color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                border: active ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
+              }}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Hadith Daily Wird Section */}
+      {(activeTab === 'all' || activeTab === 'hadith') && (
+        <HadithWirdSection onNotify={onNotify} onNavigateToIsnad={onNavigateToIsnad} />
+      )}
+
+      {/* Worship Metrics & Heatmap */}
+      {(activeTab === 'all' || activeTab === 'worship') && (
+        <>
       {/* Key Metrics Row */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="surface-card rounded-2xl p-4 sm:p-5 space-y-1.5">
@@ -170,10 +211,10 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNotify }) => {
             <Flame className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
           </div>
           <div className="text-2xl sm:text-3xl font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
-            {stats.currentStreak} <span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>يوم</span>
+            {fmt(stats.currentStreak)} <span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>يوم</span>
           </div>
           <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-            الأفضل: {stats.bestStreak} يوم
+            الأفضل: {fmt(stats.bestStreak)} يوم
           </div>
         </div>
 
@@ -183,10 +224,10 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNotify }) => {
             <BookOpen className="w-4 h-4" style={{ color: 'var(--accent-secondary)' }} />
           </div>
           <div className="text-2xl sm:text-3xl font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
-            {stats.todayLog?.ayahsRead ?? 0}
+            {fmt(stats.todayLog?.ayahsRead ?? 0)}
           </div>
           <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-            الإجمالي: {stats.totalAyahsRead} آية ({stats.totalPagesRead} ص)
+            الإجمالي: {fmt(stats.totalAyahsRead)} آية ({fmt(stats.totalPagesRead)} ص)
           </div>
         </div>
 
@@ -196,11 +237,11 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNotify }) => {
             <Heart className="w-4 h-4" style={{ color: 'var(--accent-secondary)' }} />
           </div>
           <div className="text-2xl sm:text-3xl font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
-            {stats.todayLog?.adhkarCompleted.length ?? 0}
+            {fmt(stats.todayLog?.adhkarCompleted.length ?? 0)}
             <span className="text-xs font-normal mr-1" style={{ color: 'var(--text-muted)' }}>وِرد</span>
           </div>
           <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-            تسبيح اليوم: {stats.todayLog?.tasbeehCount ?? 0}
+            تسبيح اليوم: {fmt(stats.todayLog?.tasbeehCount ?? 0)}
           </div>
         </div>
 
@@ -210,10 +251,10 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNotify }) => {
             <Moon className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
           </div>
           <div className="text-2xl sm:text-3xl font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
-            {stats.totalFastingDays}
+            {fmt(stats.totalFastingDays)}
           </div>
           <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-            منها أيام بيض: {stats.whiteDaysFasted}
+            منها أيام بيض: {fmt(stats.whiteDaysFasted)}
           </div>
         </div>
       </section>
@@ -429,6 +470,8 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNotify }) => {
           <Heart className="w-5 h-5 shrink-0" style={{ color: 'var(--accent-secondary)' }} />
         </button>
       </section>
+        </>
+      )}
     </div>
   )
 }

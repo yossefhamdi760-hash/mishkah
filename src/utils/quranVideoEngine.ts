@@ -12,8 +12,14 @@ import {
   patchWebmDuration,
   remuxToFaststartMp4,
 } from './mp4ContainerFixer'
+import {
+  drawMishkahBrandFooter,
+  preloadMishkahLogo,
+} from './mishkahBrandCanvas'
 import { drawOrnateArabesqueDivider, drawTextureOverlay } from './quoteArtworks'
 import { ensureFontsLoaded } from './quoteCanvas'
+
+export { preloadMishkahLogo }
 
 /* =========================================================
    Public Configuration & Presets
@@ -434,107 +440,6 @@ function createOffscreen(w: number, h: number): HTMLCanvasElement {
   c.width = w
   c.height = h
   return c
-}
-
-const MISHKAH_LOGO_SRC = `${(import.meta.env.BASE_URL || '/').replace(/\/?$/, '/')}icons/icon-192.png`
-let cachedLogoImg: HTMLImageElement | null = null
-let logoLoadPromise: Promise<HTMLImageElement | null> | null = null
-
-export function preloadMishkahLogo(): Promise<HTMLImageElement | null> {
-  if (cachedLogoImg && cachedLogoImg.complete && cachedLogoImg.naturalWidth > 0) {
-    return Promise.resolve(cachedLogoImg)
-  }
-  if (logoLoadPromise) return logoLoadPromise
-  if (typeof window === 'undefined' || typeof Image === 'undefined') {
-    return Promise.resolve(null)
-  }
-
-  logoLoadPromise = new Promise<HTMLImageElement | null>((resolve) => {
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.decoding = 'async'
-    img.onload = () => {
-      if (img.naturalWidth > 0) {
-        cachedLogoImg = img
-        resolve(img)
-      } else {
-        logoLoadPromise = null
-        resolve(null)
-      }
-    }
-    img.onerror = () => {
-      logoLoadPromise = null
-      resolve(null)
-    }
-    img.src = MISHKAH_LOGO_SRC
-  })
-
-  return logoLoadPromise
-}
-
-function getReadyMishkahLogo(): HTMLImageElement | null {
-  if (cachedLogoImg && cachedLogoImg.complete && cachedLogoImg.naturalWidth > 0) {
-    return cachedLogoImg
-  }
-  return null
-}
-
-function drawMishkahEmblem(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  scale: number,
-  color: string,
-  cutoutColor: string,
-  alpha = 1
-): void {
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.scale(scale, scale)
-  ctx.globalAlpha = alpha
-
-  ctx.beginPath()
-  ctx.moveTo(0, -21)
-  ctx.bezierCurveTo(-9, -15, -15, -7, -15, 5)
-  ctx.lineTo(-15, 19)
-  ctx.lineTo(15, 19)
-  ctx.lineTo(15, 5)
-  ctx.bezierCurveTo(15, -7, 9, -15, 0, -21)
-  ctx.closePath()
-  ctx.strokeStyle = color
-  ctx.lineWidth = 2.4
-  ctx.lineJoin = 'round'
-  ctx.stroke()
-
-  ctx.beginPath()
-  ctx.moveTo(0, -19)
-  ctx.lineTo(0, -8)
-  ctx.lineWidth = 1.6
-  ctx.stroke()
-
-  ctx.beginPath()
-  ctx.moveTo(0, -7)
-  ctx.bezierCurveTo(-5.2, -0.5, -7.2, 4, -7.2, 8)
-  ctx.arc(0, 8, 7.2, Math.PI, 0, true)
-  ctx.bezierCurveTo(7.2, 4, 5.2, -0.5, 0, -7)
-  ctx.closePath()
-  ctx.fillStyle = color
-  ctx.fill()
-
-  ctx.beginPath()
-  ctx.arc(0, 9.2, 2.3, 0, Math.PI * 2)
-  ctx.fillStyle = cutoutColor
-  ctx.fill()
-
-  ctx.beginPath()
-  ctx.moveTo(-19, 23)
-  ctx.lineTo(19, 23)
-  ctx.strokeStyle = color
-  ctx.lineWidth = 2
-  ctx.lineCap = 'round'
-  ctx.stroke()
-
-  ctx.restore()
 }
 
 function drawArabesqueCorner(
@@ -990,138 +895,6 @@ function wrapBalancedArabicWords(
   return best
 }
 
-function drawMishkahWatermark(
-  ctx: CanvasRenderingContext2D,
-  rightEdgeX: number,
-  centerY: number,
-  theme: VideoThemeSpec,
-  themeId: QuranVideoThemeId,
-  isWide: boolean,
-  isVertical: boolean
-): void {
-  const iconSize = isWide ? 34 : isVertical ? 38 : 34
-  const padX = isWide ? 14 : isVertical ? 16 : 14
-  const padY = isWide ? 7 : isVertical ? 8 : 7
-  const gap = isWide ? 11 : 12
-  const arFontSize = isWide ? 24 : isVertical ? 27 : 23
-  const sepFontSize = isWide ? 18 : isVertical ? 20 : 17
-  const enFontSize = isWide ? 13 : isVertical ? 14 : 12
-
-  const arFont = `700 ${arFontSize}px "Amiri", "IBM Plex Sans Arabic", serif`
-  const sepFont = `400 ${sepFontSize}px "IBM Plex Sans Arabic", system-ui, sans-serif`
-  const enFont = `600 ${enFontSize}px "IBM Plex Sans Arabic", system-ui, sans-serif`
-  const spacedCtx = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
-
-  ctx.save()
-  ctx.font = arFont
-  const wArabic = ctx.measureText('مِشكاة').width
-  ctx.font = sepFont
-  const wDot = ctx.measureText('·').width + 14
-  ctx.font = enFont
-  ctx.direction = 'ltr'
-  if ('letterSpacing' in spacedCtx) spacedCtx.letterSpacing = '2px'
-  const wLatin = ctx.measureText('MISHKAH').width + 2
-  if ('letterSpacing' in spacedCtx) spacedCtx.letterSpacing = '0px'
-
-  const pillW = padX + iconSize + gap + wArabic + wDot + wLatin + padX
-  const pillH = iconSize + padY * 2
-  const pillX = rightEdgeX - pillW
-  const pillY = centerY - pillH / 2
-  const pillR = pillH / 2
-
-  ctx.globalAlpha = 1
-  ctx.beginPath()
-  ctx.roundRect(pillX, pillY, pillW, pillH, pillR)
-  ctx.fillStyle = theme.isLight
-    ? 'rgba(252, 246, 233, 0.78)'
-    : themeId === 'emerald-calm'
-      ? 'rgba(5, 24, 20, 0.62)'
-      : 'rgba(7, 11, 20, 0.62)'
-  ctx.fill()
-  ctx.strokeStyle = theme.badgeBorder
-  ctx.lineWidth = 1.4
-  ctx.stroke()
-
-  // Right-to-left layout inside pill: [Logo Icon] مِشكاة · MISHKAH
-  let cursorX = rightEdgeX - padX
-  const iconX = cursorX - iconSize
-  const iconY = centerY - iconSize / 2
-  const iconR = Math.round(iconSize * 0.24)
-  const logoImg = getReadyMishkahLogo()
-  const accentColor = themeId === 'emerald-calm' ? theme.accentBright : theme.accent
-
-  let drewImage = false
-  if (logoImg) {
-    try {
-      ctx.save()
-      ctx.beginPath()
-      ctx.roundRect(iconX, iconY, iconSize, iconSize, iconR)
-      ctx.clip()
-      ctx.drawImage(logoImg, iconX, iconY, iconSize, iconSize)
-      ctx.restore()
-      drewImage = true
-    } catch {
-      drewImage = false
-    }
-  }
-
-  if (!drewImage) {
-    ctx.save()
-    ctx.beginPath()
-    ctx.roundRect(iconX, iconY, iconSize, iconSize, iconR)
-    ctx.fillStyle = theme.isLight ? '#181410' : '#090D14'
-    ctx.fill()
-    ctx.restore()
-    drawMishkahEmblem(
-      ctx,
-      iconX + iconSize / 2,
-      iconY + iconSize / 2,
-      iconSize / 56,
-      theme.isLight ? '#D4AF37' : accentColor,
-      theme.isLight ? '#181410' : '#090D14',
-      0.98
-    )
-  }
-
-  // Fine frame around logo tile for crisp contrast on every theme
-  ctx.save()
-  ctx.beginPath()
-  ctx.roundRect(iconX, iconY, iconSize, iconSize, iconR)
-  ctx.strokeStyle = theme.badgeBorder
-  ctx.lineWidth = 1
-  ctx.stroke()
-  ctx.restore()
-
-  cursorX = iconX - gap
-
-  ctx.textBaseline = 'middle'
-  ctx.globalAlpha = 0.96
-  ctx.fillStyle = theme.isLight ? '#241A10' : accentColor
-  ctx.direction = 'rtl'
-  ctx.textAlign = 'right'
-  ctx.font = arFont
-  ctx.fillText('مِشكاة', cursorX, centerY + 1)
-  cursorX -= wArabic
-
-  ctx.globalAlpha = 0.56
-  ctx.fillStyle = theme.inkMuted
-  ctx.textAlign = 'center'
-  ctx.font = sepFont
-  ctx.fillText('·', cursorX - wDot / 2, centerY + 1)
-  cursorX -= wDot
-
-  ctx.globalAlpha = 0.9
-  ctx.fillStyle = theme.isLight ? theme.accent : theme.inkPrimary
-  ctx.direction = 'ltr'
-  ctx.textAlign = 'right'
-  ctx.font = enFont
-  if ('letterSpacing' in spacedCtx) spacedCtx.letterSpacing = '2px'
-  ctx.fillText('MISHKAH', cursorX, centerY + 1)
-  if ('letterSpacing' in spacedCtx) spacedCtx.letterSpacing = '0px'
-
-  ctx.restore()
-}
-
 function getSafeTextBounds(
   aspect: QuranVideoAspect,
   width: number,
@@ -1134,7 +907,7 @@ function getSafeTextBounds(
 
   if (aspect === '16:9') {
     const topReserve = hasTop ? 200 : 120
-    const bottomReserve = hasBottomMeta ? 185 : hasWatermark ? 156 : 130
+    const bottomReserve = hasBottomMeta ? 278 : hasWatermark ? 196 : 130
     return {
       maxWidth: width - 320,
       maxHeight: height - topReserve - bottomReserve,
@@ -1146,7 +919,7 @@ function getSafeTextBounds(
 
   if (aspect === '9:16') {
     const topReserve = hasTop ? 330 : 200
-    const bottomReserve = hasBottomMeta ? 310 : hasWatermark ? 240 : 220
+    const bottomReserve = hasBottomMeta ? 330 : hasWatermark ? 236 : 210
     return {
       maxWidth: width - 196,
       maxHeight: height - topReserve - bottomReserve,
@@ -1158,7 +931,7 @@ function getSafeTextBounds(
 
   // 1:1
   const topReserve = hasTop ? 215 : 135
-  const bottomReserve = hasBottomMeta ? 226 : hasWatermark ? 170 : 145
+  const bottomReserve = hasBottomMeta ? 286 : hasWatermark ? 200 : 145
   return {
     maxWidth: width - 200,
     maxHeight: height - topReserve - bottomReserve,
@@ -1443,17 +1216,17 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
     ctx.restore()
   }
 
-  // 5. Bottom Reciter Label (if enabled)
+  // 5. Bottom Reciter Label (if enabled) — positioned cleanly above the Brand/URL row
   const progressY = height - pad - (isWide ? 24 : 30)
   const barMarginX = pad + (isWide ? 36 : 30)
   if (options.showReciterName && reciterName.trim()) {
-    const reciterY = isWide ? height - 146 : isVertical ? height - 216 : height - 180
+    const reciterY = isWide ? height - 208 : isVertical ? height - 238 : height - 216
     const reciterText = `بصوت القارئ · ${reciterName.trim()}`
     const reciterFontSize = isWide ? 26 : isVertical ? 30 : 25
 
     ctx.save()
     if (options.theme === 'ottoman-parchment') {
-      drawOrnateArabesqueDivider(ctx, width / 2, reciterY - 40, isWide ? 82 : 68, theme.accent)
+      drawOrnateArabesqueDivider(ctx, width / 2, reciterY - 36, isWide ? 82 : 68, theme.accent)
     } else {
       ctx.strokeStyle = options.theme === 'emerald-calm' ? theme.accentBright : theme.accent
       ctx.globalAlpha = 0.42
@@ -1468,7 +1241,7 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
       ctx.fill()
     }
 
-    ctx.globalAlpha = 0.94
+    ctx.globalAlpha = 0.96
     ctx.font = `500 ${reciterFontSize}px "IBM Plex Sans Arabic", system-ui, sans-serif`
     ctx.direction = 'rtl'
     ctx.textAlign = 'center'
@@ -1478,10 +1251,30 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
     ctx.restore()
   }
 
-  // 6. Refined Platform Watermark Badge («مِشكاة · MISHKAH» + Platform Logo)
+  // 6. High-clarity Platform Brand (bottom-right) & Website URL (bottom-left) on same baseline
   if (options.showWatermark) {
-    const wmY = progressY - (isWide ? 46 : isVertical ? 52 : 46)
-    drawMishkahWatermark(ctx, width - barMarginX, wmY, theme, options.theme, isWide, isVertical)
+    const wmY = progressY - (isWide ? 50 : isVertical ? 52 : 49)
+    const accentColor = options.theme === 'emerald-calm' ? theme.accentBright : theme.accent
+    const pillBg = theme.isLight
+      ? 'rgba(252, 247, 236, 0.90)'
+      : options.theme === 'emerald-calm'
+        ? 'rgba(5, 24, 20, 0.74)'
+        : 'rgba(8, 12, 20, 0.74)'
+
+    drawMishkahBrandFooter({
+      ctx,
+      width,
+      height,
+      centerY: wmY,
+      leftEdgeX: barMarginX,
+      rightEdgeX: width - barMarginX,
+      isLight: theme.isLight,
+      accentColor,
+      inkPrimary: theme.inkPrimary,
+      inkMuted: theme.inkMuted,
+      pillBg,
+      pillBorder: theme.isLight ? 'rgba(145, 99, 30, 0.46)' : theme.badgeBorder.replace(/0\.3\d/, '0.50'),
+    })
   }
 
   // 7. Thin Calm Progress Bar at the bottom of the frame
@@ -1519,8 +1312,130 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
 }
 
 /* =========================================================
-   Live Static Preview Helper (used in UI before recording)
+   Live Static & Playback Preview Helpers (used before export)
    ========================================================= */
+
+export interface PreviewAyahLayoutSet {
+  ayahNumberInSurah: number
+  slides: Array<{ text: string; layout: AyahSlideLayout; charWeight: number }>
+  estimatedSeconds: number
+}
+
+export function buildPreviewAyahLayouts(
+  canvas: HTMLCanvasElement,
+  surahNumber: number,
+  ayahs: QuranAyah[],
+  options: QuranVideoDisplayOptions
+): PreviewAyahLayoutSet[] {
+  const aspectSpec = getAspectSpec(options.aspect)
+  if (canvas.width !== aspectSpec.width) canvas.width = aspectSpec.width
+  if (canvas.height !== aspectSpec.height) canvas.height = aspectSpec.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return []
+
+  const bounds = getSafeTextBounds(options.aspect, aspectSpec.width, aspectSpec.height, options)
+  return ayahs.map((a) => {
+    const clean = stripLeadingBismillah(surahNumber, a.numberInSurah, a.text)
+    const slides = buildAyahSlides(ctx, clean, options.aspect, bounds.maxWidth, bounds.maxHeight)
+    return {
+      ayahNumberInSurah: a.numberInSurah,
+      slides,
+      estimatedSeconds: Math.max(2.5, clean.length * 0.14),
+    }
+  })
+}
+
+export function renderLivePreviewFrame(params: {
+  canvas: HTMLCanvasElement
+  surahName: string
+  reciterName: string
+  layoutSet: PreviewAyahLayoutSet
+  options: QuranVideoDisplayOptions
+  ayahCurrentTime: number
+  ayahDuration: number
+  overallProgress: number
+  markerFractions?: number[]
+  ambientPhase: number
+  /** When true (during brief gap between ayahs), fade out smoothly */
+  inGap?: boolean
+}): void {
+  const {
+    canvas,
+    surahName,
+    reciterName,
+    layoutSet,
+    options,
+    ayahCurrentTime,
+    ayahDuration,
+    overallProgress,
+    markerFractions,
+    ambientPhase,
+    inGap = false,
+  } = params
+
+  const aspectSpec = getAspectSpec(options.aspect)
+  if (canvas.width !== aspectSpec.width) canvas.width = aspectSpec.width
+  if (canvas.height !== aspectSpec.height) canvas.height = aspectSpec.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  const safeDur = Math.max(0.5, ayahDuration)
+  const clampedTime = Math.max(0, Math.min(safeDur, ayahCurrentTime))
+
+  // Resolve active slide within this ayah (handles multi-slide ultra-long ayahs identically to export)
+  const slides = layoutSet.slides
+  const weightSum = slides.reduce((s, sl) => s + sl.charWeight, 0)
+  let slideStart = 0
+  let activeSlide = slides[0]
+  let activeSlideDur = safeDur
+
+  for (let s = 0; s < slides.length; s++) {
+    const share = slides[s].charWeight / Math.max(1, weightSum)
+    const dur = s === slides.length - 1 ? safeDur - slideStart : safeDur * share
+    if (clampedTime <= slideStart + dur || s === slides.length - 1) {
+      activeSlide = slides[s]
+      activeSlideDur = Math.max(0.15, dur)
+      break
+    }
+    slideStart += dur
+  }
+
+  let textAlpha = 1
+  let textOffsetY = 0
+  if (inGap) {
+    textAlpha = 0
+    textOffsetY = 0
+  } else {
+    const fadeDur = Math.min(0.42, activeSlideDur * 0.22)
+    const into = clampedTime - slideStart
+    const left = slideStart + activeSlideDur - clampedTime
+    if (into < fadeDur) {
+      const p = easeOutCubic(into / fadeDur)
+      textAlpha = p
+      textOffsetY = (1 - p) * 12
+    } else if (left < fadeDur) {
+      const p = easeInCubic(left / fadeDur)
+      textAlpha = p
+      textOffsetY = (1 - p) * -6
+    }
+  }
+
+  renderQuranVideoFrame({
+    ctx,
+    width: aspectSpec.width,
+    height: aspectSpec.height,
+    surahName,
+    reciterName,
+    ayahNumberInSurah: layoutSet.ayahNumberInSurah,
+    layout: activeSlide.layout,
+    options,
+    textAlpha,
+    textOffsetY,
+    overallProgress,
+    markerFractions,
+    ambientPhase,
+  })
+}
 
 export function renderQuranVideoPreview(
   canvas: HTMLCanvasElement,
@@ -1531,6 +1446,7 @@ export function renderQuranVideoPreview(
     ayah: QuranAyah | null
     options: QuranVideoDisplayOptions
     sampleProgress?: number
+    markerFractions?: number[]
   }
 ): void {
   const aspectSpec = getAspectSpec(params.options.aspect)
@@ -1560,6 +1476,7 @@ export function renderQuranVideoPreview(
     textAlpha: 1,
     textOffsetY: 0,
     overallProgress: params.sampleProgress ?? 0.36,
+    markerFractions: params.markerFractions,
     ambientPhase: 0.9,
   })
 }
@@ -1654,7 +1571,7 @@ function getAudioContextCtor(): typeof AudioContext {
    ========================================================= */
 
 const INTRO_PAD_SECONDS = 0.35
-const AYAH_GAP_SECONDS = 0.14
+export const AYAH_GAP_SECONDS = 0.14
 const OUTRO_PAD_SECONDS = 0.65
 const MAX_FULL_PREDECODE_BYTES = 15 * 1024 * 1024 // decode all upfront up to ~15MB MP3; stream-decode huge full-surah clips to avoid OOM
 const WEBM_FALLBACK_WARNING =

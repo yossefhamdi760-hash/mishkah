@@ -7,7 +7,9 @@ import { GlobalSearchModal } from './components/GlobalSearchModal'
 import { LunarHomeView } from './components/LunarHomeView'
 import { MobileBottomNav } from './components/MobileBottomNav'
 import { NotificationToggleButton } from './components/NotificationToggleButton'
+import { PwaInstallButton } from './components/PwaInstallButton'
 import { QuranAudioProvider, QuranMiniAudioPlayer } from './components/QuranAudioPlayer'
+import { NumeralProvider } from './utils/numerals'
 import { SmartReminderBar } from './components/SmartReminderBar'
 import { SmartWelcomeScreen } from './components/SmartWelcomeScreen'
 import { ThemeSwitcher } from './components/ThemeSwitcher'
@@ -378,6 +380,10 @@ export function App() {
   )
 
   return (
+    <NumeralProvider
+      value={settings.numeralSystem ?? 'arabic'}
+      onChange={(numeralSystem) => handleUpdateSettings({ numeralSystem })}
+    >
     <QuranAudioProvider onNotify={notify}>
     <div className="min-h-dvh relative">
       {/* Ambient Aura & Tactile Grain */}
@@ -470,6 +476,30 @@ export function App() {
                   <BrandLogo />
                 </button>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <PwaInstallButton compact onNotify={notify} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = (settings.numeralSystem ?? 'arabic') === 'arabic' ? 'hindi' : 'arabic'
+                      handleUpdateSettings({ numeralSystem: next })
+                      notify(
+                        next === 'hindi'
+                          ? 'تم تبديل الأرقام إلى الهندية (١٢٣)'
+                          : 'تم تبديل الأرقام إلى العربية (123)',
+                        'info'
+                      )
+                    }}
+                    title="تبديل شكل الأرقام"
+                    aria-label="تبديل شكل الأرقام"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-bold cursor-pointer tabular-nums shrink-0"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      color: 'var(--accent-primary)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    {(settings.numeralSystem ?? 'arabic') === 'arabic' ? '١٢٣' : '123'}
+                  </button>
                   <NotificationToggleButton compact onNotify={notify} />
                   <button
                     type="button"
@@ -571,7 +601,14 @@ export function App() {
                 )}
 
                 {activeSection === 'wird' && (
-                  <WirdView onNavigate={switchSection} onNotify={notify} />
+                  <WirdView
+                    onNavigate={switchSection}
+                    onNavigateToIsnad={(narratorId) => {
+                      setPendingIsnadId(narratorId)
+                      switchSection('isnad')
+                    }}
+                    onNotify={notify}
+                  />
                 )}
 
                 {activeSection === 'majlis' && (
@@ -776,6 +813,7 @@ export function App() {
       )}
     </div>
     </QuranAudioProvider>
+    </NumeralProvider>
   )
 }
 

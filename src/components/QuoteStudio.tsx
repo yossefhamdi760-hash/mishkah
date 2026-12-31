@@ -43,6 +43,7 @@ import type {
   StudioLaunchPayload,
 } from '../types'
 import { QuranVideoStudio } from './QuranVideoStudio'
+import { preloadMishkahLogo } from '../utils/mishkahBrandCanvas'
 import {
   copyQuoteCardToClipboard,
   ensureFontsLoaded,
@@ -331,6 +332,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
   const mobileCanvasRef = useRef<HTMLCanvasElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [fontsReady, setFontsReady] = useState(false)
+  const [logoReady, setLogoReady] = useState(false)
   const [customImgEl, setCustomImgEl] = useState<HTMLImageElement | null>(null)
   const [exporting, setExporting] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -359,6 +361,9 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
     let active = true
     void ensureFontsLoaded().then(() => {
       if (active) setFontsReady(true)
+    })
+    void preloadMishkahLogo().then((img) => {
+      if (active && img) setLogoReady(true)
     })
     return () => {
       active = false
@@ -390,7 +395,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
     if (mobileCanvasRef.current) {
       renderQuoteCardToCanvas(mobileCanvasRef.current, config, opts)
     }
-  }, [config, fontsReady, customImgEl, studioMode])
+  }, [config, fontsReady, logoReady, customImgEl, studioMode])
 
   const handleCloseModal = () => {
     if (!asModal || !onClose) return
