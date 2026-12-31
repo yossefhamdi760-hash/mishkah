@@ -489,7 +489,7 @@ interface WebCodecsMp4Support {
   audioConfig: AudioEncoderConfig
 }
 
-const VIDEO_FPS = 30
+export const VIDEO_FPS = 30
 const VIDEO_KEYFRAME_INTERVAL_FRAMES = VIDEO_FPS * 2 // Keyframe every 2 seconds (optimal for Facebook / WhatsApp)
 const AUDIO_CHUNK_FRAMES = 1024 // Standard AAC-LC frame length
 
@@ -1382,9 +1382,31 @@ function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - c, 3)
 }
 
-function easeInCubic(t: number): number {
+function easeInOutCubic(t: number): number {
   const c = Math.max(0, Math.min(1, t))
-  return c * c * c
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2
+}
+
+/** Shared smooth crossfade window duration (0.45–0.6s) across preview & all export paths */
+export const CROSSFADE_DURATION_SECONDS = 0.54
+
+interface SlideCrossfadeLayer {
+  slide: AyahSlideTiming
+  alpha: number
+  offsetY: number
+}
+
+interface SlideCrossfadeState {
+  /** Primary (current or outgoing) slide */
+  activeSlide: AyahSlideTiming
+  /** Primary layer opacity (0..1) */
+  textAlpha: number
+  /** Primary layer vertical offset in px */
+  textOffsetY: number
+  /** Optional incoming layer rendered simultaneously during true crossfade */
+  incomingLayer?: SlideCrossfadeLayer
+  /** 0..1 smooth easeInOutCubic progress from activeSlide -> incomingLayer for header pill */
+  headerBlend?: number
 }
 
 export interface RenderFrameParams {
@@ -1396,10 +1418,17 @@ export interface RenderFrameParams {
   ayahNumberInSurah: number
   layout: AyahSlideLayout
   options: QuranVideoDisplayOptions
-  /** 0..1 opacity for smooth ayah fade transition */
+  /** 0..1 opacity for primary ayah layer */
   textAlpha: number
-  /** subtle vertical offset in px (e.g. 10 -> 0 during fade-in) */
+  /** subtle vertical offset in px for primary ayah layer */
   textOffsetY?: number
+  /** Optional incoming ayah layer for true simultaneous crossfade (no blank dip) */
+  incomingAyahNumberInSurah?: number
+  incomingLayout?: AyahSlideLayout
+  incomingTextAlpha?: number
+  incomingTextOffsetY?: number
+  /** 0..1 easeInOutCubic blend progress for smooth top header pill ayah-number crossfade */
+  headerBlend?: number
   /** 0..1 overall video progress for the thin bottom bar */
   overallProgress: number
   /** Optional ayah marker positions (0..1) along the progress bar */
@@ -1420,6 +1449,11 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
     options,
     textAlpha,
     textOffsetY = 0,
+    incomingAyahNumberInSurah,
+    incomingLayout,
+    incomingTextAlpha = 0,
+    incomingTextOffsetY = 0,
+    headerBlend = 0,
     overallProgress,
     markerFractions,
     ambientPhase = 0,
@@ -1451,19 +1485,35 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
     ctx.fillRect(0, 0, width, height)
   }
 
-  // 3. Top Header Metadata Pill (Surah Name and/or Ayah Number)
+  // 3. Top Header Metadata Pill (Surah Name and/or Ayah Number) with smooth crossfade
   const topY = isWide ? 128 : isVertical ? 196 : 132
-  const headerParts: string[] = []
-  if (options.showSurahName && surahName.trim()) headerParts.push(surahName.trim())
-  if (options.showAyahNumber) headerParts.push(`الآية ${toArabicDigits(ayahNumberInSurah)}`)
+  const buildHeaderLabel = (num: number): string => {
+    const parts: string[] = []
+    if (options.showSurahName && surahName.trim()) parts.push(surahName.trim())
+    if (options.showAyahNumber) parts.push(`الآية ${toArabicDigits(num)}`)
+    return parts.join('  ·  ')
+  }
 
-  if (headerParts.length > 0) {
-    const headerLabel = headerParts.join('  ·  ')
+  const headerLabel = buildHeaderLabel(ayahNumberInSurah)
+  if (headerLabel) {
+    const isHeaderCrossfading =
+      options.showAyahNumber &&
+      incomingAyahNumberInSurah !== undefined &&
+      incomingAyahNumberInSurah !== ayahNumberInSurah &&
+      headerBlend > 0.005 &&
+      headerBlend < 0.995
+    const incomingHeaderLabel = isHeaderCrossfading
+      ? buildHeaderLabel(incomingAyahNumberInSurah)
+      : ''
+    const blend = isHeaderCrossfading ? Math.max(0, Math.min(1, headerBlend)) : 0
+
     const headerFontSize = isWide ? 30 : isVertical ? 34 : 28
     ctx.save()
     ctx.font = `600 ${headerFontSize}px "IBM Plex Sans Arabic", system-ui, sans-serif`
     ctx.direction = 'rtl'
-    const tw = ctx.measureText(headerLabel).width
+    const twPrimary = ctx.measureText(headerLabel).width
+    const twIncoming = isHeaderCrossfading ? ctx.measureText(incomingHeaderLabel).width : twPrimary
+    const tw = twPrimary + (twIncoming - twPrimary) * blend
     const pillPadX = isWide ? 44 : 40
     const pillH = isWide ? 62 : isVertical ? 68 : 58
     const pillW = tw + pillPadX * 2
@@ -1479,7 +1529,16 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
     ctx.fillStyle = theme.headerColor
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(headerLabel, width / 2, topY + 1)
+    if (isHeaderCrossfading) {
+      ctx.save()
+      ctx.globalAlpha = 1 - blend
+      ctx.fillText(headerLabel, width / 2, topY + 1 - 4 * blend)
+      ctx.globalAlpha = blend
+      ctx.fillText(incomingHeaderLabel, width / 2, topY + 1 + 4 * (1 - blend))
+      ctx.restore()
+    } else {
+      ctx.fillText(headerLabel, width / 2, topY + 1)
+    }
 
     // Delicate flanking dividers on wide/square & manuscript themes
     if (theme.ornateDividers) {
@@ -1500,15 +1559,15 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
     ctx.restore()
   }
 
-  // 4. Main Ayah Text (balanced wrapping, Uthmani font, smooth fade)
+  // 4. Main Ayah Text (balanced wrapping, Uthmani font, true simultaneous crossfade)
   const bounds = getSafeTextBounds(options.aspect, width, height, options)
-  const totalTextH = layout.lines.length * layout.lineHeightPx
-  const startY = bounds.centerY - totalTextH / 2 + layout.lineHeightPx / 2 + textOffsetY
-
-  if (textAlpha > 0.005) {
+  const drawTextLayer = (layerLayout: AyahSlideLayout, alpha: number, offsetY: number) => {
+    if (alpha <= 0.005) return
+    const totalTextH = layerLayout.lines.length * layerLayout.lineHeightPx
+    const startY = bounds.centerY - totalTextH / 2 + layerLayout.lineHeightPx / 2 + offsetY
     ctx.save()
-    ctx.globalAlpha = Math.max(0, Math.min(1, textAlpha))
-    ctx.font = `${layout.weight} ${layout.fontSize}px "Amiri Quran", "Scheherazade New", "Amiri", serif`
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha))
+    ctx.font = `${layerLayout.weight} ${layerLayout.fontSize}px "Amiri Quran", "Scheherazade New", "Amiri", serif`
     ctx.direction = 'rtl'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -1520,10 +1579,15 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
       ctx.shadowOffsetY = 4
     }
 
-    for (let i = 0; i < layout.lines.length; i++) {
-      ctx.fillText(layout.lines[i], width / 2, startY + i * layout.lineHeightPx)
+    for (let i = 0; i < layerLayout.lines.length; i++) {
+      ctx.fillText(layerLayout.lines[i], width / 2, startY + i * layerLayout.lineHeightPx)
     }
     ctx.restore()
+  }
+
+  drawTextLayer(layout, textAlpha, textOffsetY)
+  if (incomingLayout && incomingTextAlpha > 0.005) {
+    drawTextLayer(incomingLayout, incomingTextAlpha, incomingTextOffsetY)
   }
 
   // 5. Bottom Reciter Label (if enabled) — dynamically positioned cleanly above enlarged Brand/URL row
@@ -1653,20 +1717,26 @@ export function renderLivePreviewFrame(params: {
   surahName: string
   reciterName: string
   layoutSet: PreviewAyahLayoutSet
+  prevLayoutSet?: PreviewAyahLayoutSet | null
+  nextLayoutSet?: PreviewAyahLayoutSet | null
   options: QuranVideoDisplayOptions
   ayahCurrentTime: number
   ayahDuration: number
   overallProgress: number
   markerFractions?: number[]
   ambientPhase: number
-  /** When true (during brief gap between ayahs), fade out smoothly */
+  /** When true (during brief gap between ayahs), smoothly crossfade using gapElapsedSeconds */
   inGap?: boolean
+  /** Seconds elapsed inside the current inter-ayah gap (0..AYAH_GAP_SECONDS) */
+  gapElapsedSeconds?: number
 }): void {
   const {
     canvas,
     surahName,
     reciterName,
     layoutSet,
+    prevLayoutSet = null,
+    nextLayoutSet = null,
     options,
     ayahCurrentTime,
     ayahDuration,
@@ -1674,6 +1744,7 @@ export function renderLivePreviewFrame(params: {
     markerFractions,
     ambientPhase,
     inGap = false,
+    gapElapsedSeconds = 0,
   } = params
 
   const aspectSpec = getAspectSpec(options.aspect)
@@ -1683,45 +1754,63 @@ export function renderLivePreviewFrame(params: {
   if (!ctx) return
 
   const safeDur = Math.max(0.5, ayahDuration)
-  const clampedTime = Math.max(0, Math.min(safeDur, ayahCurrentTime))
+  const clampedTime = inGap ? safeDur + Math.max(0, gapElapsedSeconds) : Math.max(0, Math.min(safeDur, ayahCurrentTime))
 
-  // Resolve active slide within this ayah (handles multi-slide ultra-long ayahs identically to export)
+  // Build local mini-timeline so live preview uses the EXACT SAME crossfade engine as export
+  const miniTimeline: AyahSlideTiming[] = []
+  const originStart = 0
+
+  if (prevLayoutSet && prevLayoutSet.slides.length > 0) {
+    const prevLast = prevLayoutSet.slides[prevLayoutSet.slides.length - 1]
+    const prevDur = Math.max(1.0, prevLayoutSet.estimatedSeconds)
+    const prevEnd = originStart - AYAH_GAP_SECONDS
+    miniTimeline.push({
+      ayahIndex: 0,
+      ayahNumberInSurah: prevLayoutSet.ayahNumberInSurah,
+      startTime: prevEnd - prevDur,
+      endTime: prevEnd,
+      layout: prevLast.layout,
+    })
+  }
+
   const slides = layoutSet.slides
   const weightSum = slides.reduce((s, sl) => s + sl.charWeight, 0)
-  let slideStart = 0
-  let activeSlide = slides[0]
-  let activeSlideDur = safeDur
-
+  let slideCursor = originStart
   for (let s = 0; s < slides.length; s++) {
     const share = slides[s].charWeight / Math.max(1, weightSum)
-    const dur = s === slides.length - 1 ? safeDur - slideStart : safeDur * share
-    if (clampedTime <= slideStart + dur || s === slides.length - 1) {
-      activeSlide = slides[s]
-      activeSlideDur = Math.max(0.15, dur)
-      break
-    }
-    slideStart += dur
+    const dur = s === slides.length - 1 ? originStart + safeDur - slideCursor : safeDur * share
+    miniTimeline.push({
+      ayahIndex: prevLayoutSet ? 1 : 0,
+      ayahNumberInSurah: layoutSet.ayahNumberInSurah,
+      startTime: slideCursor,
+      endTime: slideCursor + dur,
+      layout: slides[s].layout,
+    })
+    slideCursor += dur
   }
 
-  let textAlpha = 1
-  let textOffsetY = 0
-  if (inGap) {
-    textAlpha = 0
-    textOffsetY = 0
-  } else {
-    const fadeDur = Math.min(0.42, activeSlideDur * 0.22)
-    const into = clampedTime - slideStart
-    const left = slideStart + activeSlideDur - clampedTime
-    if (into < fadeDur) {
-      const p = easeOutCubic(into / fadeDur)
-      textAlpha = p
-      textOffsetY = (1 - p) * 12
-    } else if (left < fadeDur) {
-      const p = easeInCubic(left / fadeDur)
-      textAlpha = p
-      textOffsetY = (1 - p) * -6
-    }
+  const hasNext = Boolean(nextLayoutSet && nextLayoutSet.slides.length > 0)
+  if (nextLayoutSet && nextLayoutSet.slides.length > 0) {
+    const nextFirst = nextLayoutSet.slides[0]
+    const nextStart = originStart + safeDur + AYAH_GAP_SECONDS
+    const nextDur = Math.max(1.0, nextLayoutSet.estimatedSeconds)
+    miniTimeline.push({
+      ayahIndex: prevLayoutSet ? 2 : 1,
+      ayahNumberInSurah: nextLayoutSet.ayahNumberInSurah,
+      startTime: nextStart,
+      endTime: nextStart + nextDur,
+      layout: nextFirst.layout,
+    })
   }
+
+  const visual = resolveSlideVisualState(
+    miniTimeline,
+    clampedTime,
+    hasNext ? Number.POSITIVE_INFINITY : originStart + safeDur,
+    slides[0].layout,
+    layoutSet.ayahNumberInSurah,
+    Boolean(prevLayoutSet)
+  )
 
   renderQuranVideoFrame({
     ctx,
@@ -1729,11 +1818,16 @@ export function renderLivePreviewFrame(params: {
     height: aspectSpec.height,
     surahName,
     reciterName,
-    ayahNumberInSurah: layoutSet.ayahNumberInSurah,
-    layout: activeSlide.layout,
+    ayahNumberInSurah: visual.activeSlide.ayahNumberInSurah,
+    layout: visual.activeSlide.layout,
     options,
-    textAlpha,
-    textOffsetY,
+    textAlpha: visual.textAlpha,
+    textOffsetY: visual.textOffsetY,
+    incomingAyahNumberInSurah: visual.incomingLayer?.slide.ayahNumberInSurah,
+    incomingLayout: visual.incomingLayer?.slide.layout,
+    incomingTextAlpha: visual.incomingLayer?.alpha,
+    incomingTextOffsetY: visual.incomingLayer?.offsetY,
+    headerBlend: visual.headerBlend,
     overallProgress,
     markerFractions,
     ambientPhase,
@@ -2046,66 +2140,114 @@ async function encodeAudioBufferSamples(params: {
   return offset
 }
 
+/**
+ * Unified true-crossfade resolver shared between live preview and all export engines.
+ * Replaces fade-out-to-blank gaps with a silky simultaneous `easeInOutCubic` overlap
+ * so there is NEVER an empty screen between ayahs or slides.
+ */
 function resolveSlideVisualState(
   timeline: AyahSlideTiming[],
   nowTime: number,
   outroStartTime: number,
   firstAyahLayout: AyahSlideLayout,
-  firstAyahNum: number
-): { activeSlide: AyahSlideTiming; textAlpha: number; textOffsetY: number } {
-  let activeSlide: AyahSlideTiming | null = null
-  let lastStartedSlide: AyahSlideTiming | null = null
-
-  for (let i = 0; i < timeline.length; i++) {
-    const sl = timeline[i]
-    if (nowTime >= sl.startTime) {
-      lastStartedSlide = sl
-    }
-    if (nowTime >= sl.startTime && nowTime <= sl.endTime) {
-      activeSlide = sl
-      break
-    }
-  }
-
-  if (activeSlide) {
-    const dur = Math.max(0.15, activeSlide.endTime - activeSlide.startTime)
-    const fadeDur = Math.min(0.42, dur * 0.22)
-    const into = nowTime - activeSlide.startTime
-    const left = activeSlide.endTime - nowTime
-    if (into < fadeDur) {
-      const p = easeOutCubic(into / fadeDur)
-      return { activeSlide, textAlpha: p, textOffsetY: (1 - p) * 12 }
-    }
-    if (left < fadeDur) {
-      const p = easeInCubic(left / fadeDur)
-      return { activeSlide, textAlpha: p, textOffsetY: (1 - p) * -6 }
-    }
-    return { activeSlide, textAlpha: 1, textOffsetY: 0 }
-  }
-
-  if (timeline.length > 0 && nowTime > outroStartTime) {
-    const last = timeline[timeline.length - 1]
-    const after = nowTime - outroStartTime
+  firstAyahNum: number,
+  /** When true, treat timeline[0] as a preceding clip (no opening intro fade-in) */
+  hasPrecedingClip = false
+): SlideCrossfadeState {
+  if (timeline.length === 0) {
     return {
-      activeSlide: last,
-      textAlpha: Math.max(0, 1 - easeInCubic(after / OUTRO_PAD_SECONDS)) * 0.9,
+      activeSlide: {
+        ayahIndex: 0,
+        ayahNumberInSurah: firstAyahNum,
+        startTime: INTRO_PAD_SECONDS,
+        endTime: INTRO_PAD_SECONDS + 1,
+        layout: firstAyahLayout,
+      },
+      textAlpha: 0,
       textOffsetY: 0,
     }
   }
 
-  if (lastStartedSlide) {
-    return { activeSlide: lastStartedSlide, textAlpha: 0, textOffsetY: 0 }
+  const first = timeline[0]
+  // Gentle opening fade-in before & at the very start of the clip
+  if (!hasPrecedingClip && nowTime < first.startTime) {
+    return {
+      activeSlide: first,
+      textAlpha: 0,
+      textOffsetY: 10,
+    }
+  }
+
+  // Check every adjacent boundary (i -> i+1) for a centered true crossfade window
+  for (let i = 0; i < timeline.length - 1; i++) {
+    const outSlide = timeline[i]
+    const inSlide = timeline[i + 1]
+    const outDur = Math.max(0.25, outSlide.endTime - outSlide.startTime)
+    const inDur = Math.max(0.25, inSlide.endTime - inSlide.startTime)
+    const xfadeDur = Math.min(CROSSFADE_DURATION_SECONDS, outDur * 0.42, inDur * 0.42)
+    const mid = (outSlide.endTime + inSlide.startTime) / 2
+    const winStart = mid - xfadeDur / 2
+    const winEnd = mid + xfadeDur / 2
+
+    if (nowTime >= winStart && nowTime <= winEnd) {
+      const p = easeInOutCubic((nowTime - winStart) / Math.max(0.05, xfadeDur))
+      return {
+        activeSlide: outSlide,
+        textAlpha: 1 - p,
+        textOffsetY: -10 * p,
+        incomingLayer: {
+          slide: inSlide,
+          alpha: p,
+          offsetY: 10 * (1 - p),
+        },
+        headerBlend: p,
+      }
+    }
+  }
+
+  // Check gentle outro fade-out strictly after the final slide ends
+  const last = timeline[timeline.length - 1]
+  if (nowTime > outroStartTime && nowTime >= last.endTime) {
+    const after = Math.max(0, nowTime - Math.max(outroStartTime, last.endTime))
+    const p = easeInOutCubic(after / Math.max(0.1, OUTRO_PAD_SECONDS))
+    return {
+      activeSlide: last,
+      textAlpha: Math.max(0, 1 - p) * 0.94,
+      textOffsetY: -6 * p,
+    }
+  }
+
+  // Locate the steady active slide (or hold nearest slide across any boundary edge)
+  let current = first
+  for (let i = 0; i < timeline.length; i++) {
+    const sl = timeline[i]
+    if (nowTime >= sl.startTime && nowTime <= sl.endTime) {
+      current = sl
+      break
+    }
+    if (nowTime >= sl.startTime) {
+      current = sl
+    }
+  }
+
+  // Very gentle fade-in on the opening slide ONLY (when there is no preceding slide)
+  if (!hasPrecedingClip && current === first) {
+    const dur = Math.max(0.25, first.endTime - first.startTime)
+    const introFade = Math.min(CROSSFADE_DURATION_SECONDS * 0.85, dur * 0.28)
+    const into = nowTime - first.startTime
+    if (into >= 0 && into < introFade) {
+      const p = easeOutCubic(into / Math.max(0.05, introFade))
+      return {
+        activeSlide: first,
+        textAlpha: p,
+        textOffsetY: (1 - p) * 10,
+      }
+    }
   }
 
   return {
-    activeSlide: {
-      ayahIndex: 0,
-      ayahNumberInSurah: firstAyahNum,
-      startTime: INTRO_PAD_SECONDS,
-      endTime: INTRO_PAD_SECONDS + 1,
-      layout: firstAyahLayout,
-    },
-    textAlpha: 0,
+    activeSlide: current,
+    textAlpha: 1,
     textOffsetY: 0,
   }
 }
@@ -2267,10 +2409,10 @@ async function generateWithWebCodecsMp4(params: {
         await waitEncoderBackpressure(() => videoEncoder.encodeQueueSize, 6, signal, () => videoError)
 
         const frameTimeSec = frameIdx / VIDEO_FPS
-        const { activeSlide, textAlpha, textOffsetY } = resolveSlideVisualState(
+        const visual = resolveSlideVisualState(
           timeline,
           frameTimeSec,
-          lastAyahEndSec,
+          isOutroPhase ? lastAyahEndSec : Number.POSITIVE_INFINITY,
           ayahSlideSets[0][0].layout,
           ayahs[0].numberInSurah
         )
@@ -2282,11 +2424,16 @@ async function generateWithWebCodecsMp4(params: {
           height: aspectSpec.height,
           surahName,
           reciterName,
-          ayahNumberInSurah: activeSlide.ayahNumberInSurah,
-          layout: activeSlide.layout,
+          ayahNumberInSurah: visual.activeSlide.ayahNumberInSurah,
+          layout: visual.activeSlide.layout,
           options,
-          textAlpha,
-          textOffsetY,
+          textAlpha: visual.textAlpha,
+          textOffsetY: visual.textOffsetY,
+          incomingAyahNumberInSurah: visual.incomingLayer?.slide.ayahNumberInSurah,
+          incomingLayout: visual.incomingLayer?.slide.layout,
+          incomingTextAlpha: visual.incomingLayer?.alpha,
+          incomingTextOffsetY: visual.incomingLayer?.offsetY,
+          headerBlend: visual.headerBlend,
           overallProgress,
           markerFractions,
           ambientPhase: frameTimeSec * 1.15,
@@ -2403,7 +2550,9 @@ async function generateWithWebCodecsMp4(params: {
         getError: () => audioError,
       })
 
-      // Render & encode all video frames covering up to the end of this ayah (or gap)
+      // Render video frames ONLY up to a safe lookahead margin before this ayah ends,
+      // so the next ayah is already present in `timeline` when encoding the true crossfade!
+      const safeLookaheadSec = Math.max(0, ayahEndSec - CROSSFADE_DURATION_SECONDS)
       if (i < ayahs.length - 1) {
         sampleOffset = await encodeSilenceSamples({
           audioEncoder,
@@ -2414,9 +2563,9 @@ async function generateWithWebCodecsMp4(params: {
           signal,
           getError: () => audioError,
         })
-        await encodeFramesUpTo(sampleOffset / sampleRate, i, ayah.numberInSurah, false)
+        await encodeFramesUpTo(safeLookaheadSec, i, ayah.numberInSurah, false)
       } else {
-        await encodeFramesUpTo(ayahEndSec, i, ayah.numberInSurah, false)
+        await encodeFramesUpTo(safeLookaheadSec, i, ayah.numberInSurah, false)
       }
     }
 
@@ -2993,13 +3142,16 @@ export async function generateQuranVideoClip(
         const total = Math.max(0.5, recordingEndTime - startAudioTime)
         const overallProgress = Math.max(0, Math.min(1, elapsed / total))
 
-        const { activeSlide, textAlpha, textOffsetY } = resolveSlideVisualState(
+        const visual = resolveSlideVisualState(
           timeline,
           nowAudio,
-          recordingEndTime - OUTRO_PAD_SECONDS,
+          streamTimelineDone ? recordingEndTime - OUTRO_PAD_SECONDS : Number.POSITIVE_INFINITY,
           ayahSlideSets[0][0].layout,
           ayahs[0].numberInSurah
         )
+        const displaySlide = visual.incomingLayer && visual.incomingLayer.alpha >= 0.5
+          ? visual.incomingLayer.slide
+          : visual.activeSlide
 
         renderQuranVideoFrame({
           ctx,
@@ -3007,11 +3159,16 @@ export async function generateQuranVideoClip(
           height: aspectSpec.height,
           surahName,
           reciterName,
-          ayahNumberInSurah: activeSlide.ayahNumberInSurah,
-          layout: activeSlide.layout,
+          ayahNumberInSurah: visual.activeSlide.ayahNumberInSurah,
+          layout: visual.activeSlide.layout,
           options,
-          textAlpha,
-          textOffsetY,
+          textAlpha: visual.textAlpha,
+          textOffsetY: visual.textOffsetY,
+          incomingAyahNumberInSurah: visual.incomingLayer?.slide.ayahNumberInSurah,
+          incomingLayout: visual.incomingLayer?.slide.layout,
+          incomingTextAlpha: visual.incomingLayer?.alpha,
+          incomingTextOffsetY: visual.incomingLayer?.offsetY,
+          headerBlend: visual.headerBlend,
           overallProgress,
           markerFractions: ayahStartFractions,
           ambientPhase: elapsed * 1.15,
@@ -3023,10 +3180,10 @@ export async function generateQuranVideoClip(
           onProgress({
             phase: 'recording',
             percent: Math.min(97, Math.round(overallProgress * 97)),
-            label: `جارٍ تسجيل الفيديو... آية ${toArabicDigits(activeSlide.ayahNumberInSurah)} (${toArabicDigits(activeSlide.ayahIndex + 1)} / ${toArabicDigits(ayahs.length)})`,
-            currentAyahIndex: activeSlide.ayahIndex,
+            label: `جارٍ تسجيل الفيديو... آية ${toArabicDigits(displaySlide.ayahNumberInSurah)} (${toArabicDigits(displaySlide.ayahIndex + 1)} / ${toArabicDigits(ayahs.length)})`,
+            currentAyahIndex: displaySlide.ayahIndex,
             totalAyahs: ayahs.length,
-            currentAyahNumber: activeSlide.ayahNumberInSurah,
+            currentAyahNumber: displaySlide.ayahNumberInSurah,
             elapsedSeconds: elapsed,
             totalSeconds: total,
           })

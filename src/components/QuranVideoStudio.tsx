@@ -54,6 +54,7 @@ import {
   QURAN_VIDEO_THEMES,
   renderLivePreviewFrame,
   renderQuranVideoPreview,
+  VIDEO_FPS,
   type PreviewAyahLayoutSet,
   type QuranVideoDisplayOptions,
   type VideoExportCapability,
@@ -216,6 +217,8 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
   const previewSessionRef = useRef<number>(0)
   const previewIndexRef = useRef<number>(0)
   const previewInGapRef = useRef<boolean>(false)
+  const previewGapStartPerfRef = useRef<number>(0)
+  const previewLastDrawPerfRef = useRef<number>(0)
   const previewActiveRef = useRef<boolean>(false)
   const previewPlayingRef = useRef<boolean>(false)
   const previewStartedPerfRef = useRef<number>(0)
@@ -491,11 +494,19 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
         : undefined
     const ambientPhase = ((performance.now() - previewStartedPerfRef.current) / 1000) * 1.15
 
+    const prevLayoutSet = idx > 0 ? layouts[idx - 1] : null
+    const nextLayoutSet = idx < layouts.length - 1 ? layouts[idx + 1] : null
+    const gapElapsedSeconds = previewInGapRef.current
+      ? Math.max(0, (performance.now() - previewGapStartPerfRef.current) / 1000)
+      : 0
+
     renderLivePreviewFrame({
       canvas,
       surahName: surahNameRef.current,
       reciterName: reciterNameRef.current,
       layoutSet,
+      prevLayoutSet,
+      nextLayoutSet,
       options: optionsRef.current,
       ayahCurrentTime: curTime,
       ayahDuration: dur,
@@ -503,6 +514,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
       markerFractions: markers,
       ambientPhase,
       inGap: previewInGapRef.current,
+      gapElapsedSeconds,
     })
 
     const perfNow = performance.now()
@@ -519,9 +531,15 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
       window.cancelAnimationFrame(previewRafRef.current)
       previewRafRef.current = 0
     }
-    const tick = () => {
+    const frameIntervalMs = 1000 / VIDEO_FPS
+    previewLastDrawPerfRef.current = 0
+    const tick = (nowPerf: number) => {
       if (!previewActiveRef.current) return
-      drawCurrentPreviewFrame()
+      // Match the exact exported frame cadence (VIDEO_FPS) for identical visual smoothness
+      if (previewLastDrawPerfRef.current === 0 || nowPerf - previewLastDrawPerfRef.current >= frameIntervalMs - 1) {
+        previewLastDrawPerfRef.current = nowPerf
+        drawCurrentPreviewFrame()
+      }
       if (previewPlayingRef.current || previewInGapRef.current) {
         previewRafRef.current = window.requestAnimationFrame(tick)
       } else {
@@ -613,6 +631,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
         const total = selectedAyahsRef.current.length
         if (safeIdx < total - 1) {
           previewInGapRef.current = true
+          previewGapStartPerfRef.current = performance.now()
           drawCurrentPreviewFrame()
           setPreviewOverallProgress((safeIdx + 1) / Math.max(1, total))
           previewGapTimerRef.current = window.setTimeout(() => {
