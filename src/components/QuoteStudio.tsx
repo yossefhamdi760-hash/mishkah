@@ -9,7 +9,6 @@ import {
   Copy,
   Download,
   Eraser,
-  EyeOff,
   FileText,
   Film,
   Frame,
@@ -731,61 +730,30 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         </div>
       </div>
 
-      {/* Signature / Anonymous Charity */}
+      {/* Optional Publisher Name — Mishkah logo & URL always remain permanently visible */}
       <div
-        className="rounded-xl p-2.5 space-y-2"
+        className="rounded-xl p-2.5 space-y-1.5"
         style={{
-          backgroundColor: config.anonymousCharity ? 'var(--accent-secondary-soft)' : 'var(--bg-sunken)',
-          border: config.anonymousCharity
-            ? '1px solid rgba(59, 163, 133, 0.38)'
-            : '1px solid var(--border-subtle)',
+          backgroundColor: 'var(--bg-sunken)',
+          border: '1px solid var(--border-subtle)',
         }}
       >
-        <button
-          type="button"
-          onClick={() => setConfig((prev) => ({ ...prev, anonymousCharity: !prev.anonymousCharity }))}
-          className="w-full flex items-center justify-between gap-2 cursor-pointer text-right"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <EyeOff
-              className="w-3.5 h-3.5 shrink-0"
-              style={{ color: config.anonymousCharity ? 'var(--accent-secondary)' : 'var(--text-muted)' }}
-            />
-            <div className="min-w-0">
-              <div className="text-[11.5px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-                صدقة جارية خفية
-              </div>
-              {!compact && (
-                <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
-                  إخفاء التوقيع تماماً من البطاقة
-                </div>
-              )}
-            </div>
+        <input
+          type="text"
+          value={config.publisherName || ''}
+          onChange={(e) => setConfig((prev) => ({ ...prev, publisherName: e.target.value, anonymousCharity: false }))}
+          placeholder="اسم الناشر / الصفحة بجانب مِشكاة (اختياري)"
+          className="w-full rounded-lg px-2.5 py-1.5 text-[11px] outline-none"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            color: 'var(--text-primary)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        />
+        {!compact && (
+          <div className="text-[10px] px-0.5" style={{ color: 'var(--text-muted)' }}>
+            شعار «مِشكاة» ورابط المنصة يظهران دائماً بجانب اسمك إن أضفته.
           </div>
-          <span
-            className="w-8 h-[18px] rounded-full p-0.5 transition-colors flex items-center shrink-0"
-            style={{
-              backgroundColor: config.anonymousCharity ? 'var(--accent-secondary)' : 'var(--bg-elevated-2)',
-              justifyContent: config.anonymousCharity ? 'flex-start' : 'flex-end',
-            }}
-          >
-            <span className="w-3.5 h-3.5 rounded-full bg-white shadow-sm" />
-          </span>
-        </button>
-
-        {!config.anonymousCharity && (
-          <input
-            type="text"
-            value={config.publisherName || ''}
-            onChange={(e) => setConfig((prev) => ({ ...prev, publisherName: e.target.value }))}
-            placeholder="اسمك بجانب مِشكاة (اختياري)"
-            className="w-full rounded-lg px-2.5 py-1.5 text-[11px] outline-none"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          />
         )}
       </div>
     </div>

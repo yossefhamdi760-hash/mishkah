@@ -1203,7 +1203,8 @@ function getSafeTextBounds(
 ): { maxWidth: number; maxHeight: number; centerY: number; topReserve: number; bottomReserve: number } {
   const hasTop = options.showSurahName || options.showAyahNumber
   const hasBottomMeta = options.showReciterName
-  const hasWatermark = options.showWatermark
+  // Mishkah logo & URL are always mandatory in every preview and exported video
+  const hasWatermark = true
   const geo = getFooterVerticalGeometry(aspect, width, height)
 
   if (aspect === '16:9') {
@@ -1626,23 +1627,22 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
     ctx.restore()
   }
 
-  // 6. High-clarity Enlarged Platform Brand (bottom-right) & Website URL (bottom-left) on same baseline
-  if (options.showWatermark) {
-    drawMishkahBrandFooter({
-      ctx,
-      width,
-      height,
-      centerY: footerGeo.wmY,
-      leftEdgeX: barMarginX,
-      rightEdgeX: width - barMarginX,
-      isLight: theme.isLight,
-      accentColor: theme.headerColor,
-      inkPrimary: theme.inkPrimary,
-      inkMuted: theme.inkMuted,
-      pillBg: theme.pillBg,
-      pillBorder: theme.pillBorder,
-    })
-  }
+  // 6. Mandatory Platform Brand (bottom-right) & Website URL (bottom-left) on same baseline
+  //    Always drawn unconditionally in both preview and export (ignores any legacy flags)
+  drawMishkahBrandFooter({
+    ctx,
+    width,
+    height,
+    centerY: footerGeo.wmY,
+    leftEdgeX: barMarginX,
+    rightEdgeX: width - barMarginX,
+    isLight: theme.isLight,
+    accentColor: theme.headerColor,
+    inkPrimary: theme.inkPrimary,
+    inkMuted: theme.inkMuted,
+    pillBg: theme.pillBg,
+    pillBorder: theme.pillBorder,
+  })
 
   // 7. Thin Calm Progress Bar at the bottom of the frame
   const barW = width - barMarginX * 2
@@ -2701,12 +2701,10 @@ export async function generateQuranVideoClip(
   // 1. Ensure Uthmani/UI fonts & same-origin Mishkah logo are ready before drawing
   await Promise.all([
     ensureFontsLoaded(),
-    options.showWatermark
-      ? Promise.race([
-          preloadMishkahLogo(),
-          new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
-        ])
-      : Promise.resolve(null),
+    Promise.race([
+      preloadMishkahLogo(),
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+    ]),
   ])
   if (signal.aborted) throw abortError()
 

@@ -1126,7 +1126,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
               ? 'ضبط الملف'
               : ''
 
-  const toggleOption = (key: 'showSurahName' | 'showAyahNumber' | 'showReciterName' | 'showWatermark') => {
+  const toggleOption = (key: 'showSurahName' | 'showAyahNumber' | 'showReciterName') => {
     if (isExporting) return
     setOptions((prev) => ({ ...prev, [key]: !prev[key] }))
     if (exportResult) setShowResultVideo(false)
@@ -1562,13 +1562,12 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
         <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
           العناصر الظاهرة في الفيديو
         </div>
-        <div className="grid grid-cols-2 gap-1.5 min-w-0">
+        <div className="grid grid-cols-3 gap-1.5 min-w-0">
           {(
             [
               { key: 'showSurahName', label: 'اسم السورة' },
               { key: 'showAyahNumber', label: 'رقم الآية' },
               { key: 'showReciterName', label: 'اسم القارئ' },
-              { key: 'showWatermark', label: 'علامة «مِشكاة»' },
             ] as const
           ).map((item) => {
             const active = options[item.key]

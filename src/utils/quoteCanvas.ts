@@ -1325,51 +1325,49 @@ export function renderQuoteCardToCanvas(
     )
   }
 
-  // Compute enlarged brand footer geometry once so source/dividers/ornaments NEVER collide
+  // Compute balanced brand footer geometry once — Mishkah logo & URL are ALWAYS mandatory
   const footerMetrics = getMishkahBrandFooterMetrics(width, height)
   const brandPillH = footerMetrics.pillH
-  const brandY = config.anonymousCharity
-    ? height - (isStory ? 96 : isLandscape ? 54 : 74)
-    : isStory
+  const brandY = isStory
+    ? tpl === 'glass'
+      ? height - 132 - brandPillH / 2 - 24
+      : tpl === 'mihrab'
+        ? height - 80
+        : tpl === 'editorial'
+          ? height - 98
+          : tpl === 'manuscript'
+            ? height - 80 - brandPillH / 2 - 18
+            : height - 64 - brandPillH / 2 - 20
+    : isLandscape
       ? tpl === 'glass'
-        ? height - 132 - brandPillH / 2 - 24
+        ? height - 56 - brandPillH / 2 - 16
         : tpl === 'mihrab'
-          ? height - 80
+          ? height - 48
           : tpl === 'editorial'
-            ? height - 98
+            ? height - 52
             : tpl === 'manuscript'
-              ? height - 80 - brandPillH / 2 - 18
-              : height - 64 - brandPillH / 2 - 20
-      : isLandscape
+              ? height - 60 - brandPillH / 2 - 12
+              : height - 44 - brandPillH / 2 - 14
+      : isPortrait
         ? tpl === 'glass'
-          ? height - 56 - brandPillH / 2 - 16
+          ? height - 84 - brandPillH / 2 - 18
           : tpl === 'mihrab'
-            ? height - 48
+            ? height - 62
             : tpl === 'editorial'
-              ? height - 52
+              ? height - 70
               : tpl === 'manuscript'
-                ? height - 60 - brandPillH / 2 - 12
-                : height - 44 - brandPillH / 2 - 14
-        : isPortrait
-          ? tpl === 'glass'
-            ? height - 84 - brandPillH / 2 - 18
-            : tpl === 'mihrab'
-              ? height - 62
-              : tpl === 'editorial'
-                ? height - 70
-                : tpl === 'manuscript'
-                  ? height - 70 - brandPillH / 2 - 16
-                  : height - 56 - brandPillH / 2 - 18
-          : tpl === 'glass'
-            ? height - 84 - brandPillH / 2 - 18
-            : tpl === 'mihrab'
-              ? height - 62
-              : tpl === 'editorial'
-                ? height - 70
-                : tpl === 'manuscript'
-                  ? height - 70 - brandPillH / 2 - 16
-                  : height - 56 - brandPillH / 2 - 18
-  const brandTopY = config.anonymousCharity ? height - 40 : brandY - brandPillH / 2
+                ? height - 70 - brandPillH / 2 - 16
+                : height - 56 - brandPillH / 2 - 18
+        : tpl === 'glass'
+          ? height - 84 - brandPillH / 2 - 18
+          : tpl === 'mihrab'
+            ? height - 62
+            : tpl === 'editorial'
+              ? height - 70
+              : tpl === 'manuscript'
+                ? height - 70 - brandPillH / 2 - 16
+                : height - 56 - brandPillH / 2 - 18
+  const brandTopY = brandY - brandPillH / 2
   const fontFamily: QuoteFontFamily = config.fontFamily || 'amiri'
   const fontStack = QUOTE_FONT_STACK[fontFamily] || QUOTE_FONT_STACK.amiri
   const rawLineHeightFactor =
@@ -1739,43 +1737,41 @@ export function renderQuoteCardToCanvas(
   }
 
   // ---------------------------------------------------------
-  // 5. Enlarged High-Clarity Platform Brand (bottom-right) & Website URL (bottom-left)
-  //    Drawn AFTER texture/lighting so both pills stay razor-sharp on phones
+  // 5. Mandatory Platform Brand (bottom-right) & Website URL (bottom-left)
+  //    Always drawn unconditionally in both preview and export (ignores legacy flags)
   // ---------------------------------------------------------
-  if (!config.anonymousCharity) {
-    const sideMarginX =
-      tpl === 'glass'
-        ? (isStory ? 72 : isLandscape ? 92 : 78) + (isLandscape ? 22 : 24)
-        : tpl === 'editorial' || tpl === 'minimal-ivory'
+  const sideMarginX =
+    tpl === 'glass'
+      ? (isStory ? 72 : isLandscape ? 92 : 78) + (isLandscape ? 22 : 24)
+      : tpl === 'editorial' || tpl === 'minimal-ivory'
+        ? isStory
+          ? 74
+          : isLandscape
+            ? 68
+            : 68
+        : tpl === 'mihrab'
           ? isStory
-            ? 74
+            ? 70
             : isLandscape
-              ? 68
-              : 68
-          : tpl === 'mihrab'
-            ? isStory
-              ? 70
-              : isLandscape
-                ? 76
-                : 70
-            : tpl === 'manuscript'
-              ? (isStory ? 62 : isLandscape ? 42 : 52) + 18 + (isLandscape ? 16 : 16)
-              : (isStory ? 62 : isLandscape ? 42 : 52) + 16
+              ? 76
+              : 70
+          : tpl === 'manuscript'
+            ? (isStory ? 62 : isLandscape ? 42 : 52) + 18 + (isLandscape ? 16 : 16)
+            : (isStory ? 62 : isLandscape ? 42 : 52) + 16
 
-    drawMishkahBrandFooter({
-      ctx,
-      width,
-      height,
-      centerY: brandY,
-      leftEdgeX: sideMarginX,
-      rightEdgeX: width - sideMarginX,
-      isLight: isLightTheme,
-      accentColor: frameColor,
-      inkPrimary,
-      inkMuted,
-      publisherName: config.publisherName,
-    })
-  }
+  drawMishkahBrandFooter({
+    ctx,
+    width,
+    height,
+    centerY: brandY,
+    leftEdgeX: sideMarginX,
+    rightEdgeX: width - sideMarginX,
+    isLight: isLightTheme,
+    accentColor: frameColor,
+    inkPrimary,
+    inkMuted,
+    publisherName: config.publisherName,
+  })
 }
 
 export async function exportQuoteCardPng(
@@ -1784,12 +1780,10 @@ export async function exportQuoteCardPng(
 ): Promise<void> {
   await Promise.all([
     ensureFontsLoaded(),
-    !config.anonymousCharity
-      ? Promise.race([
-          preloadMishkahLogo(),
-          new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
-        ])
-      : Promise.resolve(null),
+    Promise.race([
+      preloadMishkahLogo(),
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+    ]),
   ])
   const customImageEl = config.customBgImage ? await preloadCardImage(config.customBgImage) : null
   const canvas = document.createElement('canvas')
@@ -1828,12 +1822,10 @@ export async function copyQuoteCardToClipboard(config: QuoteCardConfig): Promise
   }
   await Promise.all([
     ensureFontsLoaded(),
-    !config.anonymousCharity
-      ? Promise.race([
-          preloadMishkahLogo(),
-          new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
-        ])
-      : Promise.resolve(null),
+    Promise.race([
+      preloadMishkahLogo(),
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+    ]),
   ])
   const customImageEl = config.customBgImage ? await preloadCardImage(config.customBgImage) : null
   const canvas = document.createElement('canvas')
