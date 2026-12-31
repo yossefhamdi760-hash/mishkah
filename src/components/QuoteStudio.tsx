@@ -316,6 +316,76 @@ const TemplateMiniArt: React.FC<{ id: string }> = ({ id }) => {
           <rect x="8" y="8" width="64" height="40" fill="none" stroke="#B58E48" strokeWidth="0.7" strokeOpacity="0.5" />
         </svg>
       )
+    case 'royal-navy':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <rect x="6" y="6" width="68" height="44" fill="none" stroke="#EED693" strokeWidth="1" strokeOpacity="0.65" />
+          <circle cx="40" cy="28" r="16" fill="none" stroke="#EED693" strokeWidth="0.8" strokeOpacity="0.45" />
+          <circle cx="40" cy="28" r="19" fill="none" stroke="#7EB6FF" strokeWidth="0.6" strokeDasharray="2 3" strokeOpacity="0.55" />
+          <polygon points="6,4 8,6 6,8 4,6" fill="#EED693" />
+          <polygon points="74,4 76,6 74,8 72,6" fill="#EED693" />
+        </svg>
+      )
+    case 'matte-charcoal':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <rect x="8" y="8" width="64" height="40" fill="none" stroke="#F4EEE3" strokeWidth="0.5" strokeOpacity="0.22" />
+          <path d="M8 18V8H18M62 8H72V18M8 38V48H18M62 48H72V38" fill="none" stroke="#DFC48A" strokeWidth="1.5" strokeOpacity="0.9" />
+          <line x1="30" y1="16" x2="50" y2="16" stroke="#DFC48A" strokeWidth="1.2" />
+        </svg>
+      )
+    case 'dawn-gradient':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <rect x="7" y="7" width="66" height="42" rx="8" fill="none" stroke="#FFE0B5" strokeWidth="0.9" strokeOpacity="0.5" />
+          <path d="M12 46 Q40 28 68 46" fill="none" stroke="#FFE0B5" strokeWidth="0.9" strokeOpacity="0.45" />
+          <circle cx="24" cy="17" r="1" fill="#FFF4DE" fillOpacity="0.8" />
+          <circle cx="58" cy="15" r="1.2" fill="#FFF4DE" fillOpacity="0.7" />
+        </svg>
+      )
+    case 'terracotta-earth':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <path d="M16 49V26Q16 10 40 10Q64 10 64 26V49Z" fill="none" stroke="#E6A06F" strokeWidth="1.1" strokeOpacity="0.7" />
+          <rect x="6" y="6" width="68" height="44" fill="none" stroke="#E6A06F" strokeWidth="0.5" strokeOpacity="0.3" />
+        </svg>
+      )
+    case 'damask-rosette':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <rect x="6" y="6" width="68" height="44" fill="none" stroke="#E8A1B2" strokeWidth="0.9" strokeOpacity="0.6" />
+          <circle cx="40" cy="28" r="14" fill="none" stroke="#F4D1B8" strokeWidth="0.75" strokeOpacity="0.45" />
+          <g transform="translate(40 28)" stroke="#F4D1B8" strokeWidth="0.7" fill="none" strokeOpacity="0.45">
+            <rect x="-8" y="-8" width="16" height="16" />
+            <rect x="-8" y="-8" width="16" height="16" transform="rotate(45)" />
+          </g>
+        </svg>
+      )
+    case 'minimal-ivory':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <line x1="12" y1="10" x2="68" y2="10" stroke="#1D1813" strokeWidth="0.8" strokeOpacity="0.28" />
+          <line x1="12" y1="46" x2="68" y2="46" stroke="#1D1813" strokeWidth="0.8" strokeOpacity="0.28" />
+          <rect x="64" y="18" width="2.8" height="20" fill="#9A7228" />
+        </svg>
+      )
+    case 'teal-horizon':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <rect x="7" y="7" width="66" height="42" rx="7" fill="none" stroke="#5EEAD4" strokeWidth="0.9" strokeOpacity="0.55" />
+          <circle cx="70" cy="10" r="18" fill="none" stroke="#5EEAD4" strokeWidth="0.7" strokeOpacity="0.3" />
+          <circle cx="70" cy="10" r="28" fill="none" stroke="#5EEAD4" strokeWidth="0.6" strokeOpacity="0.2" />
+        </svg>
+      )
+    case 'sage-serenity':
+      return (
+        <svg viewBox="0 0 80 56" className="absolute inset-0 w-full h-full" aria-hidden="true">
+          <rect x="8" y="8" width="64" height="40" fill="none" stroke="#2D6A52" strokeWidth="1" strokeOpacity="0.55" />
+          <circle cx="40" cy="28" r="13" fill="none" stroke="#2D6A52" strokeWidth="0.6" strokeOpacity="0.25" />
+          <polygon points="8,6 10,8 8,10 6,8" fill="#2D6A52" />
+          <polygon points="72,6 74,8 72,10 70,8" fill="#2D6A52" />
+        </svg>
+      )
     default:
       return null
   }
@@ -1097,7 +1167,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
               </button>
             )}
           </div>
-          <div className={compact ? 'grid grid-cols-6 gap-1.5' : 'grid grid-cols-6 gap-1.5'}>
+          <div className={compact ? 'grid grid-cols-5 gap-1.5' : 'grid grid-cols-5 gap-1.5'}>
             {QUOTE_BG_PRESETS.slice(1).map((bg) => {
               const active = !config.customBgColor && config.bgPreset === bg.id
               return (

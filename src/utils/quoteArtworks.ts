@@ -1399,3 +1399,590 @@ export function drawMarbleArtwork(
   ctx.fill()
   ctx.restore()
 }
+
+/* =========================================================
+   Shared Islamic Rosette & Concentric Arc Helpers
+   ========================================================= */
+
+export function drawIslamicRosetteMedallion(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  strokeColor: string,
+  alpha = 0.16,
+  points = 12
+): void {
+  ctx.save()
+  ctx.translate(cx, cy)
+  ctx.strokeStyle = strokeColor
+  ctx.globalAlpha = alpha
+  ctx.lineWidth = 1.5
+
+  // Outer double circle
+  ctx.beginPath()
+  ctx.arc(0, 0, radius, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(0, 0, radius * 0.92, 0, Math.PI * 2)
+  ctx.stroke()
+
+  // Interlaced star polygon
+  ctx.beginPath()
+  const total = points * 2
+  for (let i = 0; i <= total; i++) {
+    const a = (i * Math.PI * 2) / total
+    const r = i % 2 === 0 ? radius * 0.88 : radius * 0.56
+    const x = Math.cos(a) * r
+    const y = Math.sin(a) * r
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  }
+  ctx.stroke()
+
+  // Inner petal circles
+  ctx.globalAlpha = alpha * 0.72
+  ctx.beginPath()
+  ctx.arc(0, 0, radius * 0.54, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.beginPath()
+  for (let i = 0; i < points; i++) {
+    const a = (i * Math.PI * 2) / points
+    const px = Math.cos(a) * radius * 0.72
+    const py = Math.sin(a) * radius * 0.72
+    ctx.moveTo(Math.cos(a) * radius * 0.36, Math.sin(a) * radius * 0.36)
+    ctx.lineTo(px, py)
+  }
+  ctx.stroke()
+  ctx.restore()
+}
+
+/* =========================================================
+   Template 9: «كحلي ملكي» — Royal Navy & Astrolabe Gold/Silver Rings
+   ========================================================= */
+
+export function drawRoyalNavyArtwork(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  accentHex: string,
+  isStory: boolean,
+  isLandscape: boolean,
+  hasCustomBg: boolean
+): void {
+  if (!hasCustomBg) {
+    const bg = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.32,
+      24,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.82
+    )
+    bg.addColorStop(0, '#183464')
+    bg.addColorStop(0.5, '#0C1D3B')
+    bg.addColorStop(1, '#050C1A')
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, width, height)
+
+    const shimmer = ctx.createRadialGradient(
+      width * 0.78,
+      height * 0.14,
+      10,
+      width * 0.78,
+      height * 0.14,
+      width * 0.52
+    )
+    shimmer.addColorStop(0, 'rgba(130, 182, 255, 0.16)')
+    shimmer.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = shimmer
+    ctx.fillRect(0, 0, width, height)
+  }
+
+  // Subtle astrolabe concentric rings behind text
+  const cx = width / 2
+  const cy = height * 0.46
+  const baseR = Math.min(width, height) * (isLandscape ? 0.46 : 0.38)
+  ctx.save()
+  ctx.strokeStyle = accentHex
+  ctx.globalAlpha = 0.16
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.arc(cx, cy, baseR, 0, Math.PI * 2)
+  ctx.stroke()
+
+  ctx.globalAlpha = 0.11
+  ctx.setLineDash([5, 11])
+  ctx.beginPath()
+  ctx.arc(cx, cy, baseR * 1.18, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  // Degree tick marks on upper hemisphere
+  ctx.globalAlpha = 0.28
+  ctx.lineWidth = 1.2
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI * 2) / 24
+    const inner = baseR * (i % 3 === 0 ? 0.94 : 0.97)
+    ctx.beginPath()
+    ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner)
+    ctx.lineTo(cx + Math.cos(a) * baseR, cy + Math.sin(a) * baseR)
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  // Crisp royal double border with diamond corner accents
+  const pad = isStory ? 62 : isLandscape ? 42 : 52
+  ctx.save()
+  ctx.strokeStyle = accentHex
+  ctx.globalAlpha = 0.56
+  ctx.lineWidth = 2.2
+  ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2)
+  ctx.globalAlpha = 0.22
+  ctx.lineWidth = 1.1
+  ctx.strokeRect(pad + 13, pad + 13, width - (pad + 13) * 2, height - (pad + 13) * 2)
+
+  ctx.fillStyle = accentHex
+  ctx.globalAlpha = 0.85
+  for (const [x, y] of [
+    [pad, pad],
+    [width - pad, pad],
+    [pad, height - pad],
+    [width - pad, height - pad],
+  ]) {
+    ctx.beginPath()
+    ctx.moveTo(x, y - 7)
+    ctx.lineTo(x + 7, y)
+    ctx.lineTo(x, y + 7)
+    ctx.lineTo(x - 7, y)
+    ctx.closePath()
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+/* =========================================================
+   Template 10: «فحمي عصري» — Matte Charcoal Minimalist Architecture
+   ========================================================= */
+
+export function drawMatteCharcoalArtwork(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  accentHex: string,
+  isStory: boolean,
+  isLandscape: boolean,
+  hasCustomBg: boolean
+): void {
+  if (!hasCustomBg) {
+    const bg = ctx.createLinearGradient(0, 0, width, height)
+    bg.addColorStop(0, '#24272E')
+    bg.addColorStop(0.55, '#191B20')
+    bg.addColorStop(1, '#101216')
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, width, height)
+
+    const soft = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.42,
+      20,
+      width * 0.5,
+      height * 0.44,
+      Math.max(width, height) * 0.65
+    )
+    soft.addColorStop(0, 'rgba(255, 250, 236, 0.08)')
+    soft.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = soft
+    ctx.fillRect(0, 0, width, height)
+
+    drawTextureOverlay(ctx, width, height, 'grain', 24, false)
+  }
+
+  // Ultra-clean minimalist corner brackets + centered short gold bar
+  const pad = isStory ? 66 : isLandscape ? 46 : 56
+  const arm = isLandscape ? 44 : 58
+  ctx.save()
+  ctx.strokeStyle = 'rgba(244, 238, 227, 0.14)'
+  ctx.lineWidth = 1.2
+  ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2)
+
+  ctx.strokeStyle = accentHex
+  ctx.globalAlpha = 0.88
+  ctx.lineWidth = 3
+  for (const [x, y, sx, sy] of [
+    [pad, pad, 1, 1],
+    [width - pad, pad, -1, 1],
+    [pad, height - pad, 1, -1],
+    [width - pad, height - pad, -1, -1],
+  ] as const) {
+    ctx.beginPath()
+    ctx.moveTo(x + sx * arm, y)
+    ctx.lineTo(x, y)
+    ctx.lineTo(x, y + sy * arm)
+    ctx.stroke()
+  }
+
+  const ruleY = isStory ? 198 : isLandscape ? 98 : 148
+  ctx.lineWidth = 2.8
+  ctx.beginPath()
+  ctx.moveTo(width / 2 - 46, ruleY)
+  ctx.lineTo(width / 2 + 46, ruleY)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/* =========================================================
+   Template 11: «تدرج الفجر» — Calm Dawn Horizon Gradient
+   ========================================================= */
+
+export function drawDawnGradientArtwork(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  accentHex: string,
+  isStory: boolean,
+  isLandscape: boolean,
+  hasCustomBg: boolean
+): void {
+  if (!hasCustomBg) {
+    const sky = ctx.createLinearGradient(0, 0, width * 0.25, height)
+    sky.addColorStop(0, '#161C38')
+    sky.addColorStop(0.42, '#34274A')
+    sky.addColorStop(0.76, '#6E3E4E')
+    sky.addColorStop(1, '#B36E59')
+    ctx.fillStyle = sky
+    ctx.fillRect(0, 0, width, height)
+
+    const sunGlow = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.92,
+      20,
+      width * 0.5,
+      height * 0.86,
+      Math.max(width, height) * 0.62
+    )
+    sunGlow.addColorStop(0, 'rgba(255, 214, 158, 0.36)')
+    sunGlow.addColorStop(0.45, 'rgba(232, 148, 128, 0.14)')
+    sunGlow.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = sunGlow
+    ctx.fillRect(0, 0, width, height)
+
+    // Delicate twilight stars near upper sky only
+    const rand = createRng(3319)
+    ctx.fillStyle = '#FFF4DE'
+    for (let i = 0; i < 60; i++) {
+      const sy = rand() * height * 0.48
+      ctx.globalAlpha = (1 - sy / (height * 0.48)) * (0.18 + rand() * 0.45)
+      ctx.beginPath()
+      ctx.arc(rand() * width, sy, rand() > 0.85 ? 1.9 : 1.0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  // Serene curved horizon arc and slim rounded frame
+  const pad = isStory ? 62 : isLandscape ? 42 : 52
+  const r = isLandscape ? 28 : 42
+  ctx.save()
+  ctx.strokeStyle = 'rgba(255, 238, 214, 0.34)'
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.roundRect(pad, pad, width - pad * 2, height - pad * 2, r)
+  ctx.stroke()
+
+  ctx.strokeStyle = accentHex
+  ctx.globalAlpha = 0.24
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.arc(width / 2, height * 1.18, Math.max(width, height) * 0.56, Math.PI * 1.15, Math.PI * 1.85)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/* =========================================================
+   Template 12: «طيني دافئ» — Warm Earthy Terracotta & Moroccan Arch
+   ========================================================= */
+
+export function drawTerracottaEarthArtwork(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  accentHex: string,
+  isStory: boolean,
+  isLandscape: boolean,
+  hasCustomBg: boolean
+): void {
+  if (!hasCustomBg) {
+    const bg = ctx.createLinearGradient(0, 0, width, height)
+    bg.addColorStop(0, '#4E2A20')
+    bg.addColorStop(0.5, '#331B16')
+    bg.addColorStop(1, '#1C0F0D')
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, width, height)
+
+    const glow = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.28,
+      20,
+      width * 0.5,
+      height * 0.42,
+      Math.max(width, height) * 0.65
+    )
+    glow.addColorStop(0, 'rgba(229, 152, 98, 0.28)')
+    glow.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 0, width, height)
+
+    drawTextureOverlay(ctx, width, height, 'cotton', 28, false)
+  }
+
+  // Soft Moroccan keyhole arch outline
+  const pad = isStory ? 62 : isLandscape ? 42 : 52
+  const cx = width / 2
+  const archTop = pad + 20
+  const archBot = height - pad
+  const left = pad + 20
+  const right = width - pad - 20
+  const springY = archTop + (isLandscape ? 115 : isStory ? 240 : 165)
+
+  ctx.save()
+  ctx.strokeStyle = accentHex
+  ctx.globalAlpha = 0.48
+  ctx.lineWidth = 2.0
+  ctx.beginPath()
+  ctx.moveTo(left, archBot)
+  ctx.lineTo(left, springY)
+  ctx.quadraticCurveTo(left, archTop, cx, archTop)
+  ctx.quadraticCurveTo(right, archTop, right, springY)
+  ctx.lineTo(right, archBot)
+  ctx.closePath()
+  ctx.stroke()
+
+  ctx.globalAlpha = 0.2
+  ctx.lineWidth = 1.1
+  ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2)
+  ctx.restore()
+}
+
+/* =========================================================
+   Template 13: «دمشقي مزخرف» — Deep Plum Velvet & Rosette Medallion
+   ========================================================= */
+
+export function drawDamaskRosetteArtwork(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  accentHex: string,
+  isStory: boolean,
+  isLandscape: boolean,
+  hasCustomBg: boolean
+): void {
+  if (!hasCustomBg) {
+    const bg = ctx.createLinearGradient(0, 0, width, height)
+    bg.addColorStop(0, '#3C1B2E')
+    bg.addColorStop(0.5, '#25101F')
+    bg.addColorStop(1, '#120810')
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, width, height)
+
+    const bloom = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.46,
+      16,
+      width * 0.5,
+      height * 0.46,
+      Math.max(width, height) * 0.58
+    )
+    bloom.addColorStop(0, 'rgba(224, 138, 154, 0.22)')
+    bloom.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = bloom
+    ctx.fillRect(0, 0, width, height)
+  }
+
+  // Centered geometric 12-point Islamic rosette subtly behind text
+  const r = Math.min(width, height) * (isLandscape ? 0.43 : 0.37)
+  drawIslamicRosetteMedallion(ctx, width / 2, height * 0.46, r, accentHex, 0.16, 12)
+
+  // Intricate double gilded frame with corner florets
+  const pad = isStory ? 60 : isLandscape ? 40 : 50
+  ctx.save()
+  ctx.strokeStyle = accentHex
+  ctx.globalAlpha = 0.54
+  ctx.lineWidth = 2.0
+  ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2)
+  ctx.globalAlpha = 0.28
+  ctx.lineWidth = 1.2
+  ctx.strokeRect(pad + 12, pad + 12, width - (pad + 12) * 2, height - (pad + 12) * 2)
+  drawOrnateArabesqueDivider(ctx, width / 2, pad + 38, isLandscape ? 64 : 84, accentHex)
+  ctx.restore()
+}
+
+/* =========================================================
+   Template 14: «أبيض بسيط» — High-Contrast Minimalist Alabaster
+   ========================================================= */
+
+export function drawMinimalIvoryArtwork(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  accentHex: string,
+  isStory: boolean,
+  isLandscape: boolean,
+  hasCustomBg: boolean
+): void {
+  if (!hasCustomBg) {
+    const bg = ctx.createLinearGradient(0, 0, width, height)
+    bg.addColorStop(0, '#FFFFFF')
+    bg.addColorStop(0.55, '#FAF8F3')
+    bg.addColorStop(1, '#F1ECE2')
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, width, height)
+
+    drawTextureOverlay(ctx, width, height, 'cotton', 16, true)
+  }
+
+  // Swiss-modern crisp asymmetric ink rule + single gold accent bar
+  const padX = isStory ? 74 : isLandscape ? 64 : 68
+  const padY = isStory ? 76 : isLandscape ? 46 : 60
+  ctx.save()
+  ctx.strokeStyle = 'rgba(28, 25, 22, 0.14)'
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.moveTo(padX, padY)
+  ctx.lineTo(width - padX, padY)
+  ctx.moveTo(padX, height - padY)
+  ctx.lineTo(width - padX, height - padY)
+  ctx.stroke()
+
+  // Signature right-side vertical minimal accent stripe
+  ctx.fillStyle = accentHex
+  ctx.globalAlpha = 0.9
+  ctx.fillRect(width - padX - 6, height * 0.28, 6, height * 0.28)
+  ctx.restore()
+}
+
+/* =========================================================
+   Template 15: «فيروزي سكينة» — Calm Deep Teal & Concentric Arcs
+   ========================================================= */
+
+export function drawTealHorizonArtwork(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  accentHex: string,
+  isStory: boolean,
+  isLandscape: boolean,
+  hasCustomBg: boolean
+): void {
+  if (!hasCustomBg) {
+    const bg = ctx.createLinearGradient(0, 0, width, height)
+    bg.addColorStop(0, '#0E4E5A')
+    bg.addColorStop(0.52, '#0A2E3A')
+    bg.addColorStop(1, '#061922')
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, width, height)
+
+    const aura = ctx.createRadialGradient(
+      width * 0.22,
+      height * 0.2,
+      14,
+      width * 0.22,
+      height * 0.2,
+      Math.max(width, height) * 0.58
+    )
+    aura.addColorStop(0, 'rgba(94, 234, 212, 0.22)')
+    aura.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = aura
+    ctx.fillRect(0, 0, width, height)
+  }
+
+  // Serene concentric flowing arcs from bottom corners
+  ctx.save()
+  ctx.strokeStyle = accentHex
+  for (let i = 1; i <= 4; i++) {
+    ctx.globalAlpha = 0.06 + i * 0.025
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.arc(width * 0.92, height * 0.14, Math.min(width, height) * (0.22 * i), 0, Math.PI * 2)
+    ctx.stroke()
+  }
+
+  const pad = isStory ? 62 : isLandscape ? 42 : 52
+  ctx.globalAlpha = 0.42
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.roundRect(pad, pad, width - pad * 2, height - pad * 2, isLandscape ? 24 : 34)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/* =========================================================
+   Template 16: «مريمي ناعم» — Soft Botanical Sage Minimalist Light
+   ========================================================= */
+
+export function drawSageSerenityArtwork(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  accentHex: string,
+  isStory: boolean,
+  isLandscape: boolean,
+  hasCustomBg: boolean
+): void {
+  if (!hasCustomBg) {
+    const bg = ctx.createLinearGradient(0, 0, width, height)
+    bg.addColorStop(0, '#F3F8F5')
+    bg.addColorStop(0.55, '#E3EFE8')
+    bg.addColorStop(1, '#CFE1D6')
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, width, height)
+
+    const bloom = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.42,
+      20,
+      width * 0.5,
+      height * 0.42,
+      Math.max(width, height) * 0.58
+    )
+    bloom.addColorStop(0, 'rgba(255, 255, 255, 0.55)')
+    bloom.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = bloom
+    ctx.fillRect(0, 0, width, height)
+
+    drawTextureOverlay(ctx, width, height, 'cotton', 22, true)
+  }
+
+  const pad = isStory ? 64 : isLandscape ? 42 : 54
+  ctx.save()
+  ctx.strokeStyle = accentHex
+  ctx.globalAlpha = 0.42
+  ctx.lineWidth = 1.8
+  ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2)
+
+  // Minimalist organic corner diamond leaves
+  ctx.globalAlpha = 0.72
+  ctx.fillStyle = accentHex
+  for (const [x, y] of [
+    [pad, pad],
+    [width - pad, pad],
+    [pad, height - pad],
+    [width - pad, height - pad],
+  ]) {
+    ctx.beginPath()
+    ctx.moveTo(x, y - 6)
+    ctx.lineTo(x + 6, y)
+    ctx.lineTo(x, y + 6)
+    ctx.lineTo(x - 6, y)
+    ctx.closePath()
+    ctx.fill()
+  }
+
+  ctx.globalAlpha = 0.16
+  ctx.strokeStyle = accentHex
+  ctx.lineWidth = 1.1
+  ctx.beginPath()
+  ctx.arc(width / 2, height * 0.46, Math.min(width, height) * 0.36, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+}

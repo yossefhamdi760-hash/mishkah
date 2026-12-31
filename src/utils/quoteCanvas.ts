@@ -9,6 +9,7 @@ import type {
 } from '../types'
 import {
   drawMishkahBrandFooter,
+  getMishkahBrandFooterMetrics,
   preloadMishkahLogo,
 } from './mishkahBrandCanvas'
 import {
@@ -16,12 +17,20 @@ import {
   drawAndalusianArtwork,
   drawAuroraGlassArtwork,
   drawCinematicArtwork,
+  drawDamaskRosetteArtwork,
+  drawDawnGradientArtwork,
   drawEclipseArtwork,
   drawEditorialArtwork,
   drawManuscriptArtwork,
   drawMarbleArtwork,
+  drawMatteCharcoalArtwork,
   drawMihrabArtwork,
+  drawMinimalIvoryArtwork,
   drawOrnateArabesqueDivider,
+  drawRoyalNavyArtwork,
+  drawSageSerenityArtwork,
+  drawTealHorizonArtwork,
+  drawTerracottaEarthArtwork,
   drawTextureOverlay,
 } from './quoteArtworks'
 
@@ -62,6 +71,14 @@ export type CanonicalArtTemplate =
   | 'glass'
   | 'cinematic'
   | 'marble'
+  | 'royal-navy'
+  | 'matte-charcoal'
+  | 'dawn-gradient'
+  | 'terracotta-earth'
+  | 'damask-rosette'
+  | 'minimal-ivory'
+  | 'teal-horizon'
+  | 'sage-serenity'
   | 'verify'
 
 export function resolveTemplate(tpl?: QuoteTemplate): CanonicalArtTemplate {
@@ -87,6 +104,22 @@ export function resolveTemplate(tpl?: QuoteTemplate): CanonicalArtTemplate {
       return 'cinematic'
     case 'marble':
       return 'marble'
+    case 'royal-navy':
+      return 'royal-navy'
+    case 'matte-charcoal':
+      return 'matte-charcoal'
+    case 'dawn-gradient':
+      return 'dawn-gradient'
+    case 'terracotta-earth':
+      return 'terracotta-earth'
+    case 'damask-rosette':
+      return 'damask-rosette'
+    case 'minimal-ivory':
+      return 'minimal-ivory'
+    case 'teal-horizon':
+      return 'teal-horizon'
+    case 'sage-serenity':
+      return 'sage-serenity'
     case 'verify':
       return 'verify'
     default:
@@ -197,6 +230,68 @@ export const QUOTE_BG_PRESETS: BgPresetDef[] = [
     swatch: 'linear-gradient(135deg,#EEF1F5,#D4DCE6)',
     isLight: true,
     stops: ['#F4F6F9', '#E6EBF1', '#D5DDE7'],
+  },
+  {
+    id: 'crimson-velvet',
+    label: 'عنابي مخملي',
+    swatch: 'linear-gradient(135deg,#4D1E32,#1A0912)',
+    isLight: false,
+    stops: ['#4B1F33', '#2B1120', '#14080F'],
+    glow: 'rgba(232,161,178,0.22)',
+  },
+  {
+    id: 'dawn-rose',
+    label: 'شفق هادئ',
+    swatch: 'linear-gradient(160deg,#1B2142,#5C3651,#B2705D)',
+    isLight: false,
+    stops: ['#1B2142', '#4F304A', '#9D5E52'],
+    glow: 'rgba(255,204,152,0.26)',
+  },
+  {
+    id: 'deep-teal',
+    label: 'فيروزي عميق',
+    swatch: 'linear-gradient(135deg,#115866,#061B23)',
+    isLight: false,
+    stops: ['#125A68', '#0A303B', '#051821'],
+    glow: 'rgba(94,234,212,0.22)',
+  },
+  {
+    id: 'terracotta-sand',
+    label: 'رمل وطين',
+    swatch: 'linear-gradient(135deg,#F9EDE2,#E2C2A8)',
+    isLight: true,
+    stops: ['#FAF0E6', '#F0D9C5', '#DFBEA2'],
+    glow: 'rgba(186,104,64,0.12)',
+  },
+  {
+    id: 'midnight-ink',
+    label: 'حبر الليل',
+    swatch: 'linear-gradient(135deg,#1C2029,#090B0E)',
+    isLight: false,
+    stops: ['#1A1E26', '#101318', '#080A0D'],
+    glow: 'rgba(212,175,55,0.14)',
+  },
+  {
+    id: 'olive-linen',
+    label: 'كتان زيتوني',
+    swatch: 'linear-gradient(135deg,#F3F5EC,#D6DDC7)',
+    isLight: true,
+    stops: ['#F5F7EF', '#E6EBD9', '#D2DAC1'],
+  },
+  {
+    id: 'golden-hour',
+    label: 'ساعة الغروب',
+    swatch: 'linear-gradient(135deg,#5A3618,#26140A,#110904)',
+    isLight: false,
+    stops: ['#5C3819', '#2A180B', '#120A05'],
+    glow: 'rgba(244,188,82,0.28)',
+  },
+  {
+    id: 'cool-alabaster',
+    label: 'رخام بارد',
+    swatch: 'linear-gradient(135deg,#FFFFFF,#EAEFF4)',
+    isLight: true,
+    stops: ['#FFFFFF', '#F4F7FA', '#E5EBF2'],
   },
 ]
 
@@ -375,6 +470,174 @@ export const QUOTE_TEMPLATE_PRESETS: TemplatePresetDef[] = [
       showQuoteMarks: false,
       textureType: 'none',
       textureOpacity: 20,
+      lightMode: 'none',
+    },
+  },
+  {
+    id: 'royal-navy',
+    label: 'كحلي ملكي',
+    subtitle: 'إسطرلاب مذهّب وإطار ملكي',
+    swatch: 'radial-gradient(circle at 50% 30%, #1B3B73 0%, #0C1E3E 56%, #050C1A 100%)',
+    defaults: {
+      template: 'royal-navy',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'sapphire',
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'grain',
+      textureOpacity: 16,
+      lightMode: 'top',
+    },
+  },
+  {
+    id: 'matte-charcoal',
+    label: 'فحمي عصري',
+    subtitle: 'أسلوب مينيمال فخم مطفي',
+    swatch: 'linear-gradient(135deg, #272B33 0%, #181B21 55%, #0F1115 100%)',
+    defaults: {
+      template: 'matte-charcoal',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'gold',
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'grain',
+      textureOpacity: 20,
+      lightMode: 'center',
+    },
+  },
+  {
+    id: 'dawn-gradient',
+    label: 'تدرج الفجر',
+    subtitle: 'نيلي ووردي وشفق دافئ',
+    swatch: 'linear-gradient(165deg, #161C38 0%, #3F2B52 46%, #7C4451 78%, #B9735C 100%)',
+    defaults: {
+      template: 'dawn-gradient',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'gold',
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'grain',
+      textureOpacity: 14,
+      lightMode: 'none',
+    },
+  },
+  {
+    id: 'terracotta-earth',
+    label: 'طيني دافئ',
+    subtitle: 'تدرج ترابي وقوس مغربي',
+    swatch: 'linear-gradient(135deg, #5B3124 0%, #361C16 56%, #1B0F0C 100%)',
+    defaults: {
+      template: 'terracotta-earth',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'terracotta',
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'cotton',
+      textureOpacity: 22,
+      lightMode: 'top',
+    },
+  },
+  {
+    id: 'damask-rosette',
+    label: 'دمشقي مزخرف',
+    subtitle: 'عنابي مخملي ووردة هندسية',
+    swatch: 'radial-gradient(circle at 50% 44%, #4D213A 0%, #271020 56%, #120810 100%)',
+    defaults: {
+      template: 'damask-rosette',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'rose',
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'grain',
+      textureOpacity: 16,
+      lightMode: 'center',
+    },
+  },
+  {
+    id: 'minimal-ivory',
+    label: 'أبيض بسيط',
+    subtitle: 'تباين عالٍ وأسلوب معاصر',
+    swatch: 'linear-gradient(135deg, #FFFFFF 0%, #FAF7F0 58%, #ECE5D6 100%)',
+    defaults: {
+      template: 'minimal-ivory',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'gold',
+      frameStyle: 'none',
+      textAlign: 'right',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'cotton',
+      textureOpacity: 12,
+      lightMode: 'none',
+    },
+  },
+  {
+    id: 'teal-horizon',
+    label: 'فيروزي سكينة',
+    subtitle: 'أقواس هادئة وتدرج بحري',
+    swatch: 'linear-gradient(135deg, #115E6B 0%, #0A303D 56%, #051822 100%)',
+    defaults: {
+      template: 'teal-horizon',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'emerald',
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'grain',
+      textureOpacity: 12,
+      lightMode: 'top',
+    },
+  },
+  {
+    id: 'sage-serenity',
+    label: 'مريمي ناعم',
+    subtitle: 'أخضر فاتح مريح للعين',
+    swatch: 'linear-gradient(135deg, #F3F8F5 0%, #E1EEE6 55%, #C8DDD0 100%)',
+    defaults: {
+      template: 'sage-serenity',
+      bgPreset: 'template-default',
+      customBgColor: '',
+      customTextColor: '',
+      customAccentColor: '',
+      accent: 'emerald',
+      frameStyle: 'none',
+      textAlign: 'center',
+      showOrnament: false,
+      showQuoteMarks: false,
+      textureType: 'cotton',
+      textureOpacity: 16,
       lightMode: 'none',
     },
   },
@@ -782,11 +1045,14 @@ export function renderQuoteCardToCanvas(
       ? isLightHex(customBgHex)
       : customBgDef
         ? customBgDef.isLight
-        : tpl === 'manuscript' || (tpl === 'marble' && marbleVariant === 'light')
+        : tpl === 'manuscript' ||
+          tpl === 'minimal-ivory' ||
+          tpl === 'sage-serenity' ||
+          (tpl === 'marble' && marbleVariant === 'light')
 
-  const defaultInk = isLightTheme ? '#231A12' : '#F6F0E6'
+  const defaultInk = isLightTheme ? '#1D1813' : '#F8F4EC'
   const inkPrimary = config.customTextColor?.trim() || defaultInk
-  const inkMuted = isLightTheme ? '#6B5844' : 'rgba(246, 240, 230, 0.78)'
+  const inkMuted = isLightTheme ? '#5A4A3A' : 'rgba(248, 242, 230, 0.84)'
 
   const defaultFrameColor = isLightTheme
     ? config.accent === 'emerald'
@@ -797,12 +1063,20 @@ export function renderQuoteCardToCanvas(
           ? '#1E5CA8'
           : config.accent === 'rose'
             ? '#9F3C56'
-            : '#946A28'
+            : '#8E6421'
     : tpl === 'verify'
       ? '#4CC19D'
       : tpl === 'eclipse'
         ? '#E8D5A8'
-        : accent.primary
+        : tpl === 'royal-navy'
+          ? '#EED693'
+          : tpl === 'dawn-gradient'
+            ? '#FFE0B5'
+            : tpl === 'teal-horizon'
+              ? '#5EEAD4'
+              : tpl === 'matte-charcoal'
+                ? '#DFC48A'
+                : accent.primary
   const frameColor = config.customAccentColor?.trim() || defaultFrameColor
 
   const cutoutBg = hasCustomPhoto
@@ -813,15 +1087,31 @@ export function renderQuoteCardToCanvas(
         ? customBgDef.stops[1]
         : tpl === 'manuscript'
           ? '#F2E3C6'
-          : tpl === 'marble'
-            ? marbleVariant === 'light'
-              ? '#F3EFE8'
-              : '#14171D'
-            : tpl === 'eclipse'
-              ? '#060C1A'
-              : tpl === 'andalusian'
-                ? accent.gradMid
-                : '#0C0F16'
+          : tpl === 'minimal-ivory'
+            ? '#FAF8F3'
+            : tpl === 'sage-serenity'
+              ? '#E3EFE8'
+              : tpl === 'marble'
+                ? marbleVariant === 'light'
+                  ? '#F3EFE8'
+                  : '#14171D'
+                : tpl === 'eclipse'
+                  ? '#060C1A'
+                  : tpl === 'royal-navy'
+                    ? '#0C1D3B'
+                    : tpl === 'damask-rosette'
+                      ? '#25101F'
+                      : tpl === 'terracotta-earth'
+                        ? '#331B16'
+                        : tpl === 'teal-horizon'
+                          ? '#0A2E3A'
+                          : tpl === 'dawn-gradient'
+                            ? '#34274A'
+                            : tpl === 'matte-charcoal'
+                              ? '#191B20'
+                              : tpl === 'andalusian'
+                                ? accent.gradMid
+                                : '#0C0F16'
 
   // ---------------------------------------------------------
   // 1. Base Background (Custom Photo / Override Color / Artwork)
@@ -969,6 +1259,38 @@ export function renderQuoteCardToCanvas(
       )
       break
 
+    case 'royal-navy':
+      drawRoyalNavyArtwork(ctx, width, height, frameColor, isStory, isLandscape, hasCustomBg)
+      break
+
+    case 'matte-charcoal':
+      drawMatteCharcoalArtwork(ctx, width, height, frameColor, isStory, isLandscape, hasCustomBg)
+      break
+
+    case 'dawn-gradient':
+      drawDawnGradientArtwork(ctx, width, height, frameColor, isStory, isLandscape, hasCustomBg)
+      break
+
+    case 'terracotta-earth':
+      drawTerracottaEarthArtwork(ctx, width, height, frameColor, isStory, isLandscape, hasCustomBg)
+      break
+
+    case 'damask-rosette':
+      drawDamaskRosetteArtwork(ctx, width, height, frameColor, isStory, isLandscape, hasCustomBg)
+      break
+
+    case 'minimal-ivory':
+      drawMinimalIvoryArtwork(ctx, width, height, frameColor, isStory, isLandscape, hasCustomBg)
+      break
+
+    case 'teal-horizon':
+      drawTealHorizonArtwork(ctx, width, height, frameColor, isStory, isLandscape, hasCustomBg)
+      break
+
+    case 'sage-serenity':
+      drawSageSerenityArtwork(ctx, width, height, frameColor, isStory, isLandscape, hasCustomBg)
+      break
+
     case 'verify':
       if (!hasCustomBg) {
         const vBg = ctx.createLinearGradient(0, 0, width, height)
@@ -1001,9 +1323,51 @@ export function renderQuoteCardToCanvas(
     )
   }
 
-  // ---------------------------------------------------------
-  // 3. Dedicated Verify Comparison Layout vs Artistic Quote Layout
-  // ---------------------------------------------------------
+  // Compute enlarged brand footer geometry once so source/dividers/ornaments NEVER collide
+  const footerMetrics = getMishkahBrandFooterMetrics(width, height)
+  const brandPillH = footerMetrics.pillH
+  const brandY = config.anonymousCharity
+    ? height - (isStory ? 96 : isLandscape ? 54 : 74)
+    : isStory
+      ? tpl === 'glass'
+        ? height - 132 - brandPillH / 2 - 24
+        : tpl === 'mihrab'
+          ? height - 80
+          : tpl === 'editorial'
+            ? height - 98
+            : tpl === 'manuscript'
+              ? height - 80 - brandPillH / 2 - 18
+              : height - 64 - brandPillH / 2 - 20
+      : isLandscape
+        ? tpl === 'glass'
+          ? height - 56 - brandPillH / 2 - 16
+          : tpl === 'mihrab'
+            ? height - 48
+            : tpl === 'editorial'
+              ? height - 52
+              : tpl === 'manuscript'
+                ? height - 60 - brandPillH / 2 - 12
+                : height - 44 - brandPillH / 2 - 14
+        : isPortrait
+          ? tpl === 'glass'
+            ? height - 84 - brandPillH / 2 - 18
+            : tpl === 'mihrab'
+              ? height - 62
+              : tpl === 'editorial'
+                ? height - 70
+                : tpl === 'manuscript'
+                  ? height - 70 - brandPillH / 2 - 16
+                  : height - 56 - brandPillH / 2 - 18
+          : tpl === 'glass'
+            ? height - 84 - brandPillH / 2 - 18
+            : tpl === 'mihrab'
+              ? height - 62
+              : tpl === 'editorial'
+                ? height - 70
+                : tpl === 'manuscript'
+                  ? height - 70 - brandPillH / 2 - 16
+                  : height - 56 - brandPillH / 2 - 18
+  const brandTopY = config.anonymousCharity ? height - 40 : brandY - brandPillH / 2
   const fontFamily: QuoteFontFamily = config.fontFamily || 'amiri'
   const fontStack = QUOTE_FONT_STACK[fontFamily] || QUOTE_FONT_STACK.amiri
   const lineHeightFactor =
@@ -1102,7 +1466,7 @@ export function renderQuoteCardToCanvas(
       ctx.fillText(
         config.author.trim(),
         width / 2,
-        isStory ? height - 290 : isLandscape ? height - 155 : height - 180
+        Math.min(brandTopY - 38, isStory ? height - 290 : isLandscape ? height - 155 : height - 180)
       )
       ctx.restore()
     }
@@ -1147,7 +1511,7 @@ export function renderQuoteCardToCanvas(
     const quoteText = rawQuote || (isEmptyPreview ? 'اكتب نص البطاقة هنا...' : '')
 
     // Template-tuned margins & vertical anchor so text harmonizes with the artwork!
-    const isEditorial = tpl === 'editorial'
+    const isEditorial = tpl === 'editorial' || tpl === 'minimal-ivory'
     const isMihrab = tpl === 'mihrab'
     const isGlass = tpl === 'glass'
     const isManuscript = tpl === 'manuscript'
@@ -1268,9 +1632,13 @@ export function renderQuoteCardToCanvas(
       ctx.restore()
     }
 
-    // Optional Source ONLY rendered when user fills it in!
+    // Optional Source ONLY rendered when user fills it in — guaranteed above enlarged brand footer!
     if (hasAnySource) {
-      const footerBaseY = isStory
+      const safeSourceCap =
+        hasSourcePrimary && hasSourceSecondary
+          ? brandTopY - (isStory ? 84 : isLandscape ? 66 : 74)
+          : brandTopY - (isStory ? 54 : isLandscape ? 42 : 48)
+      const desiredFooterY = isStory
         ? isGlass
           ? height - 300
           : isMihrab
@@ -1278,21 +1646,22 @@ export function renderQuoteCardToCanvas(
             : height - 268
         : isLandscape
           ? isGlass
-            ? height - 168
+            ? height - 188
             : isManuscript
-              ? height - 170
-              : height - 166
+              ? height - 196
+              : height - 186
           : isPortrait
             ? isGlass
-              ? height - 238
+              ? height - 252
               : isMihrab
                 ? height - 228
-                : height - 216
+                : height - 236
             : isGlass
-              ? height - 226
+              ? height - 246
               : isMihrab
                 ? height - 212
-                : height - 208
+                : height - 228
+      const footerBaseY = Math.min(desiredFooterY, safeSourceCap)
 
       if (isManuscript) {
         drawOrnateArabesqueDivider(ctx, width / 2, footerBaseY - 46, 86, frameColor)
@@ -1341,7 +1710,10 @@ export function renderQuoteCardToCanvas(
       ctx.restore()
     } else if (isManuscript) {
       // Subtle arabesque divider below quote on manuscript even when source is empty
-      const ornY = isStory ? height - 250 : isLandscape ? height - 148 : height - 188
+      const ornY = Math.min(
+        brandTopY - 36,
+        isStory ? height - 260 : isLandscape ? height - 172 : height - 210
+      )
       drawOrnateArabesqueDivider(ctx, width / 2, ornY, isLandscape ? 64 : 84, frameColor)
     }
   }
@@ -1361,68 +1733,28 @@ export function renderQuoteCardToCanvas(
   }
 
   // ---------------------------------------------------------
-  // 5. High-clarity Platform Brand (bottom-right) & Website URL (bottom-left)
+  // 5. Enlarged High-Clarity Platform Brand (bottom-right) & Website URL (bottom-left)
   //    Drawn AFTER texture/lighting so both pills stay razor-sharp on phones
   // ---------------------------------------------------------
   if (!config.anonymousCharity) {
-    const brandY = isStory
-      ? tpl === 'glass'
-        ? height - 186
-        : tpl === 'mihrab'
-          ? height - 82
-          : tpl === 'editorial'
-            ? height - 114
-            : tpl === 'manuscript'
-              ? height - 138
-              : height - 126
-      : isLandscape
-        ? tpl === 'glass'
-          ? height - 94
-          : tpl === 'mihrab'
-            ? height - 46
-            : tpl === 'editorial'
-              ? height - 52
-              : tpl === 'manuscript'
-                ? height - 96
-                : height - 78
-        : isPortrait
-          ? tpl === 'glass'
-            ? height - 136
-            : tpl === 'mihrab'
-              ? height - 62
-              : tpl === 'editorial'
-                ? height - 74
-                : tpl === 'manuscript'
-                  ? height - 122
-                  : height - 108
-          : tpl === 'glass'
-            ? height - 136
-            : tpl === 'mihrab'
-              ? height - 62
-              : tpl === 'editorial'
-                ? height - 74
-                : tpl === 'manuscript'
-                  ? height - 116
-                  : height - 102
-
     const sideMarginX =
       tpl === 'glass'
-        ? (isStory ? 72 : isLandscape ? 92 : 78) + (isLandscape ? 28 : 34)
-        : tpl === 'editorial'
+        ? (isStory ? 72 : isLandscape ? 92 : 78) + (isLandscape ? 22 : 24)
+        : tpl === 'editorial' || tpl === 'minimal-ivory'
           ? isStory
-            ? 84
+            ? 74
             : isLandscape
-              ? 88
-              : 82
+              ? 68
+              : 68
           : tpl === 'mihrab'
             ? isStory
-              ? 76
+              ? 70
               : isLandscape
-                ? 86
-                : 78
+                ? 76
+                : 70
             : tpl === 'manuscript'
-              ? (isStory ? 62 : isLandscape ? 42 : 52) + 18 + (isLandscape ? 26 : 30)
-              : (isStory ? 66 : isLandscape ? 44 : 56) + (isLandscape ? 24 : 26)
+              ? (isStory ? 62 : isLandscape ? 42 : 52) + 18 + (isLandscape ? 16 : 16)
+              : (isStory ? 62 : isLandscape ? 42 : 52) + 16
 
     drawMishkahBrandFooter({
       ctx,

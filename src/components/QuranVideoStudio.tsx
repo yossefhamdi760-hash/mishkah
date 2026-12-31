@@ -1471,12 +1471,23 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 4. Visual Themes (3 Luxurious Mishkah Themes) */}
+      {/* 4. Visual Themes (12 Diverse Luxurious Mishkah Themes) */}
       <div className="space-y-2">
-        <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
-          الثيم البصري
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
+            الثيم البصري
+          </span>
+          <span
+            className="text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums"
+            style={{
+              backgroundColor: 'var(--accent-primary-soft)',
+              color: 'var(--accent-primary)',
+            }}
+          >
+            {toArabicDigits(QURAN_VIDEO_THEMES.length)} سمة
+          </span>
         </div>
-        <div className="grid grid-cols-3 gap-2 min-w-0">
+        <div className="grid grid-cols-3 gap-2 min-w-0 max-h-[296px] overflow-y-auto pl-0.5 pr-0.5 py-0.5">
           {QURAN_VIDEO_THEMES.map((theme) => {
             const active = options.theme === theme.id
             return (

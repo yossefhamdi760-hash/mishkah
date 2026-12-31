@@ -120,22 +120,26 @@ export interface MishkahBrandFooterMetrics {
   urlFontSize: number
 }
 
-/** Proportional sizing helper so brand and URL stay legible on phone screens across all ratios */
+/**
+ * Proportional high-visibility sizing helper so the Mishkah logo/name (bottom-right)
+ * and platform URL (bottom-left) are roughly 2× larger, matching in visual weight,
+ * and effortless to read at a glance on phone screens across all aspect ratios.
+ */
 export function getMishkahBrandFooterMetrics(width: number, height: number): MishkahBrandFooterMetrics {
   const minDim = Math.min(width, height)
   const isVertical = height > width
   const isWide = width / Math.max(1, height) > 1.5
   const rawScale = minDim / 1080
-  const scale = isVertical
-    ? Math.max(0.76, rawScale * 1.05)
-    : isWide
-      ? Math.max(0.76, rawScale * 1.05)
-      : Math.max(0.76, rawScale)
+  const scale = isWide
+    ? Math.max(0.92, rawScale * 1.14)
+    : isVertical
+      ? Math.max(0.94, rawScale * 1.04)
+      : Math.max(0.92, rawScale)
 
-  const iconSize = Math.round(40 * scale)
-  const padX = Math.round(15 * scale)
-  const padY = Math.round(7 * scale)
-  const gap = Math.round(11 * scale)
+  const iconSize = Math.round(68 * scale)
+  const padX = Math.round(22 * scale)
+  const padY = Math.round(10 * scale)
+  const gap = Math.round(14 * scale)
   const pillH = iconSize + padY * 2
 
   return {
@@ -145,10 +149,10 @@ export function getMishkahBrandFooterMetrics(width: number, height: number): Mis
     padY,
     gap,
     pillH,
-    arFontSize: Math.round(28 * scale),
-    sepFontSize: Math.round(18 * scale),
-    enFontSize: Math.round(13 * scale),
-    urlFontSize: Math.round(20 * scale),
+    arFontSize: Math.round(50 * scale),
+    sepFontSize: Math.round(26 * scale),
+    enFontSize: Math.round(19 * scale),
+    urlFontSize: Math.round(32 * scale),
   }
 }
 
@@ -216,88 +220,156 @@ export function drawMishkahBrandFooter(params: MishkahBrandFooterParams): void {
     siteUrl = MISHKAH_SITE_URL,
   } = params
 
-  const m = getMishkahBrandFooterMetrics(width, height)
+  const base = getMishkahBrandFooterMetrics(width, height)
   const pillFill =
-    params.pillBg ?? (isLight ? 'rgba(252, 247, 236, 0.90)' : 'rgba(8, 12, 20, 0.74)')
+    params.pillBg ?? (isLight ? 'rgba(255, 250, 240, 0.96)' : 'rgba(6, 10, 18, 0.88)')
   const pillStroke =
-    params.pillBorder ?? (isLight ? `${accentColor}78` : `${accentColor}75`)
+    params.pillBorder ?? (isLight ? `${accentColor}B0` : `${accentColor}B8`)
   const latinFontFamily = '"IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, -apple-system, sans-serif'
-  const arFont = `700 ${m.arFontSize}px "Amiri", "IBM Plex Sans Arabic", serif`
-  const sepFont = `500 ${m.sepFontSize}px ${latinFontFamily}`
-  const enFont = `600 ${m.enFontSize}px ${latinFontFamily}`
-  const urlFont = `600 ${m.urlFontSize}px ${latinFontFamily}`
 
-  const rawSpan = Math.max(200, rightEdgeX - leftEdgeX)
-  const minCenterGap = Math.round(20 * m.scale)
-
-  ctx.save()
-  // Measure left URL pill
-  ctx.direction = 'ltr'
-  ctx.font = urlFont
-  setLetterSpacing(ctx, '0.25px')
-  const wUrlText = ctx.measureText(siteUrl).width
-  setLetterSpacing(ctx, '0px')
-  const urlPillW = m.padX + wUrlText + m.padX
-
-  // Measure right brand pill (truncate custom publisherName if needed to prevent collision)
+  const rawSpan = Math.max(240, rightEdgeX - leftEdgeX)
+  const minCenterGapBase = Math.round(24 * base.scale)
   const pubClean = publisherName?.trim() || ''
-  let arabicText = pubClean ? `${pubClean}  ·  مِشكاة` : 'مِشكاة'
-  const hasLatinLabel = !pubClean
 
-  ctx.direction = 'rtl'
-  ctx.font = arFont
-  let wArabic = ctx.measureText(arabicText).width
+  const measureLayout = (fit: number, includeLatinLabel: boolean) => {
+    const scale = base.scale * fit
+    const iconSize = Math.round(base.iconSize * fit)
+    const padX = Math.round(base.padX * fit)
+    const padY = Math.round(base.padY * fit)
+    const gap = Math.round(base.gap * fit)
+    const pillH = iconSize + padY * 2
+    const arFontSize = Math.max(18, Math.round(base.arFontSize * fit))
+    const sepFontSize = Math.max(12, Math.round(base.sepFontSize * fit))
+    const enFontSize = Math.max(10, Math.round(base.enFontSize * fit))
+    const urlFontSize = Math.max(14, Math.round(base.urlFontSize * fit))
 
-  ctx.font = sepFont
-  const wDot = hasLatinLabel ? ctx.measureText('·').width + Math.round(14 * m.scale) : 0
+    const arFont = `700 ${arFontSize}px "Amiri", "IBM Plex Sans Arabic", serif`
+    const sepFont = `600 ${sepFontSize}px ${latinFontFamily}`
+    const enFont = `700 ${enFontSize}px ${latinFontFamily}`
+    const urlFont = `700 ${urlFontSize}px ${latinFontFamily}`
 
-  ctx.direction = 'ltr'
-  ctx.font = enFont
-  setLetterSpacing(ctx, `${(1.8 * m.scale).toFixed(1)}px`)
-  const wLatin = hasLatinLabel ? ctx.measureText('MISHKAH').width + 2 : 0
-  setLetterSpacing(ctx, '0px')
+    ctx.direction = 'ltr'
+    ctx.font = urlFont
+    setLetterSpacing(ctx, `${(0.2 * fit).toFixed(2)}px`)
+    const wUrlText = ctx.measureText(siteUrl).width
+    setLetterSpacing(ctx, '0px')
+    const urlPillW = padX + wUrlText + padX
 
-  const maxRightPillW = Math.max(140, rawSpan - urlPillW - minCenterGap)
-  if (pubClean && m.padX + m.iconSize + m.gap + wArabic + m.padX > maxRightPillW) {
+    const arabicText = pubClean ? `${pubClean}  ·  مِشكاة` : 'مِشكاة'
     ctx.direction = 'rtl'
     ctx.font = arFont
-    const suffix = '  ·  مِشكاة'
-    const suffixW = ctx.measureText(suffix).width
-    const availPubW = Math.max(40, maxRightPillW - m.padX * 2 - m.iconSize - m.gap - suffixW)
-    const clippedPub = truncateTextToWidth(ctx, pubClean, availPubW)
-    arabicText = clippedPub ? `${clippedPub}${suffix}` : 'مِشكاة'
-    wArabic = ctx.measureText(arabicText).width
+    const wArabic = ctx.measureText(arabicText).width
+
+    ctx.font = sepFont
+    const wDot = includeLatinLabel ? ctx.measureText('·').width + Math.round(16 * scale) : 0
+
+    ctx.direction = 'ltr'
+    ctx.font = enFont
+    setLetterSpacing(ctx, `${(1.8 * scale).toFixed(1)}px`)
+    const wLatin = includeLatinLabel ? ctx.measureText('MISHKAH').width + 2 : 0
+    setLetterSpacing(ctx, '0px')
+
+    const brandPillW = padX + iconSize + gap + wArabic + wDot + wLatin + padX
+
+    return {
+      scale,
+      iconSize,
+      padX,
+      padY,
+      gap,
+      pillH,
+      arFont,
+      sepFont,
+      enFont,
+      urlFont,
+      arabicText,
+      includeLatinLabel,
+      wArabic,
+      wDot,
+      wLatin,
+      urlPillW,
+      brandPillW,
+    }
   }
 
-  const brandPillW = m.padX + m.iconSize + m.gap + wArabic + wDot + wLatin + m.padX
+  ctx.save()
+
+  // Show secondary Latin subtitle only on wide canvases with abundant room
+  const allowLatinLabel = !pubClean && rawSpan >= 1320
+  let m = measureLayout(1, allowLatinLabel)
+  let minCenterGap = minCenterGapBase
+
+  // First try gracefully hiding Latin subtitle if custom width is tighter than expected
+  if (m.includeLatinLabel && m.brandPillW + m.urlPillW + minCenterGap > rawSpan) {
+    m = measureLayout(1, false)
+  }
+
+  // Next, truncate custom publisherName (keeping full «مِشكاة» visible) before shrinking anything
+  if (pubClean && m.brandPillW + m.urlPillW + minCenterGap > rawSpan) {
+    const maxRightPillW = Math.max(180, rawSpan - m.urlPillW - minCenterGap)
+    ctx.direction = 'rtl'
+    ctx.font = m.arFont
+    const suffix = '  ·  مِشكاة'
+    const suffixW = ctx.measureText(suffix).width
+    const availPubW = Math.max(0, maxRightPillW - m.padX * 2 - m.iconSize - m.gap - suffixW)
+    const clippedPub = availPubW > 36 ? truncateTextToWidth(ctx, pubClean, availPubW) : ''
+    m.arabicText = clippedPub ? `${clippedPub}${suffix}` : 'مِشكاة'
+    m.wArabic = ctx.measureText(m.arabicText).width
+    m.brandPillW = m.padX + m.iconSize + m.gap + m.wArabic + m.padX
+  }
+
+  // Final mathematical safety fit so the two pills can NEVER collide on any font/ratio
+  if (m.brandPillW + m.urlPillW + minCenterGap > rawSpan) {
+    const fit = Math.max(
+      0.58,
+      Math.min(0.99, (rawSpan - minCenterGap * 0.75) / Math.max(1, m.brandPillW + m.urlPillW))
+    )
+    const fittedText = m.arabicText
+    m = measureLayout(fit, false)
+    if (fittedText !== m.arabicText) {
+      m.arabicText = fittedText
+      ctx.direction = 'rtl'
+      ctx.font = m.arFont
+      m.wArabic = ctx.measureText(m.arabicText).width
+      m.brandPillW = m.padX + m.iconSize + m.gap + m.wArabic + m.padX
+    }
+    minCenterGap = Math.round(minCenterGapBase * fit)
+  }
+
   const pillH = m.pillH
   const pillY = centerY - pillH / 2
   const pillR = pillH / 2
 
-  // Helper for pill container with crisp subtle border
+  // Helper for high-contrast pill container with crisp border and gentle elevation shadow
   const drawPillContainer = (x: number, w: number) => {
     ctx.save()
     ctx.globalAlpha = 1
+    ctx.shadowColor = isLight ? 'rgba(30, 20, 10, 0.16)' : 'rgba(0, 0, 0, 0.48)'
+    ctx.shadowBlur = Math.round(14 * m.scale)
+    ctx.shadowOffsetY = Math.round(3 * m.scale)
     ctx.beginPath()
     ctx.roundRect(x, pillY, w, pillH, pillR)
     ctx.fillStyle = pillFill
     ctx.fill()
+    ctx.shadowColor = 'transparent'
+    ctx.shadowBlur = 0
+    ctx.shadowOffsetY = 0
     ctx.strokeStyle = pillStroke
-    ctx.lineWidth = Math.max(1.2, 1.5 * m.scale)
+    ctx.lineWidth = Math.max(1.6, 2.2 * m.scale)
     ctx.stroke()
     ctx.restore()
   }
 
   // -------------------------------------------------------
-  // 1. RIGHT PILL: [Logo] مِشكاة · MISHKAH
+  // 1. RIGHT PILL: [Logo] مِشكاة (with optional · MISHKAH on wide)
   // -------------------------------------------------------
-  const brandPillX = rightEdgeX - brandPillW
-  drawPillContainer(brandPillX, brandPillW)
+  const brandPillX = rightEdgeX - m.brandPillW
+  drawPillContainer(brandPillX, m.brandPillW)
 
   let cursorX = rightEdgeX - m.padX
   const iconX = cursorX - m.iconSize
   const iconY = centerY - m.iconSize / 2
-  const iconR = Math.round(m.iconSize * 0.24)
+  const iconR = Math.round(m.iconSize * 0.28)
   const logoImg = getReadyMishkahLogo()
 
   let drewImage = false
@@ -326,19 +398,19 @@ export function drawMishkahBrandFooter(params: MishkahBrandFooterParams): void {
       ctx,
       iconX + m.iconSize / 2,
       iconY + m.iconSize / 2,
-      m.iconSize / 54,
+      m.iconSize / 52,
       isLight ? '#D4AF37' : accentColor,
       isLight ? '#181410' : '#090D14',
       1
     )
   }
 
-  // Subtle tile border for razor definition on every theme
+  // Crisp icon tile border for razor definition on every theme
   ctx.save()
   ctx.beginPath()
   ctx.roundRect(iconX, iconY, m.iconSize, m.iconSize, iconR)
   ctx.strokeStyle = pillStroke
-  ctx.lineWidth = Math.max(0.9, m.scale)
+  ctx.lineWidth = Math.max(1.2, 1.5 * m.scale)
   ctx.stroke()
   ctx.restore()
 
@@ -346,43 +418,43 @@ export function drawMishkahBrandFooter(params: MishkahBrandFooterParams): void {
 
   ctx.textBaseline = 'middle'
   ctx.globalAlpha = 1
-  ctx.fillStyle = isLight ? '#1F160C' : accentColor
+  ctx.fillStyle = isLight ? '#1B130B' : accentColor
   ctx.direction = 'rtl'
   ctx.textAlign = 'right'
-  ctx.font = arFont
-  ctx.fillText(arabicText, cursorX, centerY + 1)
-  cursorX -= wArabic
+  ctx.font = m.arFont
+  ctx.fillText(m.arabicText, cursorX, centerY + 1)
+  cursorX -= m.wArabic
 
-  if (hasLatinLabel) {
-    ctx.globalAlpha = 0.68
+  if (m.includeLatinLabel) {
+    ctx.globalAlpha = 0.78
     ctx.fillStyle = inkMuted
     ctx.textAlign = 'center'
-    ctx.font = sepFont
-    ctx.fillText('·', cursorX - wDot / 2, centerY + 1)
-    cursorX -= wDot
+    ctx.font = m.sepFont
+    ctx.fillText('·', cursorX - m.wDot / 2, centerY + 1)
+    cursorX -= m.wDot
 
-    ctx.globalAlpha = 0.96
+    ctx.globalAlpha = 1
     ctx.fillStyle = isLight ? accentColor : inkPrimary
     ctx.direction = 'ltr'
     ctx.textAlign = 'right'
-    ctx.font = enFont
+    ctx.font = m.enFont
     setLetterSpacing(ctx, `${(1.8 * m.scale).toFixed(1)}px`)
     ctx.fillText('MISHKAH', cursorX, centerY + 1)
     setLetterSpacing(ctx, '0px')
   }
 
   // -------------------------------------------------------
-  // 2. LEFT PILL: mishkah.cryovion.workers.dev (exact same baseline)
+  // 2. LEFT PILL: mishkah.cryovion.workers.dev (exact same baseline & bold clarity)
   // -------------------------------------------------------
-  drawPillContainer(leftEdgeX, urlPillW)
+  drawPillContainer(leftEdgeX, m.urlPillW)
 
-  ctx.globalAlpha = 0.96
-  ctx.fillStyle = isLight ? '#241A10' : inkPrimary
+  ctx.globalAlpha = 1
+  ctx.fillStyle = isLight ? '#1B130B' : inkPrimary
   ctx.direction = 'ltr'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
-  ctx.font = urlFont
-  setLetterSpacing(ctx, '0.25px')
+  ctx.font = m.urlFont
+  setLetterSpacing(ctx, '0.2px')
   ctx.fillText(siteUrl, leftEdgeX + m.padX, centerY + 1)
   setLetterSpacing(ctx, '0px')
 

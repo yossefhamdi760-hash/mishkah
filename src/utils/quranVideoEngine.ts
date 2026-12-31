@@ -14,9 +14,21 @@ import {
 } from './mp4ContainerFixer'
 import {
   drawMishkahBrandFooter,
+  getMishkahBrandFooterMetrics,
   preloadMishkahLogo,
 } from './mishkahBrandCanvas'
-import { drawOrnateArabesqueDivider, drawTextureOverlay } from './quoteArtworks'
+import {
+  drawDamaskRosetteArtwork,
+  drawDawnGradientArtwork,
+  drawMatteCharcoalArtwork,
+  drawMinimalIvoryArtwork,
+  drawOrnateArabesqueDivider,
+  drawRoyalNavyArtwork,
+  drawSageSerenityArtwork,
+  drawTealHorizonArtwork,
+  drawTerracottaEarthArtwork,
+  drawTextureOverlay,
+} from './quoteArtworks'
 import { ensureFontsLoaded } from './quoteCanvas'
 
 export { preloadMishkahLogo }
@@ -72,7 +84,12 @@ export interface VideoThemeSpec {
   accent: string
   accentBright: string
   accentSoft: string
+  headerColor: string
   cutoutColor: string
+  pulseRgb: string
+  pillBg: string
+  pillBorder: string
+  ornateDividers?: boolean
   progressTrack: string
   progressFillStart: string
   progressFillEnd: string
@@ -83,57 +100,270 @@ export interface VideoThemeSpec {
 export const QURAN_VIDEO_THEMES: VideoThemeSpec[] = [
   {
     id: 'celestial-night',
-    label: 'ليلي فلكي داكن',
+    label: 'ليلي فلكي',
     subtitle: 'سماء مرصعة بلمسات ذهبية',
     swatch: 'radial-gradient(circle at 50% 30%, rgba(212,175,55,0.38), #0C152B 52%, #050811 100%)',
     isLight: false,
     inkPrimary: '#F7F1E3',
-    inkMuted: 'rgba(235, 220, 184, 0.80)',
+    inkMuted: 'rgba(235, 220, 184, 0.86)',
     accent: '#D4AF37',
     accentBright: '#F5DF98',
     accentSoft: 'rgba(212, 175, 55, 0.16)',
+    headerColor: '#E5C65D',
     cutoutColor: '#090F1E',
+    pulseRgb: '212, 175, 55',
+    pillBg: 'rgba(6, 10, 20, 0.88)',
+    pillBorder: 'rgba(212, 175, 55, 0.70)',
     progressTrack: 'rgba(255, 255, 255, 0.12)',
     progressFillStart: '#C59B27',
     progressFillEnd: '#F6E09B',
-    badgeBg: 'rgba(212, 175, 55, 0.10)',
-    badgeBorder: 'rgba(212, 175, 55, 0.36)',
+    badgeBg: 'rgba(212, 175, 55, 0.12)',
+    badgeBorder: 'rgba(212, 175, 55, 0.42)',
   },
   {
     id: 'ottoman-parchment',
-    label: 'رقّ عثماني دافئ',
+    label: 'رقّ عثماني',
     subtitle: 'ورق مخطوطة مذهّب وزخارف عربية',
     swatch: 'linear-gradient(135deg, #FBF4E4 0%, #F0E0BF 55%, #DEC599 100%)',
     isLight: true,
     inkPrimary: '#241A10',
-    inkMuted: '#5E462B',
-    accent: '#91631E',
+    inkMuted: '#573F25',
+    accent: '#8D5E19',
     accentBright: '#B88332',
     accentSoft: 'rgba(145, 99, 30, 0.12)',
+    headerColor: '#7C5114',
     cutoutColor: '#F1E2C2',
+    pulseRgb: '184, 131, 50',
+    pillBg: 'rgba(255, 250, 238, 0.96)',
+    pillBorder: 'rgba(141, 94, 25, 0.65)',
+    ornateDividers: true,
     progressTrack: 'rgba(104, 68, 28, 0.16)',
     progressFillStart: '#8B5D1A',
     progressFillEnd: '#C89843',
-    badgeBg: 'rgba(145, 99, 30, 0.09)',
-    badgeBorder: 'rgba(145, 99, 30, 0.34)',
+    badgeBg: 'rgba(145, 99, 30, 0.10)',
+    badgeBorder: 'rgba(145, 99, 30, 0.36)',
   },
   {
     id: 'emerald-calm',
-    label: 'أخضر زمردي هادئ',
+    label: 'زمردي أندلسي',
     subtitle: 'سكينة أندلسية ونقش هندسي خافت',
     swatch: 'radial-gradient(circle at 50% 42%, rgba(76,193,157,0.34), #0C3B31 52%, #051814 100%)',
     isLight: false,
     inkPrimary: '#F3F7F4',
-    inkMuted: 'rgba(202, 232, 221, 0.80)',
+    inkMuted: 'rgba(208, 236, 226, 0.86)',
     accent: '#59C7A5',
-    accentBright: '#E0C77B',
+    accentBright: '#E4CD86',
     accentSoft: 'rgba(89, 199, 165, 0.15)',
+    headerColor: '#E4CD86',
     cutoutColor: '#07241E',
+    pulseRgb: '89, 199, 165',
+    pillBg: 'rgba(4, 22, 18, 0.88)',
+    pillBorder: 'rgba(89, 199, 165, 0.72)',
     progressTrack: 'rgba(255, 255, 255, 0.12)',
     progressFillStart: '#42B692',
     progressFillEnd: '#DFC578',
-    badgeBg: 'rgba(89, 199, 165, 0.10)',
-    badgeBorder: 'rgba(89, 199, 165, 0.34)',
+    badgeBg: 'rgba(89, 199, 165, 0.12)',
+    badgeBorder: 'rgba(89, 199, 165, 0.40)',
+  },
+  {
+    id: 'royal-navy',
+    label: 'كحلي ملكي',
+    subtitle: 'أزرق داكن وإسطرلاب مذهّب',
+    swatch: 'radial-gradient(circle at 50% 30%, #1B3B73 0%, #0C1E3E 56%, #050C1A 100%)',
+    isLight: false,
+    inkPrimary: '#F5F7FC',
+    inkMuted: 'rgba(206, 220, 248, 0.86)',
+    accent: '#7EB6FF',
+    accentBright: '#EED693',
+    accentSoft: 'rgba(126, 182, 255, 0.16)',
+    headerColor: '#EED693',
+    cutoutColor: '#0C1D3B',
+    pulseRgb: '126, 182, 255',
+    pillBg: 'rgba(6, 15, 32, 0.90)',
+    pillBorder: 'rgba(126, 182, 255, 0.72)',
+    progressTrack: 'rgba(255, 255, 255, 0.14)',
+    progressFillStart: '#5DA0FF',
+    progressFillEnd: '#EED693',
+    badgeBg: 'rgba(126, 182, 255, 0.12)',
+    badgeBorder: 'rgba(126, 182, 255, 0.42)',
+  },
+  {
+    id: 'matte-charcoal',
+    label: 'فحمي مطفي',
+    subtitle: 'تصميم عصري هادئ بلمسة شمبانيا',
+    swatch: 'linear-gradient(135deg, #272B33 0%, #181B21 55%, #0F1115 100%)',
+    isLight: false,
+    inkPrimary: '#F7F4EE',
+    inkMuted: 'rgba(220, 214, 202, 0.84)',
+    accent: '#DFC48A',
+    accentBright: '#F4E2B6',
+    accentSoft: 'rgba(223, 196, 138, 0.14)',
+    headerColor: '#DFC48A',
+    cutoutColor: '#191B20',
+    pulseRgb: '240, 230, 210',
+    pillBg: 'rgba(15, 17, 21, 0.90)',
+    pillBorder: 'rgba(223, 196, 138, 0.70)',
+    progressTrack: 'rgba(255, 255, 255, 0.13)',
+    progressFillStart: '#BBA067',
+    progressFillEnd: '#F2DFB4',
+    badgeBg: 'rgba(223, 196, 138, 0.10)',
+    badgeBorder: 'rgba(223, 196, 138, 0.36)',
+  },
+  {
+    id: 'dawn-horizon',
+    label: 'تدرج الفجر',
+    subtitle: 'شفق هادئ بين النيلي والوردي الدافئ',
+    swatch: 'linear-gradient(165deg, #161C38 0%, #3F2B52 46%, #7C4451 78%, #B9735C 100%)',
+    isLight: false,
+    inkPrimary: '#FFF7EE',
+    inkMuted: 'rgba(255, 228, 204, 0.88)',
+    accent: '#F5C48F',
+    accentBright: '#FFE0B5',
+    accentSoft: 'rgba(245, 196, 143, 0.18)',
+    headerColor: '#FFE0B5',
+    cutoutColor: '#34274A',
+    pulseRgb: '245, 196, 143',
+    pillBg: 'rgba(28, 18, 34, 0.86)',
+    pillBorder: 'rgba(245, 196, 143, 0.72)',
+    progressTrack: 'rgba(255, 255, 255, 0.18)',
+    progressFillStart: '#E5947B',
+    progressFillEnd: '#FFE0B5',
+    badgeBg: 'rgba(255, 224, 181, 0.14)',
+    badgeBorder: 'rgba(255, 224, 181, 0.44)',
+  },
+  {
+    id: 'desert-terracotta',
+    label: 'طيني دافئ',
+    subtitle: 'تدرجات أرضية دافئة وقوس مغربي',
+    swatch: 'linear-gradient(135deg, #5B3124 0%, #361C16 56%, #1B0F0C 100%)',
+    isLight: false,
+    inkPrimary: '#FAF1E7',
+    inkMuted: 'rgba(238, 206, 182, 0.86)',
+    accent: '#E6A06F',
+    accentBright: '#F6CCA8',
+    accentSoft: 'rgba(230, 160, 111, 0.16)',
+    headerColor: '#F3C196',
+    cutoutColor: '#331B16',
+    pulseRgb: '230, 160, 111',
+    pillBg: 'rgba(24, 13, 10, 0.88)',
+    pillBorder: 'rgba(230, 160, 111, 0.72)',
+    progressTrack: 'rgba(255, 255, 255, 0.14)',
+    progressFillStart: '#C97A49',
+    progressFillEnd: '#F6CCA8',
+    badgeBg: 'rgba(230, 160, 111, 0.13)',
+    badgeBorder: 'rgba(230, 160, 111, 0.42)',
+  },
+  {
+    id: 'damask-plum',
+    label: 'عنابي دمشقي',
+    subtitle: 'مخمل أرجواني ووردة هندسية إسلامية',
+    swatch: 'radial-gradient(circle at 50% 44%, #4D213A 0%, #271020 56%, #120810 100%)',
+    isLight: false,
+    inkPrimary: '#FCF3F5',
+    inkMuted: 'rgba(242, 208, 218, 0.86)',
+    accent: '#E8A1B2',
+    accentBright: '#F4D1B8',
+    accentSoft: 'rgba(232, 161, 178, 0.16)',
+    headerColor: '#F4D1B8',
+    cutoutColor: '#25101F',
+    pulseRgb: '232, 161, 178',
+    pillBg: 'rgba(22, 10, 18, 0.88)',
+    pillBorder: 'rgba(232, 161, 178, 0.70)',
+    ornateDividers: true,
+    progressTrack: 'rgba(255, 255, 255, 0.14)',
+    progressFillStart: '#D47F96',
+    progressFillEnd: '#F4D1B8',
+    badgeBg: 'rgba(232, 161, 178, 0.12)',
+    badgeBorder: 'rgba(232, 161, 178, 0.42)',
+  },
+  {
+    id: 'andalusian-ivory',
+    label: 'عاجي بسيط',
+    subtitle: 'مينيمال عالي التباين بخط فحمي',
+    swatch: 'linear-gradient(135deg, #FFFFFF 0%, #FAF7F0 58%, #ECE5D6 100%)',
+    isLight: true,
+    inkPrimary: '#1A1714',
+    inkMuted: '#4A433A',
+    accent: '#9A7228',
+    accentBright: '#B98C36',
+    accentSoft: 'rgba(154, 114, 40, 0.10)',
+    headerColor: '#825C1B',
+    cutoutColor: '#FAF8F3',
+    pulseRgb: '185, 140, 54',
+    pillBg: 'rgba(255, 255, 255, 0.96)',
+    pillBorder: 'rgba(26, 23, 20, 0.42)',
+    progressTrack: 'rgba(26, 23, 20, 0.14)',
+    progressFillStart: '#1F1B17',
+    progressFillEnd: '#A97F30',
+    badgeBg: 'rgba(154, 114, 40, 0.08)',
+    badgeBorder: 'rgba(154, 114, 40, 0.34)',
+  },
+  {
+    id: 'mediterranean-teal',
+    label: 'فيروزي هادئ',
+    subtitle: 'تدرج فيروزي عميق وأقواس متناسقة',
+    swatch: 'linear-gradient(135deg, #115E6B 0%, #0A303D 56%, #051822 100%)',
+    isLight: false,
+    inkPrimary: '#F0FAFA',
+    inkMuted: 'rgba(196, 234, 234, 0.86)',
+    accent: '#5EEAD4',
+    accentBright: '#A7F3E8',
+    accentSoft: 'rgba(94, 234, 212, 0.15)',
+    headerColor: '#8CEEE0',
+    cutoutColor: '#0A2E3A',
+    pulseRgb: '94, 234, 212',
+    pillBg: 'rgba(5, 22, 30, 0.88)',
+    pillBorder: 'rgba(94, 234, 212, 0.70)',
+    progressTrack: 'rgba(255, 255, 255, 0.14)',
+    progressFillStart: '#2DD4BF',
+    progressFillEnd: '#99F6E4',
+    badgeBg: 'rgba(94, 234, 212, 0.12)',
+    badgeBorder: 'rgba(94, 234, 212, 0.40)',
+  },
+  {
+    id: 'sage-botanical',
+    label: 'مريمي ناعم',
+    subtitle: 'فاتح هادئ بلمسة زيتونية رقيقة',
+    swatch: 'linear-gradient(135deg, #F3F8F5 0%, #E1EEE6 55%, #C8DDD0 100%)',
+    isLight: true,
+    inkPrimary: '#162A22',
+    inkMuted: '#3E5B4F',
+    accent: '#2D6A52',
+    accentBright: '#478B6F',
+    accentSoft: 'rgba(45, 106, 82, 0.10)',
+    headerColor: '#225943',
+    cutoutColor: '#E3EFE8',
+    pulseRgb: '45, 106, 82',
+    pillBg: 'rgba(250, 253, 251, 0.96)',
+    pillBorder: 'rgba(45, 106, 82, 0.52)',
+    progressTrack: 'rgba(22, 42, 34, 0.15)',
+    progressFillStart: '#255D47',
+    progressFillEnd: '#5AA082',
+    badgeBg: 'rgba(45, 106, 82, 0.09)',
+    badgeBorder: 'rgba(45, 106, 82, 0.34)',
+  },
+  {
+    id: 'amber-night',
+    label: 'عنبر ليلي',
+    subtitle: 'أسود مخملي وتوهج ذهبي عسلي',
+    swatch: 'radial-gradient(circle at 50% 25%, rgba(235,168,52,0.34), #1D140A 52%, #090603 100%)',
+    isLight: false,
+    inkPrimary: '#FDF4E1',
+    inkMuted: 'rgba(240, 214, 168, 0.86)',
+    accent: '#F0B44A',
+    accentBright: '#FCD98A',
+    accentSoft: 'rgba(240, 180, 74, 0.16)',
+    headerColor: '#F5C466',
+    cutoutColor: '#160E07',
+    pulseRgb: '240, 180, 74',
+    pillBg: 'rgba(14, 9, 4, 0.90)',
+    pillBorder: 'rgba(240, 180, 74, 0.72)',
+    ornateDividers: true,
+    progressTrack: 'rgba(255, 255, 255, 0.13)',
+    progressFillStart: '#C98324',
+    progressFillEnd: '#FCD98A',
+    badgeBg: 'rgba(240, 180, 74, 0.12)',
+    badgeBorder: 'rgba(240, 180, 74, 0.42)',
   },
 ]
 
@@ -748,7 +978,7 @@ function getCachedBackgroundCanvas(
     drawArabesqueCorner(ctx, inner, height - inner, 1, -1, cornerSize, theme.accent, theme.cutoutColor)
     drawArabesqueCorner(ctx, width - inner, height - inner, -1, -1, cornerSize, theme.accent, theme.cutoutColor)
     ctx.restore()
-  } else {
+  } else if (themeId === 'emerald-calm') {
     // Calm Sanctuary Emerald with Andalusian radial-fading Girih lattice
     const bg = ctx.createLinearGradient(0, 0, width, height)
     bg.addColorStop(0, '#0D4337')
@@ -819,6 +1049,58 @@ function getCachedBackgroundCanvas(
     ctx.restore()
 
     drawTextureOverlay(ctx, width, height, 'grain', 15, false)
+  } else if (themeId === 'royal-navy') {
+    drawRoyalNavyArtwork(ctx, width, height, theme.accentBright, isVertical, isWide, false)
+    drawTextureOverlay(ctx, width, height, 'grain', 12, false)
+  } else if (themeId === 'matte-charcoal') {
+    drawMatteCharcoalArtwork(ctx, width, height, theme.accent, isVertical, isWide, false)
+  } else if (themeId === 'dawn-horizon') {
+    drawDawnGradientArtwork(ctx, width, height, theme.accentBright, isVertical, isWide, false)
+    drawTextureOverlay(ctx, width, height, 'grain', 10, false)
+  } else if (themeId === 'desert-terracotta') {
+    drawTerracottaEarthArtwork(ctx, width, height, theme.accent, isVertical, isWide, false)
+  } else if (themeId === 'damask-plum') {
+    drawDamaskRosetteArtwork(ctx, width, height, theme.accentBright, isVertical, isWide, false)
+    drawTextureOverlay(ctx, width, height, 'grain', 12, false)
+  } else if (themeId === 'andalusian-ivory') {
+    drawMinimalIvoryArtwork(ctx, width, height, theme.accent, isVertical, isWide, false)
+  } else if (themeId === 'mediterranean-teal') {
+    drawTealHorizonArtwork(ctx, width, height, theme.accent, isVertical, isWide, false)
+    drawTextureOverlay(ctx, width, height, 'grain', 10, false)
+  } else if (themeId === 'sage-botanical') {
+    drawSageSerenityArtwork(ctx, width, height, theme.accent, isVertical, isWide, false)
+  } else {
+    // amber-night: Deep velvety espresso/black with warm honey-amber halo & double frame
+    const bg = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.36,
+      20,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.8
+    )
+    bg.addColorStop(0, '#2A1A0B')
+    bg.addColorStop(0.5, '#140C06')
+    bg.addColorStop(1, '#060402')
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, width, height)
+
+    const lattice = drawRadialGirihLattice(width, height, theme.accent)
+    ctx.save()
+    ctx.globalAlpha = 0.28
+    ctx.drawImage(lattice, 0, 0)
+    ctx.restore()
+
+    ctx.save()
+    ctx.strokeStyle = theme.accent
+    ctx.globalAlpha = 0.56
+    ctx.lineWidth = 2.0
+    ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2)
+    ctx.globalAlpha = 0.24
+    ctx.lineWidth = 1.2
+    ctx.strokeRect(pad + 14, pad + 14, width - (pad + 14) * 2, height - (pad + 14) * 2)
+    ctx.restore()
+    drawTextureOverlay(ctx, width, height, 'grain', 14, false)
   }
 
   bgLayerCache.set(key, canvas)
@@ -895,6 +1177,24 @@ function wrapBalancedArabicWords(
   return best
 }
 
+function getFooterVerticalGeometry(
+  aspect: QuranVideoAspect,
+  width: number,
+  height: number
+): { progressY: number; barH: number; wmY: number; wmTop: number; reciterY: number } {
+  const isWide = aspect === '16:9'
+  const isVertical = aspect === '9:16'
+  const pad = isWide ? 56 : isVertical ? 54 : 52
+  const barH = isWide ? 6 : 7
+  const progressY = height - pad - (isWide ? 24 : 30)
+  const footerMetrics = getMishkahBrandFooterMetrics(width, height)
+  const gapAboveBar = isWide ? 22 : 24
+  const wmY = progressY - barH / 2 - gapAboveBar - footerMetrics.pillH / 2
+  const wmTop = wmY - footerMetrics.pillH / 2
+  const reciterY = wmTop - (isWide ? 42 : isVertical ? 48 : 42)
+  return { progressY, barH, wmY, wmTop, reciterY }
+}
+
 function getSafeTextBounds(
   aspect: QuranVideoAspect,
   width: number,
@@ -904,10 +1204,15 @@ function getSafeTextBounds(
   const hasTop = options.showSurahName || options.showAyahNumber
   const hasBottomMeta = options.showReciterName
   const hasWatermark = options.showWatermark
+  const geo = getFooterVerticalGeometry(aspect, width, height)
 
   if (aspect === '16:9') {
     const topReserve = hasTop ? 200 : 120
-    const bottomReserve = hasBottomMeta ? 278 : hasWatermark ? 196 : 130
+    const bottomReserve = hasBottomMeta
+      ? Math.max(296, height - (geo.reciterY - 58))
+      : hasWatermark
+        ? Math.max(238, height - (geo.wmTop - 42))
+        : 130
     return {
       maxWidth: width - 320,
       maxHeight: height - topReserve - bottomReserve,
@@ -919,7 +1224,11 @@ function getSafeTextBounds(
 
   if (aspect === '9:16') {
     const topReserve = hasTop ? 330 : 200
-    const bottomReserve = hasBottomMeta ? 330 : hasWatermark ? 236 : 210
+    const bottomReserve = hasBottomMeta
+      ? Math.max(336, height - (geo.reciterY - 64))
+      : hasWatermark
+        ? Math.max(260, height - (geo.wmTop - 46))
+        : 210
     return {
       maxWidth: width - 196,
       maxHeight: height - topReserve - bottomReserve,
@@ -931,7 +1240,11 @@ function getSafeTextBounds(
 
   // 1:1
   const topReserve = hasTop ? 215 : 135
-  const bottomReserve = hasBottomMeta ? 286 : hasWatermark ? 200 : 145
+  const bottomReserve = hasBottomMeta
+    ? Math.max(298, height - (geo.reciterY - 56))
+    : hasWatermark
+      ? Math.max(238, height - (geo.wmTop - 42))
+      : 145
   return {
     maxWidth: width - 200,
     maxHeight: height - topReserve - bottomReserve,
@@ -1130,12 +1443,7 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
       height * 0.46,
       Math.min(width, height) * 0.52
     )
-    glow.addColorStop(
-      0,
-      options.theme === 'celestial-night'
-        ? `rgba(212, 175, 55, ${pulse})`
-        : `rgba(89, 199, 165, ${pulse * 1.15})`
-    )
+    glow.addColorStop(0, `rgba(${theme.pulseRgb}, ${pulse})`)
     glow.addColorStop(1, 'rgba(0, 0, 0, 0)')
     ctx.fillStyle = glow
     ctx.fillRect(0, 0, width, height)
@@ -1166,17 +1474,17 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
     ctx.lineWidth = 1.6
     ctx.stroke()
 
-    ctx.fillStyle = options.theme === 'emerald-calm' ? theme.accentBright : theme.accent
+    ctx.fillStyle = theme.headerColor
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(headerLabel, width / 2, topY + 1)
 
     // Delicate flanking dividers on wide/square & manuscript themes
-    if (options.theme === 'ottoman-parchment') {
-      drawOrnateArabesqueDivider(ctx, width / 2, topY + pillH * 0.85, isWide ? 96 : 82, theme.accent)
+    if (theme.ornateDividers) {
+      drawOrnateArabesqueDivider(ctx, width / 2, topY + pillH * 0.85, isWide ? 96 : 82, theme.headerColor)
     } else {
-      ctx.globalAlpha = 0.32
-      ctx.strokeStyle = options.theme === 'emerald-calm' ? theme.accentBright : theme.accent
+      ctx.globalAlpha = 0.34
+      ctx.strokeStyle = theme.headerColor
       ctx.lineWidth = 1.2
       const arm = isWide ? 110 : 72
       const gap = 22
@@ -1216,28 +1524,29 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
     ctx.restore()
   }
 
-  // 5. Bottom Reciter Label (if enabled) — positioned cleanly above the Brand/URL row
-  const progressY = height - pad - (isWide ? 24 : 30)
-  const barMarginX = pad + (isWide ? 36 : 30)
+  // 5. Bottom Reciter Label (if enabled) — dynamically positioned cleanly above enlarged Brand/URL row
+  const footerGeo = getFooterVerticalGeometry(options.aspect, width, height)
+  const progressY = footerGeo.progressY
+  const barMarginX = pad + (isWide ? 36 : 26)
   if (options.showReciterName && reciterName.trim()) {
-    const reciterY = isWide ? height - 208 : isVertical ? height - 238 : height - 216
+    const reciterY = footerGeo.reciterY
     const reciterText = `بصوت القارئ · ${reciterName.trim()}`
     const reciterFontSize = isWide ? 26 : isVertical ? 30 : 25
 
     ctx.save()
-    if (options.theme === 'ottoman-parchment') {
-      drawOrnateArabesqueDivider(ctx, width / 2, reciterY - 36, isWide ? 82 : 68, theme.accent)
+    if (theme.ornateDividers) {
+      drawOrnateArabesqueDivider(ctx, width / 2, reciterY - 34, isWide ? 82 : 68, theme.headerColor)
     } else {
-      ctx.strokeStyle = options.theme === 'emerald-calm' ? theme.accentBright : theme.accent
-      ctx.globalAlpha = 0.42
+      ctx.strokeStyle = theme.headerColor
+      ctx.globalAlpha = 0.44
       ctx.lineWidth = 1.4
       ctx.beginPath()
-      ctx.moveTo(width / 2 - 58, reciterY - 34)
-      ctx.lineTo(width / 2 + 58, reciterY - 34)
+      ctx.moveTo(width / 2 - 58, reciterY - 32)
+      ctx.lineTo(width / 2 + 58, reciterY - 32)
       ctx.stroke()
-      ctx.fillStyle = options.theme === 'emerald-calm' ? theme.accentBright : theme.accent
+      ctx.fillStyle = theme.headerColor
       ctx.beginPath()
-      ctx.arc(width / 2, reciterY - 34, 3, 0, Math.PI * 2)
+      ctx.arc(width / 2, reciterY - 32, 3, 0, Math.PI * 2)
       ctx.fill()
     }
 
@@ -1251,35 +1560,27 @@ export function renderQuranVideoFrame(params: RenderFrameParams): void {
     ctx.restore()
   }
 
-  // 6. High-clarity Platform Brand (bottom-right) & Website URL (bottom-left) on same baseline
+  // 6. High-clarity Enlarged Platform Brand (bottom-right) & Website URL (bottom-left) on same baseline
   if (options.showWatermark) {
-    const wmY = progressY - (isWide ? 50 : isVertical ? 52 : 49)
-    const accentColor = options.theme === 'emerald-calm' ? theme.accentBright : theme.accent
-    const pillBg = theme.isLight
-      ? 'rgba(252, 247, 236, 0.90)'
-      : options.theme === 'emerald-calm'
-        ? 'rgba(5, 24, 20, 0.74)'
-        : 'rgba(8, 12, 20, 0.74)'
-
     drawMishkahBrandFooter({
       ctx,
       width,
       height,
-      centerY: wmY,
+      centerY: footerGeo.wmY,
       leftEdgeX: barMarginX,
       rightEdgeX: width - barMarginX,
       isLight: theme.isLight,
-      accentColor,
+      accentColor: theme.headerColor,
       inkPrimary: theme.inkPrimary,
       inkMuted: theme.inkMuted,
-      pillBg,
-      pillBorder: theme.isLight ? 'rgba(145, 99, 30, 0.46)' : theme.badgeBorder.replace(/0\.3\d/, '0.50'),
+      pillBg: theme.pillBg,
+      pillBorder: theme.pillBorder,
     })
   }
 
   // 7. Thin Calm Progress Bar at the bottom of the frame
   const barW = width - barMarginX * 2
-  const barH = isWide ? 6 : 7
+  const barH = footerGeo.barH
   const barR = barH / 2
   const pct = Math.max(0, Math.min(1, overallProgress))
 

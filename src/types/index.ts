@@ -118,6 +118,14 @@ export type QuoteTemplate =
   | 'glass'
   | 'cinematic'
   | 'marble'
+  | 'royal-navy'
+  | 'matte-charcoal'
+  | 'dawn-gradient'
+  | 'terracotta-earth'
+  | 'damask-rosette'
+  | 'minimal-ivory'
+  | 'teal-horizon'
+  | 'sage-serenity'
   | 'verify'
   // Legacy aliases retained for backwards compatibility
   | 'dark'
@@ -145,6 +153,14 @@ export type QuoteBgPreset =
   | 'amber-glow'
   | 'pure-ivory'
   | 'mist-slate'
+  | 'crimson-velvet'
+  | 'dawn-rose'
+  | 'deep-teal'
+  | 'terracotta-sand'
+  | 'midnight-ink'
+  | 'olive-linen'
+  | 'golden-hour'
+  | 'cool-alabaster'
 export type QuoteTextAlign = 'right' | 'center' | 'left'
 
 export interface QuoteCardConfig {
@@ -189,7 +205,19 @@ export interface QuoteCardConfig {
 }
 
 export type QuranVideoAspect = '16:9' | '9:16' | '1:1'
-export type QuranVideoThemeId = 'celestial-night' | 'ottoman-parchment' | 'emerald-calm'
+export type QuranVideoThemeId =
+  | 'celestial-night'
+  | 'ottoman-parchment'
+  | 'emerald-calm'
+  | 'royal-navy'
+  | 'matte-charcoal'
+  | 'dawn-horizon'
+  | 'desert-terracotta'
+  | 'damask-plum'
+  | 'andalusian-ivory'
+  | 'mediterranean-teal'
+  | 'sage-botanical'
+  | 'amber-night'
 
 export interface StudioLaunchPayload {
   quote: string
