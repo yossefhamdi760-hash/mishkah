@@ -17,7 +17,7 @@ const THEMES: Array<{ id: ThemeMode; label: string; shortLabel: string; icon: Re
 export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({ theme, onChange, compact = false }) => {
   return (
     <div
-      className="inline-flex items-center p-1 rounded-full gap-0.5"
+      className="inline-flex items-center p-1 rounded-full gap-0.5 shrink-0"
       style={{
         backgroundColor: 'var(--bg-elevated)',
         border: '1px solid var(--border-subtle)',
@@ -35,7 +35,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({ theme, onChange, c
             onClick={() => onChange(item.id)}
             title={item.label}
             aria-pressed={active}
-            className={`inline-flex items-center gap-1.5 rounded-full font-medium transition-all duration-200 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-full font-medium transition-all duration-200 cursor-pointer shrink-0 ${
               compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-1.5 text-xs'
             }`}
             style={{

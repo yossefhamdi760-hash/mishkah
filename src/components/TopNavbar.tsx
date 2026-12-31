@@ -312,76 +312,78 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           </div>
         </nav>
 
-        {/* End: Compact Utilities */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenSearch}
-            title="بحث ذكي شامل (Ctrl + K)"
-            aria-label="بحث ذكي شامل"
-            className="inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 h-9 rounded-full text-xs cursor-pointer transition-all hover:brightness-110"
-            style={{
-              backgroundColor: isCosmicMode ? 'rgba(255,255,255,0.06)' : 'var(--bg-elevated)',
-              color: isCosmicMode ? 'rgba(226,232,240,0.85)' : 'var(--text-secondary)',
-              border: isCosmicMode ? '1px solid rgba(255,255,255,0.1)' : '1px solid var(--border-subtle)',
-            }}
-          >
-            <Search className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-            <span className="hidden xl:inline text-[11px] font-medium">بحث</span>
-            <kbd
-              className="hidden xl:inline text-[9.5px] font-mono px-1.5 py-0.5 rounded-md"
+        {/* End: Compact Utilities (horizontally scrollable on tight tablet widths) */}
+        <div className="flex-1 min-w-0 max-w-fit overflow-x-auto scrollbar-hide overscroll-x-contain py-1">
+          <div className="flex items-center gap-1.5 w-max ms-auto">
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              title="بحث ذكي شامل (Ctrl + K)"
+              aria-label="بحث ذكي شامل"
+              className="inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 h-9 rounded-full text-xs cursor-pointer transition-all hover:brightness-110 shrink-0"
               style={{
-                backgroundColor: isCosmicMode ? 'rgba(0,0,0,0.35)' : 'var(--bg-sunken)',
-                color: isCosmicMode ? 'rgba(148,163,184,0.9)' : 'var(--text-muted)',
+                backgroundColor: isCosmicMode ? 'rgba(255,255,255,0.06)' : 'var(--bg-elevated)',
+                color: isCosmicMode ? 'rgba(226,232,240,0.85)' : 'var(--text-secondary)',
+                border: isCosmicMode ? '1px solid rgba(255,255,255,0.1)' : '1px solid var(--border-subtle)',
               }}
             >
-              ⌘K
-            </kbd>
-          </button>
+              <Search className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+              <span className="hidden xl:inline text-[11px] font-medium">بحث</span>
+              <kbd
+                className="hidden xl:inline text-[9.5px] font-mono px-1.5 py-0.5 rounded-md"
+                style={{
+                  backgroundColor: isCosmicMode ? 'rgba(0,0,0,0.35)' : 'var(--bg-sunken)',
+                  color: isCosmicMode ? 'rgba(148,163,184,0.9)' : 'var(--text-muted)',
+                }}
+              >
+                ⌘K
+              </kbd>
+            </button>
 
-          <PwaInstallButton onNotify={onNotify} />
+            <PwaInstallButton onNotify={onNotify} />
 
-          <button
-            type="button"
-            onClick={() => {
-              toggleNumerals()
-              onNotify?.(
-                numerals === 'arabic'
-                  ? 'تم تبديل الأرقام إلى الهندية (١٢٣)'
-                  : 'تم تبديل الأرقام إلى العربية (123)',
-                'info'
-              )
-            }}
-            title={numerals === 'arabic' ? 'التبديل إلى الأرقام الهندية (١٢٣)' : 'التبديل إلى الأرقام العربية (123)'}
-            aria-label="تبديل شكل الأرقام"
-            className="inline-flex items-center justify-center h-9 px-2.5 rounded-full text-[11px] font-bold cursor-pointer transition-all hover:brightness-110 active:scale-95 shrink-0 tabular-nums"
-            style={{
-              backgroundColor: isCosmicMode ? 'rgba(255,255,255,0.06)' : 'var(--bg-elevated)',
-              color: isCosmicMode ? '#F7DC88' : 'var(--text-secondary)',
-              border: isCosmicMode ? '1px solid rgba(255,255,255,0.1)' : '1px solid var(--border-subtle)',
-            }}
-          >
-            {numerals === 'arabic' ? '١٢٣' : '123'}
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                toggleNumerals()
+                onNotify?.(
+                  numerals === 'arabic'
+                    ? 'تم تبديل الأرقام إلى الهندية (١٢٣)'
+                    : 'تم تبديل الأرقام إلى العربية (123)',
+                  'info'
+                )
+              }}
+              title={numerals === 'arabic' ? 'التبديل إلى الأرقام الهندية (١٢٣)' : 'التبديل إلى الأرقام العربية (123)'}
+              aria-label="تبديل شكل الأرقام"
+              className="inline-flex items-center justify-center h-9 px-2.5 rounded-full text-[11px] font-bold cursor-pointer transition-all hover:brightness-110 active:scale-95 shrink-0 tabular-nums"
+              style={{
+                backgroundColor: isCosmicMode ? 'rgba(255,255,255,0.06)' : 'var(--bg-elevated)',
+                color: isCosmicMode ? '#F7DC88' : 'var(--text-secondary)',
+                border: isCosmicMode ? '1px solid rgba(255,255,255,0.1)' : '1px solid var(--border-subtle)',
+              }}
+            >
+              {numerals === 'arabic' ? '١٢٣' : '123'}
+            </button>
 
-          <NotificationToggleButton compact onNotify={onNotify} />
+            <NotificationToggleButton compact onNotify={onNotify} />
 
-          <ThemeSwitcher compact theme={theme} onChange={onChangeTheme} />
+            <ThemeSwitcher compact theme={theme} onChange={onChangeTheme} />
 
-          <button
-            type="button"
-            onClick={onOpenAiDrawer}
-            title="المُعين الذكي"
-            aria-label="المُعين الذكي"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full cursor-pointer transition-all hover:brightness-115 active:scale-95"
-            style={{
-              background: 'linear-gradient(135deg, var(--accent-primary-soft), var(--accent-secondary-soft))',
-              color: 'var(--accent-primary)',
-              border: '1px solid var(--border-strong)',
-            }}
-          >
-            <Bot className="w-4 h-4" />
-          </button>
+            <button
+              type="button"
+              onClick={onOpenAiDrawer}
+              title="المُعين الذكي"
+              aria-label="المُعين الذكي"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full cursor-pointer transition-all hover:brightness-115 active:scale-95 shrink-0"
+              style={{
+                background: 'linear-gradient(135deg, var(--accent-primary-soft), var(--accent-secondary-soft))',
+                color: 'var(--accent-primary)',
+                border: '1px solid var(--border-strong)',
+              }}
+            >
+              <Bot className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
     </header>

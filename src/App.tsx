@@ -467,71 +467,74 @@ export function App() {
                     : '1px solid var(--border-subtle)',
               }}
             >
-              <div className="px-3 h-[58px] flex items-center justify-between gap-2 overflow-hidden">
+              <div className="px-3 h-[58px] flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => switchSection('home')}
                   className="cursor-pointer focus:outline-none shrink-0"
+                  aria-label="العودة إلى الرئيسية"
                 >
                   <BrandLogo />
                 </button>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <PwaInstallButton compact onNotify={notify} />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = (settings.numeralSystem ?? 'arabic') === 'arabic' ? 'hindi' : 'arabic'
-                      handleUpdateSettings({ numeralSystem: next })
-                      notify(
-                        next === 'hindi'
-                          ? 'تم تبديل الأرقام إلى الهندية (١٢٣)'
-                          : 'تم تبديل الأرقام إلى العربية (123)',
-                        'info'
-                      )
-                    }}
-                    title="تبديل شكل الأرقام"
-                    aria-label="تبديل شكل الأرقام"
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-bold cursor-pointer tabular-nums shrink-0"
-                    style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      color: 'var(--accent-primary)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    {(settings.numeralSystem ?? 'arabic') === 'arabic' ? '١٢٣' : '123'}
-                  </button>
-                  <NotificationToggleButton compact onNotify={notify} />
-                  <button
-                    type="button"
-                    onClick={() => setSearchOpen(true)}
-                    aria-label="بحث ذكي شامل"
-                    className="p-2 rounded-full cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      color: 'var(--accent-primary)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <Search className="w-4 h-4" />
-                  </button>
-                  <ThemeSwitcher
-                    compact
-                    theme={settings.theme}
-                    onChange={(theme) => handleUpdateSettings({ theme })}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setAiDrawerOpen(true)}
-                    aria-label="المُعين الذكي"
-                    className="p-2 rounded-full cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--accent-primary-soft)',
-                      color: 'var(--accent-primary)',
-                      border: '1px solid var(--border-strong)',
-                    }}
-                  >
-                    <Bot className="w-4 h-4" />
-                  </button>
+                <div className="flex-1 min-w-0 overflow-x-auto scrollbar-hide overscroll-x-contain touch-pan-x py-1">
+                  <div className="flex items-center gap-1.5 w-max ms-auto">
+                    <PwaInstallButton compact onNotify={notify} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = (settings.numeralSystem ?? 'arabic') === 'arabic' ? 'hindi' : 'arabic'
+                        handleUpdateSettings({ numeralSystem: next })
+                        notify(
+                          next === 'hindi'
+                            ? 'تم تبديل الأرقام إلى الهندية (١٢٣)'
+                            : 'تم تبديل الأرقام إلى العربية (123)',
+                          'info'
+                        )
+                      }}
+                      title="تبديل شكل الأرقام"
+                      aria-label="تبديل شكل الأرقام"
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-bold cursor-pointer tabular-nums shrink-0"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        color: 'var(--accent-primary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {(settings.numeralSystem ?? 'arabic') === 'arabic' ? '١٢٣' : '123'}
+                    </button>
+                    <NotificationToggleButton compact onNotify={notify} />
+                    <button
+                      type="button"
+                      onClick={() => setSearchOpen(true)}
+                      aria-label="بحث ذكي شامل"
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-full cursor-pointer shrink-0"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        color: 'var(--accent-primary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <Search className="w-4 h-4" />
+                    </button>
+                    <ThemeSwitcher
+                      compact
+                      theme={settings.theme}
+                      onChange={(theme) => handleUpdateSettings({ theme })}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setAiDrawerOpen(true)}
+                      aria-label="المُعين الذكي"
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-full cursor-pointer shrink-0"
+                      style={{
+                        backgroundColor: 'var(--accent-primary-soft)',
+                        color: 'var(--accent-primary)',
+                        border: '1px solid var(--border-strong)',
+                      }}
+                    >
+                      <Bot className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </header>

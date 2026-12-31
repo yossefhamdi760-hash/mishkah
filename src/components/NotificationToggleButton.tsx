@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Bell, BellOff, BellRing, Check, Clock, Moon, Sparkles, Sunrise, X } from 'lucide-react'
 import {
   getNotificationPermission,
@@ -101,8 +102,8 @@ export const NotificationToggleButton: React.FC<NotificationToggleButtonProps> =
         title="تنبيهات الصلاة والأذكار"
         className={
           compact
-            ? 'relative p-2 rounded-full cursor-pointer transition-all active:scale-95'
-            : 'inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition-all hover:brightness-110 active:scale-[0.98]'
+            ? 'relative inline-flex items-center justify-center w-9 h-9 rounded-full cursor-pointer transition-all active:scale-95 shrink-0'
+            : 'inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition-all hover:brightness-110 active:scale-[0.98] shrink-0'
         }
         style={{
           backgroundColor: isActive ? 'var(--accent-secondary-soft)' : 'var(--bg-elevated)',
@@ -122,21 +123,25 @@ export const NotificationToggleButton: React.FC<NotificationToggleButtonProps> =
         )}
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-[95] bg-black/68 flex items-end sm:items-center justify-center sm:p-4 animate-fade-in-up"
-          style={{ animationDuration: '0.2s' }}
-          onClick={() => setOpen(false)}
-        >
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="w-full sm:max-w-md surface-card rounded-t-[28px] sm:rounded-[28px] p-5 sm:p-6 space-y-4 animate-slide-up"
-            style={{
-              border: '1px solid var(--border-strong)',
-              boxShadow: 'var(--shadow-float)',
-              paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))',
-            }}
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[120] bg-black/68 flex items-center justify-center p-4 animate-fade-in-up"
+            style={{ animationDuration: '0.2s', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' }}
+            onClick={() => setOpen(false)}
           >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="التنبيهات الهادئة"
+              className="w-full sm:max-w-md max-h-[90dvh] overflow-y-auto surface-card rounded-[28px] p-5 sm:p-6 space-y-4 animate-scale-in"
+              style={{
+                border: '1px solid var(--border-strong)',
+                boxShadow: 'var(--shadow-float)',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
             {/* Mobile sheet handle */}
             <div className="sm:hidden w-10 h-1 rounded-full mx-auto mb-1" style={{ backgroundColor: 'var(--track-subtle)' }} />
 
@@ -282,7 +287,8 @@ export const NotificationToggleButton: React.FC<NotificationToggleButtonProps> =
               </>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   )
