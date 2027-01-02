@@ -30,10 +30,11 @@ import {
   setSettingValue,
 } from '../db/database'
 import { fetchSurahUthmani, toArabicDigits } from '../services/quranApi'
-import { normalizeArabicCompare } from '../utils/hifzEngine'
-import { computeLearningProfile } from '../utils/hifzLearningEngine'
+import { getCleanHifzAyahText, normalizeArabicCompare, splitUthmaniWords } from '../utils/hifzEngine'
+import { buildAdaptiveSessionQueue, computeLearningProfile } from '../utils/hifzLearningEngine'
 import type {
   AdaptiveSessionPlan,
+  AdaptiveStep,
   CachedSurah,
   HifzLearningProfile,
   HifzModeId,
@@ -42,6 +43,7 @@ import type {
 } from '../types'
 import { DownloadSurahButton } from './DownloadSurahButton'
 import { useQuranAudio } from './QuranAudioPlayer'
+import { AdaptiveMultiModeSession } from './hifz/AdaptiveMultiModeSession'
 import {
   AudioLoopSession,
   SmartBlurSession,
@@ -216,11 +218,22 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   const [progressMap, setProgressMap] = useState<Record<string, HifzModeProgress>>({})
   const [profile, setProfile] = useState<HifzLearningProfile | null>(null)
   const [activeSecondaryMode, setActiveSecondaryMode] = useState<HifzModeId | null>(null)
+  const [adaptiveSteps, setAdaptiveSteps] = useState<AdaptiveStep[] | null>(null)
   const profileDirtyRef = useRef(false)
   const activeModeRef = useRef<HifzModeId | null>(activeMode)
   useEffect(() => {
-    activeModeRef.current = activeMode
-  }, [activeMode])
+    activeModeRef.current = activeMode ?? (adaptiveSteps ? 'complete' : null)
+  }, [activeMode, adaptiveSteps])
+
+  // Word counts for the currently selected surah so 1-word ayahs skip arrange/missing cleanly
+  const ayahWordCounts = useMemo(() => {
+    const map: Record<number, number> = {}
+    for (const a of activeSurah.ayahs) {
+      const clean = getCleanHifzAyahText(activeSurah.surahNumber, a.numberInSurah, a.text)
+      map[a.numberInSurah] = splitUthmaniWords(clean).length
+    }
+    return map
+  }, [activeSurah])
 
   // Sync if parent explicitly passes a DIFFERENT surah (e.g., from Today's Review list)
   useEffect(() => {
@@ -265,7 +278,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
     }
   }, [pickerOpen])
 
-  // Load saved per-mode mastery stats AND full local Learning Profile from IndexedDB
+  // Load saved per-mode mastery stats AND full local Learning Profile locked strictly to active surah & range
   const refreshModeProgress = useCallback(async () => {
     profileDirtyRef.current = false
     const [list, profileData] = await Promise.all([
@@ -278,14 +291,17 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
     setProfile(
       computeLearningProfile({
         ...profileData,
-        fallbackSurah: {
+        activeScope: {
           surahNumber: activeSurah.surahNumber,
           surahName: activeSurah.meta.name,
+          fromAyah,
+          toAyah,
           totalAyahs: activeSurah.ayahs.length,
+          ayahWordCounts,
         },
       })
     )
-  }, [activeSurah.surahNumber, activeSurah.meta.name, activeSurah.ayahs.length])
+  }, [activeSurah.surahNumber, activeSurah.meta.name, activeSurah.ayahs.length, fromAyah, toAyah, ayahWordCounts])
 
   useEffect(() => {
     void refreshModeProgress()
@@ -307,10 +323,10 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
 
   // Flush deferred profile refresh cleanly when returning to the Hub screen
   useEffect(() => {
-    if (!activeMode && profileDirtyRef.current) {
+    if (!activeMode && !adaptiveSteps && profileDirtyRef.current) {
       void refreshModeProgress()
     }
-  }, [activeMode, refreshModeProgress])
+  }, [activeMode, adaptiveSteps, refreshModeProgress])
 
   const handleAttemptLogged = useCallback(
     (attempt: HifzAttemptPayload) => {
@@ -328,57 +344,76 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   )
 
   const handleStartAdaptiveSession = useCallback(
-    async (plan: AdaptiveSessionPlan) => {
+    (plan: AdaptiveSessionPlan) => {
       stopHifzLoop()
-      setActiveSecondaryMode(plan.secondaryMode ?? null)
-      let targetSurah = activeSurah
-      if (plan.surahNumber !== activeSurah.surahNumber) {
-        setLoadingSurahSwitch(true)
-        try {
-          const { data, fromCache } = await fetchSurahUthmani(plan.surahNumber)
-          targetSurah = data
-          setActiveSurah(data)
-          setCachedSet((prev) => new Set(prev).add(data.surahNumber))
-          void setSettingValue(LAST_SURAH_KEY, data.surahNumber)
-          onSurahLoaded?.(data, fromCache)
-        } catch {
-          setLoadingSurahSwitch(false)
-          onNotify('تعذر تحميل السورة المطلوبة للجلسة الذكية الآن.', 'error')
-          return
-        } finally {
-          setLoadingSurahSwitch(false)
-        }
-      }
-      const totalAyahs = targetSurah.ayahs.length
-      const safeFrom = Math.max(1, Math.min(totalAyahs, plan.fromAyah))
-      const safeTo = Math.max(safeFrom, Math.min(totalAyahs, plan.toAyah))
-      setFromAyah(safeFrom)
-      setToAyah(safeTo)
-      setActiveMode(plan.mode)
+      // Always stay strictly locked on the currently selected surah & ayah range!
+      const safeFrom = Math.max(1, Math.min(activeSurah.ayahs.length, fromAyah))
+      const safeTo = Math.max(safeFrom, Math.min(activeSurah.ayahs.length, toAyah))
+      const steps =
+        plan.surahNumber === activeSurah.surahNumber &&
+        plan.fromAyah === safeFrom &&
+        plan.toAyah === safeTo &&
+        plan.initialSteps &&
+        plan.initialSteps.length > 0
+          ? plan.initialSteps
+          : buildAdaptiveSessionQueue({
+              scope: {
+                surahNumber: activeSurah.surahNumber,
+                surahName: activeSurah.meta.name,
+                fromAyah: safeFrom,
+                toAyah: safeTo,
+                totalAyahs: activeSurah.ayahs.length,
+                ayahWordCounts,
+              },
+              weakAyahs: profile?.topWeakAyahs ?? [],
+              style: profile?.style ?? 'balanced',
+              weakness: profile?.weakness ?? 'none',
+            })
+
+      setActiveMode(null)
+      setActiveSecondaryMode(null)
+      setAdaptiveSteps(steps)
       setRoundResult(null)
       setRatingSaved(null)
-      setProgress({ done: 0, total: Math.max(1, safeTo - safeFrom + 1), correct: 0 })
+      setProgress({ done: 0, total: steps.length, correct: 0 })
       setRoundSeed(Date.now() + Math.floor(Math.random() * 10000))
-      onNotify(`بدأت جلستك الذكية في ${targetSurah.meta.name} (${toArabicDigits(safeFrom)}–${toArabicDigits(safeTo)})`, 'info')
+      onNotify(
+        `بدأت جلسة ذكية متنوّعة في ${activeSurah.meta.name} (${toArabicDigits(safeFrom)}–${toArabicDigits(safeTo)})`,
+        'info'
+      )
       window.scrollTo({ top: 0, behavior: 'smooth' })
     },
-    [activeSurah, onNotify, onSurahLoaded, stopHifzLoop]
+    [activeSurah, ayahWordCounts, fromAyah, onNotify, profile, stopHifzLoop, toAyah]
   )
 
   const handleJumpWeakAyah = useCallback(
-    (surahNumber: number, ayahNumber: number) => {
-      const targetMode = profile?.recommendedMode ?? 'arrange'
-      void handleStartAdaptiveSession({
-        surahNumber,
-        surahName: SURAH_INDEX.find((s) => s.number === surahNumber)?.name ?? '',
-        fromAyah: Math.max(1, ayahNumber - 1),
-        toAyah: ayahNumber + 1,
-        mode: targetMode,
-        reason: 'تركيز مباشر على الآية التي تحتاج تثبيتاً.',
-        weakAyahNumbers: [ayahNumber],
+    (_surahNumber: number, ayahNumber: number) => {
+      const safeFrom = Math.max(1, Math.min(activeSurah.ayahs.length, ayahNumber))
+      const safeTo = Math.max(safeFrom, Math.min(activeSurah.ayahs.length, ayahNumber + 1))
+      const steps = buildAdaptiveSessionQueue({
+        scope: {
+          surahNumber: activeSurah.surahNumber,
+          surahName: activeSurah.meta.name,
+          fromAyah: safeFrom,
+          toAyah: safeTo,
+          totalAyahs: activeSurah.ayahs.length,
+          ayahWordCounts,
+        },
+        weakAyahs: profile?.topWeakAyahs ?? [],
+        style: profile?.style ?? 'balanced',
+        weakness: profile?.weakness ?? 'none',
       })
+      stopHifzLoop()
+      setFromAyah(safeFrom)
+      setToAyah(safeTo)
+      setActiveMode(null)
+      setAdaptiveSteps(steps)
+      setRoundResult(null)
+      setRatingSaved(null)
+      setRoundSeed(Date.now() + Math.floor(Math.random() * 10000))
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     },
-    [handleStartAdaptiveSession, profile?.recommendedMode]
+    [activeSurah, ayahWordCounts, profile, stopHifzLoop]
   )
 
   // Dynamically fetch & switch to any of the 114 surahs without unmounting Hifz mode
@@ -403,6 +438,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
         const nextEnd = defaultRangeEnd(newTotal, 1)
         setFromAyah(1)
         setToAyah(nextEnd)
+        setAdaptiveSteps(null)
         setRoundResult(null)
         setRatingSaved(null)
         setProgress({ done: 0, total: Math.max(1, nextEnd), correct: 0 })
@@ -444,6 +480,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
     const safeTo = Math.max(safeFrom, Math.min(maxAyah, nextTo))
     setFromAyah(safeFrom)
     setToAyah(safeTo)
+    setAdaptiveSteps(null)
     setRoundResult(null)
     setRatingSaved(null)
     setProgress({ done: 0, total: Math.max(1, safeTo - safeFrom + 1), correct: 0 })
@@ -452,6 +489,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
 
   const startMode = (mode: HifzModeId) => {
     stopHifzLoop()
+    setAdaptiveSteps(null)
     setActiveMode(mode)
     setRoundResult(null)
     setRatingSaved(null)
@@ -463,6 +501,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   const backToHub = () => {
     stopHifzLoop()
     setActiveMode(null)
+    setAdaptiveSteps(null)
     setRoundResult(null)
     setRatingSaved(null)
   }
@@ -478,10 +517,17 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
           correct: result.correct,
           total: result.total,
         })
+      } else if (adaptiveSteps) {
+        void recordHifzModeSession({
+          surahNumber: activeSurah.surahNumber,
+          mode: 'complete',
+          correct: result.correct,
+          total: result.total,
+        })
       }
       window.scrollTo({ top: 0, behavior: 'smooth' })
     },
-    [activeMode, activeSurah.surahNumber, stopHifzLoop]
+    [activeMode, adaptiveSteps, activeSurah.surahNumber, stopHifzLoop]
   )
 
   const handleSelfRate = async (rating: HifzRating) => {
@@ -557,7 +603,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {activeMode && (
+            {(activeMode || adaptiveSteps) && (
               <button
                 type="button"
                 onClick={backToHub}
@@ -877,13 +923,13 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
             جارٍ تجهيز آيات السورة المختارة وتحديث التمارين...
           </span>
         </div>
-      ) : !activeMode ? (
+      ) : !activeMode && !adaptiveSteps ? (
         /* HUB SCREEN: Smart Learning Profile Card + 5 Interactive Mode Cards */
         <div className="space-y-4">
           {profile && (
             <HifzSmartProfileCard
               profile={profile}
-              onStartAdaptive={(plan) => void handleStartAdaptiveSession(plan)}
+              onStartAdaptive={handleStartAdaptiveSession}
               onJumpWeakAyah={handleJumpWeakAyah}
             />
           )}
@@ -1062,7 +1108,15 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
             )}
             <button
               type="button"
-              onClick={() => startMode(activeMode)}
+              onClick={() => {
+                if (activeMode) {
+                  startMode(activeMode)
+                } else if (profile?.adaptivePlan) {
+                  handleStartAdaptiveSession(profile.adaptivePlan)
+                } else {
+                  backToHub()
+                }
+              }}
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold cursor-pointer hover:brightness-110"
               style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-primary-ink)' }}
             >
@@ -1088,6 +1142,23 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
             </button>
           </div>
         </section>
+      ) : adaptiveSteps ? (
+        <AdaptiveMultiModeSession
+          key={`adaptive-${activeSurah.surahNumber}-${fromAyah}-${toAyah}-${roundSeed}`}
+          surah={activeSurah}
+          initialSteps={adaptiveSteps}
+          roundSeed={roundSeed}
+          baseFontSize={baseFontSize}
+          lineHeight={lineHeight}
+          mushafTheme={mushafTheme}
+          onAttempt={handleAttemptLogged}
+          onDownloaded={(num) => {
+            setCachedSet((prev) => new Set(prev).add(num))
+            onDownloaded?.(num)
+          }}
+          onNotify={onNotify}
+          onComplete={handleRoundComplete}
+        />
       ) : activeMode === 'complete' ? (
         <CompleteAyahSession
           key={`complete-${activeSurah.surahNumber}-${fromAyah}-${toAyah}-${roundSeed}`}

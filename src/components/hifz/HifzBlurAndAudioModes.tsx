@@ -35,6 +35,8 @@ interface SmartBlurSessionProps {
   baseFontSize: number
   lineHeight: number
   mushafTheme: MushafThemeStyle
+  defaultMaskMode?: HifzMaskMode
+  ctaLabel?: string
   onMarkComplete: (result: SessionResult) => void
 }
 
@@ -78,9 +80,11 @@ export const SmartBlurSession: React.FC<SmartBlurSessionProps> = ({
   baseFontSize,
   lineHeight,
   mushafTheme,
+  defaultMaskMode = '25',
+  ctaLabel = 'أتممت القراءة غيباً',
   onMarkComplete,
 }) => {
-  const [maskMode, setMaskMode] = useState<HifzMaskMode>('25')
+  const [maskMode, setMaskMode] = useState<HifzMaskMode>(defaultMaskMode)
   const [peekAll, setPeekAll] = useState(false)
   const [pageIdx, setPageIdx] = useState(0)
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({})
@@ -330,7 +334,7 @@ export const SmartBlurSession: React.FC<SmartBlurSessionProps> = ({
             style={{ backgroundColor: 'var(--accent-secondary)', color: '#FFFFFF' }}
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>أتممت القراءة غيباً</span>
+            <span>{ctaLabel}</span>
           </button>
         </div>
       </article>
@@ -349,6 +353,8 @@ interface AudioLoopSessionProps {
   baseFontSize: number
   lineHeight: number
   mushafTheme: MushafThemeStyle
+  defaultAyahRepeats?: 1 | 3 | 5 | 7
+  advanceLabel?: string
   onDownloaded?: (surahNumber: number) => void
   onNotify: (message: string, tone?: 'success' | 'info' | 'error') => void
   onComplete: (result: SessionResult) => void
@@ -363,6 +369,8 @@ export const AudioLoopSession: React.FC<AudioLoopSessionProps> = ({
   baseFontSize,
   lineHeight,
   mushafTheme,
+  defaultAyahRepeats = 3,
+  advanceLabel,
   onDownloaded,
   onNotify,
   onComplete,
@@ -383,7 +391,7 @@ export const AudioLoopSession: React.FC<AudioLoopSessionProps> = ({
     handleReciterChange,
   } = useQuranAudio()
 
-  const [ayahRepeats, setAyahRepeats] = useState<1 | 3 | 5 | 7>(3)
+  const [ayahRepeats, setAyahRepeats] = useState<1 | 3 | 5 | 7>(defaultAyahRepeats)
   const [linkSegment, setLinkSegment] = useState(true)
   const [linkRepeats, setLinkRepeats] = useState<1 | 2 | 3>(2)
   const lastCompletedNonceRef = useRef(hifzLoop.completedNonce)
@@ -625,6 +633,20 @@ export const AudioLoopSession: React.FC<AudioLoopSessionProps> = ({
               </span>
             )}
           </div>
+          {advanceLabel && (
+            <button
+              type="button"
+              onClick={() => {
+                stopHifzLoop()
+                onComplete({ correct: rangeAyahs.length, total: rangeAyahs.length })
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer hover:brightness-110"
+              style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-primary-ink)' }}
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{advanceLabel}</span>
+            </button>
+          )}
         </div>
       </section>
 

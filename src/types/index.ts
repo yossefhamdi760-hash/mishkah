@@ -493,6 +493,16 @@ export interface HifzWeakAyahStat {
   lastSeenAt: number
 }
 
+export interface AdaptiveStep {
+  id: string
+  ayahNumber: number
+  mode: HifzModeId
+  reasonLabel: string
+  reasonTone: 'emerald' | 'gold' | 'sky' | 'violet' | 'rose'
+  defaultBlur?: HifzMaskMode
+  isRetry?: boolean
+}
+
 export interface AdaptiveSessionPlan {
   surahNumber: number
   surahName: string
@@ -502,6 +512,9 @@ export interface AdaptiveSessionPlan {
   secondaryMode?: HifzModeId
   reason: string
   weakAyahNumbers: number[]
+  /** Initial diverse queue across the 5 modes strictly scoped to surahNumber + [fromAyah..toAyah] */
+  initialSteps?: AdaptiveStep[]
+  isMultiMode: true
 }
 
 export interface HifzLearningProfile {

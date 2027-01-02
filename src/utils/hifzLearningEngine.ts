@@ -1,5 +1,6 @@
 import type {
   AdaptiveSessionPlan,
+  AdaptiveStep,
   HifzLearningProfile,
   HifzLearningStyle,
   HifzModeId,
@@ -196,13 +197,272 @@ function chooseRecommendedMode(
   return { mode: leastMode, reason: 'تنويع ذكي لتقوية جميع مهارات الحفظ بالتساوي.' }
 }
 
+export interface ActiveSurahScope {
+  surahNumber: number
+  surahName: string
+  fromAyah: number
+  toAyah: number
+  totalAyahs: number
+  /** Optional word counts per ayahNumberInSurah so 1-word ayahs skip arrange/missing safely */
+  ayahWordCounts?: Record<number, number>
+}
+
+const MAX_ADAPTIVE_STEPS = 12
+const MAX_RETRY_STEPS_PER_SESSION = 14
+
+function canUseWordMode(scope: ActiveSurahScope, ayahNum: number): boolean {
+  const wc = scope.ayahWordCounts?.[ayahNum]
+  return wc === undefined || wc >= 2
+}
+
+/**
+ * Builds an intelligent, diverse multi-mode queue strictly scoped to the CURRENTLY
+ * selected surah and ayah range — weaving together all 5 Hifz modes seamlessly.
+ */
+export function buildAdaptiveSessionQueue(input: {
+  scope: ActiveSurahScope
+  weakAyahs: HifzWeakAyahStat[]
+  style: HifzLearningStyle
+  weakness: HifzWeaknessType
+}): AdaptiveStep[] {
+  const { scope, weakAyahs, style, weakness } = input
+  const safeFrom = Math.max(1, Math.min(scope.totalAyahs, scope.fromAyah))
+  const safeTo = Math.max(safeFrom, Math.min(scope.totalAyahs, scope.toAyah))
+
+  const weakMap = new Map<number, HifzWeakAyahStat>()
+  for (const w of weakAyahs) {
+    if (w.surahNumber === scope.surahNumber && w.ayahNumber >= safeFrom && w.ayahNumber <= safeTo) {
+      weakMap.set(w.ayahNumber, w)
+    }
+  }
+
+  // Pick up to 5 focused ayahs inside the selected range (weakest first, then ascending)
+  const candidateAyahs: number[] = []
+  for (let a = safeFrom; a <= safeTo; a++) candidateAyahs.push(a)
+
+  const sortedByPriority = [...candidateAyahs].sort((a, b) => {
+    const wa = weakMap.get(a)?.weaknessScore ?? 0
+    const wb = weakMap.get(b)?.weaknessScore ?? 0
+    if (wb !== wa) return wb - wa
+    return a - b
+  })
+
+  const selectedAyahs = sortedByPriority
+    .slice(0, Math.min(5, candidateAyahs.length))
+    .sort((a, b) => a - b)
+
+  const steps: AdaptiveStep[] = []
+  const pushStep = (step: Omit<AdaptiveStep, 'id'>) => {
+    if (steps.length >= MAX_ADAPTIVE_STEPS) return
+    steps.push({ ...step, id: `adp-${scope.surahNumber}-${step.ayahNumber}-${step.mode}-${steps.length}` })
+  }
+
+  const stabilizeMode: HifzModeId =
+    style === 'auditory' || weakness === 'linking' ? 'audio' : 'blur'
+
+  // Round 1: Stabilize weak ayahs first, or introduce new ayahs across diverse modes
+  const diverseIntroOrder: HifzModeId[] =
+    style === 'auditory'
+      ? ['audio', 'missing', 'blur', 'arrange', 'complete']
+      : style === 'visual'
+        ? ['blur', 'missing', 'audio', 'arrange', 'complete']
+        : ['missing', 'arrange', 'audio', 'blur', 'complete']
+
+  selectedAyahs.forEach((ayahNum, i) => {
+    const wStat = weakMap.get(ayahNum)
+    const isWeak = Boolean(wStat && (wStat.mistakes > 0 || wStat.hintsUsed > 0 || wStat.weaknessScore >= 25))
+    const wordOk = canUseWordMode(scope, ayahNum)
+
+    if (isWeak) {
+      pushStep({
+        ayahNumber: ayahNum,
+        mode: stabilizeMode,
+        reasonLabel: 'لمعالجة خطأ سابق · تثبيت',
+        reasonTone: stabilizeMode === 'audio' ? 'emerald' : 'violet',
+        defaultBlur: '25',
+      })
+      const followup: HifzModeId =
+        weakness === 'ordering' && wordOk
+          ? 'arrange'
+          : weakness === 'mutashabihat' && wordOk
+            ? 'missing'
+            : 'complete'
+      pushStep({
+        ayahNumber: ayahNum,
+        mode: followup,
+        reasonLabel:
+          followup === 'complete'
+            ? 'لتثبيت ربط الآية'
+            : followup === 'arrange'
+              ? 'إتقان ترتيب الكلمات'
+              : 'تمييز الكلمات المتشابهة',
+        reasonTone: followup === 'complete' ? 'gold' : followup === 'arrange' ? 'sky' : 'rose',
+      })
+      return
+    }
+
+    // New/fresh ayah in selected surah -> mix across all 5 modes smoothly!
+    let mode = diverseIntroOrder[i % diverseIntroOrder.length]
+    if (!wordOk && (mode === 'missing' || mode === 'arrange')) {
+      mode = i % 2 === 0 ? 'audio' : 'complete'
+    }
+    const labelMap: Record<HifzModeId, { label: string; tone: AdaptiveStep['reasonTone'] }> = {
+      audio: { label: 'تثبيت أولي بالتكرار الصوتي', tone: 'emerald' },
+      blur: { label: 'تثبيت بصري بالمصحف المموّه', tone: 'violet' },
+      missing: { label: 'تقييم الكلمات المحورية', tone: 'rose' },
+      arrange: { label: 'تحدي ترتيب الآية', tone: 'sky' },
+      complete: { label: 'لتثبيت ربط الآية', tone: 'gold' },
+    }
+    pushStep({
+      ayahNumber: ayahNum,
+      mode,
+      reasonLabel: labelMap[mode].label,
+      reasonTone: labelMap[mode].tone,
+      defaultBlur: '25',
+    })
+  })
+
+  // Guarantee variety: make sure the session includes both a challenge mode and a stabilization mode
+  // (weaving up to all 5 modes across the selected ayahs)
+  const usedModes = new Set<HifzModeId>(steps.map((s) => s.mode))
+  const desiredModes: HifzModeId[] = ['audio', 'blur', 'missing', 'arrange', 'complete']
+  let extraCursor = 0
+  for (const dm of desiredModes) {
+    if (steps.length >= MAX_ADAPTIVE_STEPS) break
+    if (usedModes.has(dm)) continue
+    const targetAyah =
+      selectedAyahs.find((a) => (dm !== 'missing' && dm !== 'arrange') || canUseWordMode(scope, a)) ??
+      selectedAyahs[extraCursor % selectedAyahs.length]
+    extraCursor += 1
+    if (!targetAyah) continue
+    if ((dm === 'missing' || dm === 'arrange') && !canUseWordMode(scope, targetAyah)) continue
+    usedModes.add(dm)
+    const meta: Record<HifzModeId, { label: string; tone: AdaptiveStep['reasonTone'] }> = {
+      audio: { label: 'تثبيت إيقاعي بالصوت', tone: 'emerald' },
+      blur: { label: 'مراجعة بصرية بالمموّه', tone: 'violet' },
+      missing: { label: 'اختبار الكلمة المفقودة', tone: 'rose' },
+      arrange: { label: 'إتقان ترتيب الكلمات', tone: 'sky' },
+      complete: { label: 'لتثبيت ربط الآية', tone: 'gold' },
+    }
+    pushStep({
+      ayahNumber: targetAyah,
+      mode: dm,
+      reasonLabel: meta[dm].label,
+      reasonTone: meta[dm].tone,
+      defaultBlur: dm === 'blur' ? '50' : undefined,
+    })
+  }
+
+  return steps
+}
+
+/**
+ * Dynamically adapts the remaining in-session queue based on immediate performance:
+ * - Mistake or hint -> insert stabilization step (audio/blur) + harder re-test on the same ayah.
+ * - Fast mastery -> upgrade or append a higher challenge (complete / arrange) to lock retention.
+ */
+export function adaptQueueAfterStep(params: {
+  queue: AdaptiveStep[]
+  currentIndex: number
+  currentStep: AdaptiveStep
+  correct: boolean
+  hintsUsed: number
+  responseMs: number
+  surahNumber: number
+  retriedAyahs: Set<number>
+  canUseWordModeForAyah: boolean
+}): { nextQueue: AdaptiveStep[]; injectedLabel?: string } {
+  const {
+    queue,
+    currentIndex,
+    currentStep,
+    correct,
+    hintsUsed,
+    responseMs,
+    surahNumber,
+    retriedAyahs,
+    canUseWordModeForAyah,
+  } = params
+
+  const isQuizStep =
+    currentStep.mode === 'missing' ||
+    currentStep.mode === 'arrange' ||
+    currentStep.mode === 'complete'
+
+  if (!isQuizStep) return { nextQueue: queue }
+
+  const before = queue.slice(0, currentIndex + 1)
+  const after = queue.slice(currentIndex + 1)
+
+  // Case 1: Mistake or hint used -> insert stabilization + re-test (at most once per ayah!)
+  if ((!correct || hintsUsed > 0) && !retriedAyahs.has(currentStep.ayahNumber) && queue.length < MAX_RETRY_STEPS_PER_SESSION - 1) {
+    retriedAyahs.add(currentStep.ayahNumber)
+    const stabilizeMode: HifzModeId = currentStep.mode === 'complete' ? 'audio' : 'blur'
+    const retestMode: HifzModeId =
+      currentStep.mode === 'missing' && canUseWordModeForAyah
+        ? 'arrange'
+        : currentStep.mode === 'arrange'
+          ? 'complete'
+          : currentStep.mode
+
+    const stabStep: AdaptiveStep = {
+      id: `rt-stab-${surahNumber}-${currentStep.ayahNumber}-${Date.now()}`,
+      ayahNumber: currentStep.ayahNumber,
+      mode: stabilizeMode,
+      reasonLabel: stabilizeMode === 'audio' ? 'لمعالجة الخطأ · تثبيت صوتي' : 'لمعالجة الخطأ · تمويه خفيف',
+      reasonTone: stabilizeMode === 'audio' ? 'emerald' : 'violet',
+      defaultBlur: '25',
+      isRetry: true,
+    }
+    const retestStep: AdaptiveStep = {
+      id: `rt-test-${surahNumber}-${currentStep.ayahNumber}-${Date.now() + 1}`,
+      ayahNumber: currentStep.ayahNumber,
+      mode: retestMode,
+      reasonLabel: 'إعادة اختبار بعد التثبيت',
+      reasonTone: 'rose',
+      isRetry: true,
+    }
+    return {
+      nextQueue: [...before, stabStep, retestStep, ...after],
+      injectedLabel: 'أُضيف تمرين تثبيت ثم إعادة اختبار لهذه الآية',
+    }
+  }
+
+  // Case 2: Fast, hint-free mastery -> upgrade/add a linking challenge if not already queued
+  const fastMastery = correct && hintsUsed === 0 && responseMs <= 7500
+  if (
+    fastMastery &&
+    currentStep.mode !== 'complete' &&
+    !after.some((s) => s.ayahNumber === currentStep.ayahNumber && (s.mode === 'complete' || s.mode === 'arrange')) &&
+    queue.length < MAX_RETRY_STEPS_PER_SESSION
+  ) {
+    const upgradeMode: HifzModeId =
+      currentStep.mode === 'missing' && canUseWordModeForAyah ? 'arrange' : 'complete'
+    const upgradeStep: AdaptiveStep = {
+      id: `up-${surahNumber}-${currentStep.ayahNumber}-${Date.now()}`,
+      ayahNumber: currentStep.ayahNumber,
+      mode: upgradeMode,
+      reasonLabel: upgradeMode === 'complete' ? 'تحدي إتقان · ربط الآية' : 'تحدي إتقان · ترتيب الآية',
+      reasonTone: upgradeMode === 'complete' ? 'gold' : 'sky',
+    }
+    return {
+      nextQueue: [...before, upgradeStep, ...after],
+      injectedLabel: 'تقدّم سريع! أُضيف تحدي إتقان أعلى لهذه الآية',
+    }
+  }
+
+  return { nextQueue: queue }
+}
+
 export function computeLearningProfile(input: {
   progressList: HifzModeProgress[]
   weakAyahs: HifzWeakAyahStat[]
   events: HifzTelemetryEvent[]
+  /** Strictly locks the adaptive plan to the CURRENTLY selected surah and ayah range */
+  activeScope?: ActiveSurahScope
   fallbackSurah?: { surahNumber: number; surahName: string; totalAyahs: number }
 }): HifzLearningProfile {
-  const { progressList, weakAyahs, events, fallbackSurah } = input
+  const { progressList, weakAyahs, events, activeScope, fallbackSurah } = input
 
   const totalSessions = progressList.reduce((s, r) => s + r.sessionsCompleted, 0)
   const totalAttempts = events.length || progressList.reduce((s, r) => s + r.totalAttempts, 0)
@@ -270,7 +530,17 @@ export function computeLearningProfile(input: {
     weakness = sortedWeakness[0][0]
   }
 
-  const topWeakAyahs = weakAyahs
+  // Strictly filter top weak ayahs to the ACTIVE SURAH when provided (never leak old surahs into current session!)
+  const scopedWeakAyahs = activeScope
+    ? weakAyahs.filter(
+        (w) =>
+          w.surahNumber === activeScope.surahNumber &&
+          w.ayahNumber >= activeScope.fromAyah &&
+          w.ayahNumber <= activeScope.toAyah
+      )
+    : weakAyahs
+
+  const topWeakAyahs = scopedWeakAyahs
     .filter((w) => w.weaknessScore >= 20 || w.mistakes > 0 || w.hintsUsed > 0)
     .sort((a, b) => b.weaknessScore - a.weaknessScore || b.mistakes - a.mistakes)
     .slice(0, 5)
@@ -278,41 +548,42 @@ export function computeLearningProfile(input: {
   const rec = chooseRecommendedMode(weakness, style, progressList)
   const tip = buildPersonalizedTip(style, weakness)
 
-  // Build focused adaptive drill plan around the weakest ayah(s)
+  // Build diverse multi-mode adaptive plan ALWAYS locked to the currently selected surah & range
   let adaptivePlan: AdaptiveSessionPlan | null = null
-  if (topWeakAyahs.length > 0) {
-    const anchor = topWeakAyahs[0]
-    const sameSurahWeak = topWeakAyahs
-      .filter((w) => w.surahNumber === anchor.surahNumber)
-      .map((w) => w.ayahNumber)
-      .sort((a, b) => a - b)
+  const targetScope: ActiveSurahScope | null = activeScope
+    ? activeScope
+    : fallbackSurah
+      ? {
+          surahNumber: fallbackSurah.surahNumber,
+          surahName: fallbackSurah.surahName,
+          fromAyah: 1,
+          toAyah: Math.min(fallbackSurah.totalAyahs, 5),
+          totalAyahs: fallbackSurah.totalAyahs,
+        }
+      : null
 
-    const minNum = sameSurahWeak[0]
-    const maxNum = sameSurahWeak[sameSurahWeak.length - 1]
-    // Keep session focused & short (at most 5 consecutive ayahs around the weakest spot)
-    const fromAyah = Math.max(1, minNum)
-    const toAyah = Math.min(fromAyah + 4, Math.max(maxNum, fromAyah + 2))
-
+  if (targetScope) {
+    const initialSteps = buildAdaptiveSessionQueue({
+      scope: targetScope,
+      weakAyahs: scopedWeakAyahs,
+      style,
+      weakness,
+    })
+    const weakNums = topWeakAyahs.map((w) => w.ayahNumber).sort((a, b) => a - b)
     adaptivePlan = {
-      surahNumber: anchor.surahNumber,
-      surahName: anchor.surahName,
-      fromAyah,
-      toAyah,
-      mode: rec.mode,
+      surahNumber: targetScope.surahNumber,
+      surahName: targetScope.surahName,
+      fromAyah: targetScope.fromAyah,
+      toAyah: targetScope.toAyah,
+      mode: initialSteps[0]?.mode ?? rec.mode,
       secondaryMode: rec.secondary,
-      reason: rec.reason,
-      weakAyahNumbers: sameSurahWeak,
-    }
-  } else if (fallbackSurah) {
-    adaptivePlan = {
-      surahNumber: fallbackSurah.surahNumber,
-      surahName: fallbackSurah.surahName,
-      fromAyah: 1,
-      toAyah: Math.min(fallbackSurah.totalAyahs, 5),
-      mode: rec.mode,
-      secondaryMode: rec.secondary,
-      reason: rec.reason,
-      weakAyahNumbers: [],
+      reason:
+        weakNums.length > 0
+          ? `تركّز على الآيات الأضعف في ${targetScope.surahName} وتتنقّل بذكاء بين الأوضاع الخمسة.`
+          : `جلسة متنوّعة بين الأوضاع الخمسة لاكتشاف وتثبيت ${targetScope.surahName} وبناء ملفك الذكي.`,
+      weakAyahNumbers: weakNums,
+      initialSteps,
+      isMultiMode: true,
     }
   }
 

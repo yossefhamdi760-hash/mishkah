@@ -14,21 +14,12 @@ import type {
   AdaptiveSessionPlan,
   HifzLearningProfile,
   HifzLearningStyle,
-  HifzModeId,
 } from '../../types'
 
 interface HifzSmartProfileCardProps {
   profile: HifzLearningProfile
   onStartAdaptive: (plan: AdaptiveSessionPlan) => void
   onJumpWeakAyah: (surahNumber: number, ayahNumber: number) => void
-}
-
-const MODE_LABELS: Record<HifzModeId, string> = {
-  complete: 'أكمل الآية',
-  arrange: 'رتّب الآية',
-  missing: 'الكلمة المفقودة',
-  blur: 'المصحف المموّه الذكي',
-  audio: 'التكرار والربط الصوتي',
 }
 
 function styleVisualMeta(style: HifzLearningStyle): {
@@ -74,14 +65,14 @@ export const HifzSmartProfileCard: React.FC<HifzSmartProfileCardProps> = ({
   onStartAdaptive,
   onJumpWeakAyah,
 }) => {
-  // Compact warm-up state before the user finishes 2 sessions
+  // Compact warm-up state before the user finishes 2 sessions — still offers a diverse calibration session!
   if (!profile.ready) {
     const done = Math.min(2, profile.totalSessions)
     const pct = Math.max(12, Math.min(100, Math.round((done / 2) * 100)))
     return (
       <section
-        className="surface-glass rounded-[22px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        style={{ border: '1px solid var(--border-subtle)' }}
+        className="surface-glass rounded-[22px] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
+        style={{ border: '1px solid var(--border-strong)' }}
       >
         <div className="flex items-center gap-3 min-w-0">
           <span
@@ -94,30 +85,45 @@ export const HifzSmartProfileCard: React.FC<HifzSmartProfileCardProps> = ({
           >
             <Brain className="w-4.5 h-4.5" />
           </span>
-          <div className="min-w-0 space-y-0.5">
-            <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
-              بصمتك في الحفظ · جارٍ التحليل المحلي
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
+                بصمتك في الحفظ · تحليل محلي
+              </span>
+              <span className="text-[10.5px] font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+                ({toArabicDigits(done)}/{toArabicDigits(2)})
+              </span>
             </div>
             <p className="text-[11px] truncate sm:whitespace-normal" style={{ color: 'var(--text-muted)' }}>
-              أكمل {profile.sessionsNeeded === 1 ? 'جلسة واحدة إضافية' : `${toArabicDigits(profile.sessionsNeeded)} جلسات`} لاكتشاف أسلوبك الأقوى (بصري/سمعي/تفاعلي) ونقطة ضعفك الدقيقة أوفلاين.
+              ابدأ جلسة متنوّعة بين الأوضاع الخمسة على السورة المختارة لاكتشاف أسلوبك وبناء ملفك أوفلاين.
             </p>
+            <div className="h-1.5 max-w-[200px] rounded-full overflow-hidden" style={{ backgroundColor: 'var(--track-subtle)' }}>
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${pct}%`,
+                  background: 'linear-gradient(90deg, var(--accent-primary), var(--accent-secondary))',
+                }}
+              />
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 sm:min-w-[140px]">
-          <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--track-subtle)' }}>
-            <div
-              className="h-full rounded-full transition-all duration-500"
-              style={{
-                width: `${pct}%`,
-                background: 'linear-gradient(90deg, var(--accent-primary), var(--accent-secondary))',
-              }}
-            />
-          </div>
-          <span className="text-[11px] font-bold tabular-nums shrink-0" style={{ color: 'var(--accent-primary)' }}>
-            {toArabicDigits(done)}/{toArabicDigits(2)}
-          </span>
-        </div>
+        {profile.adaptivePlan && (
+          <button
+            type="button"
+            onClick={() => onStartAdaptive(profile.adaptivePlan!)}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-all hover:brightness-110 active:scale-95"
+            style={{
+              background: 'linear-gradient(135deg, #F5D76E 0%, #D4AF37 60%, #B88B1F 100%)',
+              color: '#171104',
+              boxShadow: '0 8px 20px -10px rgba(212, 175, 55, 0.72)',
+            }}
+          >
+            <Zap className="w-4 h-4 fill-current" />
+            <span>جلسة ذكية مخصصة لك</span>
+          </button>
+        )}
       </section>
     )
   }
@@ -238,12 +244,12 @@ export const HifzSmartProfileCard: React.FC<HifzSmartProfileCardProps> = ({
           </p>
           {profile.adaptivePlan && (
             <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-              الجلسة المقترحة: <strong style={{ color: 'var(--accent-primary)' }}>{MODE_LABELS[profile.adaptivePlan.mode]}</strong>
-              {profile.adaptivePlan.secondaryMode && (
-                <span> ثم <strong>{MODE_LABELS[profile.adaptivePlan.secondaryMode]}</strong></span>
-              )}
+              الجلسة المخصصة الآن: <strong style={{ color: 'var(--accent-primary)' }}>مزيج ذكي من الأوضاع الخمسة</strong>
               {' · '}
               {profile.adaptivePlan.surahName} ({toArabicDigits(profile.adaptivePlan.fromAyah)}–{toArabicDigits(profile.adaptivePlan.toAyah)})
+              {profile.adaptivePlan.weakAyahNumbers.length > 0 && (
+                <span> · تركيز على {toArabicDigits(profile.adaptivePlan.weakAyahNumbers.length)} آيات أضعف</span>
+              )}
             </div>
           )}
         </div>
