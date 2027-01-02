@@ -819,16 +819,18 @@ export async function logHifzAttempt(params: {
   await tx.objectStore('hifzTelemetry').put(event)
   await tx.objectStore('hifzWeakAyahs').put(updatedWeak)
 
-  // Keep telemetry store compact (rolling window of latest 300 events)
-  const allKeysCount = await tx.objectStore('hifzTelemetry').count()
-  if (allKeysCount > MAX_TELEMETRY_EVENTS) {
-    const excess = allKeysCount - MAX_TELEMETRY_EVENTS
-    let cursor = await tx.objectStore('hifzTelemetry').index('by-timestamp').openCursor()
-    let deleted = 0
-    while (cursor && deleted < excess) {
-      await cursor.delete()
-      deleted += 1
-      cursor = await cursor.continue()
+  // Periodically prune telemetry store (rolling window of latest 300 events) to avoid scanning on every tap
+  if (Math.random() < 0.1) {
+    const allKeysCount = await tx.objectStore('hifzTelemetry').count()
+    if (allKeysCount > MAX_TELEMETRY_EVENTS) {
+      const excess = allKeysCount - MAX_TELEMETRY_EVENTS
+      let cursor = await tx.objectStore('hifzTelemetry').index('by-timestamp').openCursor()
+      let deleted = 0
+      while (cursor && deleted < excess) {
+        await cursor.delete()
+        deleted += 1
+        cursor = await cursor.continue()
+      }
     }
   }
   await tx.done

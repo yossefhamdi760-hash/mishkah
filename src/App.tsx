@@ -91,18 +91,35 @@ interface ActiveReaderState {
   pulseBlockId?: string | null
 }
 
+const WELCOME_DISMISSED_KEY = 'mishkah_welcome_dismissed_v1'
+const ACTIVE_SECTION_KEY = 'mishkah_active_section_v1'
+const VALID_SECTIONS: AppSection[] = [
+  'home', 'quran', 'prayer', 'adhkar', 'wird', 'verify', 'isnad', 'majlis', 'library', 'studio', 'assistant',
+]
+
 export function App() {
   const [loading, setLoading] = useState(true)
   const [welcomeOpen, setWelcomeOpen] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search)
-      const target = params.get('section')
-      return !target
+      if (params.get('section')) return false
+      return sessionStorage.getItem(WELCOME_DISMISSED_KEY) !== '1'
     } catch {
       return true
     }
   })
-  const [activeSection, setActiveSection] = useState<AppSection>('home')
+  const [activeSection, setActiveSection] = useState<AppSection>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const fromUrl = params.get('section') as AppSection | null
+      if (fromUrl && VALID_SECTIONS.includes(fromUrl)) return fromUrl
+      const saved = sessionStorage.getItem(ACTIVE_SECTION_KEY) as AppSection | null
+      if (saved && VALID_SECTIONS.includes(saved)) return saved
+    } catch {
+      // ignore
+    }
+    return 'home'
+  })
   const [librarySubTab, setLibrarySubTab] = useState<LibrarySubTab>('shelf')
   const [books, setBooks] = useState<Book[]>([])
   const [highlights, setHighlights] = useState<Highlight[]>([])
@@ -128,7 +145,24 @@ export function App() {
   const [pendingIsnadId, setPendingIsnadId] = useState<string | null>(null)
   const [pendingVerifyQuery, setPendingVerifyQuery] = useState<string | null>(null)
 
-  // Global Ctrl+K / Cmd+K shortcut, PWA ?section= deep link & notification scheduler
+  const dismissWelcome = useCallback(() => {
+    try {
+      sessionStorage.setItem(WELCOME_DISMISSED_KEY, '1')
+    } catch {
+      // ignore
+    }
+    setWelcomeOpen(false)
+  }, [])
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(ACTIVE_SECTION_KEY, activeSection)
+    } catch {
+      // ignore
+    }
+  }, [activeSection])
+
+  // Global Ctrl+K / Cmd+K shortcut & SW notification click messages
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -138,24 +172,11 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
 
-    // Handle PWA shortcut deep links like /?section=quran
-    const validSections: AppSection[] = [
-      'home', 'quran', 'prayer', 'adhkar', 'wird', 'verify', 'isnad', 'majlis', 'library', 'studio', 'assistant',
-    ]
-    try {
-      const params = new URLSearchParams(window.location.search)
-      const target = params.get('section') as AppSection | null
-      if (target && validSections.includes(target)) {
-        setActiveSection(target)
-      }
-    } catch {
-      // ignore
-    }
-
     // Listen to Service Worker notification click messages
     const onSwMessage = (event: MessageEvent) => {
       const data = event.data as { type?: string; section?: AppSection } | null
-      if (data?.type === 'MISHKAH_NAVIGATE' && data.section && validSections.includes(data.section)) {
+      if (data?.type === 'MISHKAH_NAVIGATE' && data.section && VALID_SECTIONS.includes(data.section)) {
+        dismissWelcome()
         setActiveSection(data.section)
         window.scrollTo({ top: 0, behavior: 'smooth' })
       }
@@ -171,7 +192,7 @@ export function App() {
       navigator.serviceWorker?.removeEventListener?.('message', onSwMessage)
       window.clearInterval(notifTimer)
     }
-  }, [])
+  }, [dismissWelcome])
 
   const hijriBadge = useMemo(() => {
     const h = getHijriParts(new Date())
@@ -865,7 +886,7 @@ export function App() {
       {/* Smartwatch-Style Full-Screen Welcome Overlay */}
       {welcomeOpen && (
         <SmartWelcomeScreen
-          onDismiss={() => setWelcomeOpen(false)}
+          onDismiss={dismissWelcome}
         />
       )}
     </div>

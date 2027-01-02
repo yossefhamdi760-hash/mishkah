@@ -216,6 +216,11 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   const [progressMap, setProgressMap] = useState<Record<string, HifzModeProgress>>({})
   const [profile, setProfile] = useState<HifzLearningProfile | null>(null)
   const [activeSecondaryMode, setActiveSecondaryMode] = useState<HifzModeId | null>(null)
+  const profileDirtyRef = useRef(false)
+  const activeModeRef = useRef<HifzModeId | null>(activeMode)
+  useEffect(() => {
+    activeModeRef.current = activeMode
+  }, [activeMode])
 
   // Sync if parent explicitly passes a DIFFERENT surah (e.g., from Today's Review list)
   useEffect(() => {
@@ -262,6 +267,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
 
   // Load saved per-mode mastery stats AND full local Learning Profile from IndexedDB
   const refreshModeProgress = useCallback(async () => {
+    profileDirtyRef.current = false
     const [list, profileData] = await Promise.all([
       getHifzModeProgressForSurah(activeSurah.surahNumber),
       getHifzLearningProfileData(),
@@ -283,7 +289,14 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
 
   useEffect(() => {
     void refreshModeProgress()
-    const onUpdated = () => void refreshModeProgress()
+    const onUpdated = () => {
+      if (activeModeRef.current) {
+        // Defer full profile recompute while inside an active quiz/loop to avoid mid-session lag
+        profileDirtyRef.current = true
+        return
+      }
+      void refreshModeProgress()
+    }
     window.addEventListener('mishkah:hifz-updated', onUpdated)
     window.addEventListener('mishkah:hifz-profile-updated', onUpdated)
     return () => {
@@ -291,6 +304,13 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
       window.removeEventListener('mishkah:hifz-profile-updated', onUpdated)
     }
   }, [refreshModeProgress])
+
+  // Flush deferred profile refresh cleanly when returning to the Hub screen
+  useEffect(() => {
+    if (!activeMode && profileDirtyRef.current) {
+      void refreshModeProgress()
+    }
+  }, [activeMode, refreshModeProgress])
 
   const handleAttemptLogged = useCallback(
     (attempt: HifzAttemptPayload) => {

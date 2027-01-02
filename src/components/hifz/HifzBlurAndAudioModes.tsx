@@ -69,6 +69,8 @@ function isWordBlurred(
   return wordIndex > 0 && (wordIndex % 2 === 1 || h < 12)
 }
 
+const MAX_BLUR_AYAHS_PER_VIEW = 15
+
 export const SmartBlurSession: React.FC<SmartBlurSessionProps> = ({
   surah,
   fromAyah,
@@ -80,12 +82,25 @@ export const SmartBlurSession: React.FC<SmartBlurSessionProps> = ({
 }) => {
   const [maskMode, setMaskMode] = useState<HifzMaskMode>('25')
   const [peekAll, setPeekAll] = useState(false)
+  const [pageIdx, setPageIdx] = useState(0)
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({})
   const timersRef = useRef<Map<string, number>>(new Map())
 
   const rangeAyahs = useMemo(
     () => getRangeAyahs(surah, fromAyah, toAyah),
     [surah, fromAyah, toAyah]
+  )
+
+  // Paginate large ranges (e.g. full Al-Baqarah) so mobile GPUs never render thousands of blur layers at once
+  const totalBlurPages = Math.max(1, Math.ceil(rangeAyahs.length / MAX_BLUR_AYAHS_PER_VIEW))
+  const safePageIdx = Math.min(pageIdx, totalBlurPages - 1)
+  const visibleAyahs = useMemo(
+    () =>
+      rangeAyahs.slice(
+        safePageIdx * MAX_BLUR_AYAHS_PER_VIEW,
+        (safePageIdx + 1) * MAX_BLUR_AYAHS_PER_VIEW
+      ),
+    [rangeAyahs, safePageIdx]
   )
 
   useEffect(() => {
@@ -197,11 +212,43 @@ export const SmartBlurSession: React.FC<SmartBlurSessionProps> = ({
           boxShadow: '0 22px 48px -24px rgba(0,0,0,0.45)',
         }}
       >
-        {shouldShowStaticBasmalaHeader(surah.surahNumber) && fromAyah === 1 && (
+        {shouldShowStaticBasmalaHeader(surah.surahNumber) && fromAyah === 1 && safePageIdx === 0 && (
           <div className="text-center pb-2">
             <p className="font-quran text-2xl sm:text-3xl" style={{ color: mushafTheme.accent }}>
               {BASMALA_UTHMANI}
             </p>
+          </div>
+        )}
+
+        {totalBlurPages > 1 && (
+          <div className="flex items-center justify-between gap-2 pb-2 border-b text-[11px] font-bold" style={{ borderColor: mushafTheme.border, color: mushafTheme.accent }}>
+            <button
+              type="button"
+              disabled={safePageIdx <= 0}
+              onClick={() => {
+                setPageIdx((p) => Math.max(0, p - 1))
+                setRevealedKeys({})
+              }}
+              className="px-3 py-1 rounded-lg cursor-pointer disabled:opacity-30"
+              style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--text-primary)' }}
+            >
+              الجزء السابق
+            </button>
+            <span className="tabular-nums">
+              صفحة {toArabicDigits(safePageIdx + 1)} / {toArabicDigits(totalBlurPages)}
+            </span>
+            <button
+              type="button"
+              disabled={safePageIdx >= totalBlurPages - 1}
+              onClick={() => {
+                setPageIdx((p) => Math.min(totalBlurPages - 1, p + 1))
+                setRevealedKeys({})
+              }}
+              className="px-3 py-1 rounded-lg cursor-pointer disabled:opacity-30"
+              style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--text-primary)' }}
+            >
+              الجزء التالي
+            </button>
           </div>
         )}
 
@@ -214,7 +261,7 @@ export const SmartBlurSession: React.FC<SmartBlurSessionProps> = ({
             color: mushafTheme.ink,
           }}
         >
-          {rangeAyahs.map((item) => (
+          {visibleAyahs.map((item) => (
             <span key={item.ayah.number}>
               {item.words.map((word, wIdx) => {
                 const key = `${surah.surahNumber}-${item.ayah.numberInSurah}-${wIdx}`

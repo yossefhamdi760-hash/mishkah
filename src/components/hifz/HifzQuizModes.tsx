@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   CheckCircle2,
@@ -81,9 +81,9 @@ export const CompleteAyahSession: React.FC<CommonQuizProps> = ({
   const [shakeId, setShakeId] = useState<string | null>(null)
   const questionStartRef = useRef(0)
 
-  if (questionStartRef.current === 0) {
+  useEffect(() => {
     questionStartRef.current = Date.now()
-  }
+  }, [idx, roundSeed])
 
   const current = questions[idx]
 
@@ -289,9 +289,9 @@ export const ArrangeAyahSession: React.FC<CommonQuizProps> = ({
   const [solved, setSolved] = useState(false)
   const questionStartRef = useRef(0)
 
-  if (questionStartRef.current === 0) {
+  useEffect(() => {
     questionStartRef.current = Date.now()
-  }
+  }, [idx, roundSeed])
 
   const current = questions[idx]
 
@@ -572,9 +572,9 @@ export const MissingWordSession: React.FC<CommonQuizProps> = ({
   const [shakeId, setShakeId] = useState<string | null>(null)
   const questionStartRef = useRef(0)
 
-  if (questionStartRef.current === 0) {
+  useEffect(() => {
     questionStartRef.current = Date.now()
-  }
+  }, [idx, roundSeed])
 
   const current = questions[idx]
 
