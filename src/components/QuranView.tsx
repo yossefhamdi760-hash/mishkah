@@ -1953,8 +1953,6 @@ export const QuranView: React.FC<QuranViewProps> = ({
           ) : readingLayout === 'hifz' ? (
             <QuranHifzMode
               surah={activeSurah}
-              allSurahs={surahs}
-              onSwitchSurah={(num) => void openSurah(num, undefined, { from: 1, to: num === 1 ? 7 : 5 })}
               initialFromAyah={hifzRange?.from}
               initialToAyah={hifzRange?.to}
               baseFontSize={fontSize}
@@ -1962,6 +1960,16 @@ export const QuranView: React.FC<QuranViewProps> = ({
               mushafTheme={activeMushafTheme}
               onNotify={onNotify}
               onDownloaded={(num) => setCachedSet((prev) => new Set(prev).add(num))}
+              onSurahLoaded={(data, fromCache) => {
+                setActiveSurah(data)
+                setLoadedFromCache(fromCache)
+                setCachedSet((prev) => new Set(prev).add(data.surahNumber))
+                setHifzRange({
+                  from: 1,
+                  to: data.ayahs.length <= 10 ? data.ayahs.length : Math.min(data.ayahs.length, 5),
+                })
+                setActiveBookPageIdx(0)
+              }}
               onExitHifz={() => changeReadingLayout('book')}
             />
           ) : readingLayout === 'book' && currentBookPage ? (

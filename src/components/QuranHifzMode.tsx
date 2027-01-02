@@ -1,31 +1,39 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   Award,
   Brain,
+  Check,
   CheckCircle2,
+  ChevronDown,
   EyeOff,
   HelpCircle,
   ListChecks,
+  Loader2,
   Puzzle,
   Repeat1,
   RotateCcw,
+  Search,
   Sparkles,
   Star,
   Trophy,
+  X,
 } from 'lucide-react'
+import { SURAH_INDEX, type CompactSurahMeta } from '../data/surahIndex'
 import {
+  getCachedSurahNumbers,
   getHifzModeProgressForSurah,
   recordHifzModeSession,
   recordHifzReview,
+  setSettingValue,
 } from '../db/database'
-import { toArabicDigits } from '../services/quranApi'
+import { fetchSurahUthmani, toArabicDigits } from '../services/quranApi'
+import { normalizeArabicCompare } from '../utils/hifzEngine'
 import type {
   CachedSurah,
   HifzModeId,
   HifzModeProgress,
   HifzRating,
-  SurahSummary,
 } from '../types'
 import { DownloadSurahButton } from './DownloadSurahButton'
 import { useQuranAudio } from './QuranAudioPlayer'
@@ -41,10 +49,10 @@ import {
   type SessionResult,
 } from './hifz/HifzQuizModes'
 
+const LAST_SURAH_KEY = 'quran-last-surah'
+
 interface QuranHifzModeProps {
   surah: CachedSurah
-  allSurahs?: SurahSummary[]
-  onSwitchSurah?: (surahNumber: number) => void
   initialFromAyah?: number
   initialToAyah?: number
   baseFontSize: number
@@ -52,6 +60,7 @@ interface QuranHifzModeProps {
   mushafTheme: MushafThemeStyle
   onNotify: (message: string, tone?: 'success' | 'info' | 'error') => void
   onDownloaded?: (surahNumber: number) => void
+  onSurahLoaded?: (data: CachedSurah, fromCache: boolean) => void
   onExitHifz: () => void
 }
 
@@ -141,10 +150,13 @@ function encouragementForAccuracy(acc: number): { title: string; subtitle: strin
   }
 }
 
+function defaultRangeEnd(totalAyahs: number, start = 1): number {
+  if (totalAyahs <= 10) return totalAyahs
+  return Math.min(totalAyahs, start + 4)
+}
+
 export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
-  surah,
-  allSurahs = [],
-  onSwitchSurah,
+  surah: initialSurah,
   initialFromAyah,
   initialToAyah,
   baseFontSize,
@@ -152,19 +164,36 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   mushafTheme,
   onNotify,
   onDownloaded,
+  onSurahLoaded,
   onExitHifz,
 }) => {
   const { reciter, stopHifzLoop } = useQuranAudio()
-  const maxAyah = surah.ayahs.length
+
+  // Local active surah state so switching surahs NEVER unmounts Hifz mode!
+  const [activeSurah, setActiveSurah] = useState<CachedSurah>(initialSurah)
+  const [loadingSurahSwitch, setLoadingSurahSwitch] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerQuery, setPickerQuery] = useState('')
+  const [cachedSet, setCachedSet] = useState<Set<number>>(new Set())
+  const fetchSeqRef = useRef(0)
+  const pickerInputRef = useRef<HTMLInputElement>(null)
+
+  const maxAyah = activeSurah.ayahs.length
 
   const [fromAyah, setFromAyah] = useState(() =>
-    initialFromAyah && initialFromAyah >= 1 && initialFromAyah <= maxAyah ? initialFromAyah : 1
+    initialFromAyah && initialFromAyah >= 1 && initialFromAyah <= initialSurah.ayahs.length
+      ? initialFromAyah
+      : 1
   )
   const [toAyah, setToAyah] = useState(() => {
     const start =
-      initialFromAyah && initialFromAyah >= 1 && initialFromAyah <= maxAyah ? initialFromAyah : 1
-    if (initialToAyah && initialToAyah >= start && initialToAyah <= maxAyah) return initialToAyah
-    return Math.min(maxAyah, maxAyah <= 10 ? maxAyah : start + 4)
+      initialFromAyah && initialFromAyah >= 1 && initialFromAyah <= initialSurah.ayahs.length
+        ? initialFromAyah
+        : 1
+    if (initialToAyah && initialToAyah >= start && initialToAyah <= initialSurah.ayahs.length) {
+      return initialToAyah
+    }
+    return defaultRangeEnd(initialSurah.ayahs.length, start)
   })
 
   const [activeMode, setActiveMode] = useState<HifzModeId | null>(null)
@@ -179,31 +208,56 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   const [savingRating, setSavingRating] = useState(false)
   const [progressMap, setProgressMap] = useState<Record<string, HifzModeProgress>>({})
 
-  // Sync range when surah changes
+  // Sync if parent explicitly passes a DIFFERENT surah (e.g., from Today's Review list)
   useEffect(() => {
+    if (initialSurah.surahNumber === activeSurah.surahNumber) return
+    setActiveSurah(initialSurah)
     const start =
-      initialFromAyah && initialFromAyah >= 1 && initialFromAyah <= surah.ayahs.length
+      initialFromAyah && initialFromAyah >= 1 && initialFromAyah <= initialSurah.ayahs.length
         ? initialFromAyah
         : 1
     const end =
-      initialToAyah && initialToAyah >= start && initialToAyah <= surah.ayahs.length
+      initialToAyah && initialToAyah >= start && initialToAyah <= initialSurah.ayahs.length
         ? initialToAyah
-        : Math.min(surah.ayahs.length, surah.ayahs.length <= 10 ? surah.ayahs.length : start + 4)
+        : defaultRangeEnd(initialSurah.ayahs.length, start)
     setFromAyah(start)
     setToAyah(end)
     setRoundResult(null)
     setRatingSaved(null)
-    setProgress({ done: 0, total: 0, correct: 0 })
+    setProgress({ done: 0, total: Math.max(1, end - start + 1), correct: 0 })
     setRoundSeed(Date.now())
-  }, [surah.surahNumber, surah.ayahs.length, initialFromAyah, initialToAyah])
+  }, [initialSurah, initialFromAyah, initialToAyah, activeSurah.surahNumber])
 
-  // Load saved per-mode mastery stats for this surah from IndexedDB
+  // Load cached surah numbers for offline badge indicators inside the 114-surah picker
+  useEffect(() => {
+    let mounted = true
+    const refresh = () => {
+      void getCachedSurahNumbers().then((nums) => {
+        if (mounted) setCachedSet(new Set(nums))
+      })
+    }
+    refresh()
+    window.addEventListener('mishkah:offline-updated', refresh)
+    return () => {
+      mounted = false
+      window.removeEventListener('mishkah:offline-updated', refresh)
+    }
+  }, [activeSurah.surahNumber])
+
+  // Autofocus search input when opening the 114-surah picker modal
+  useEffect(() => {
+    if (pickerOpen) {
+      window.setTimeout(() => pickerInputRef.current?.focus(), 60)
+    }
+  }, [pickerOpen])
+
+  // Load saved per-mode mastery stats for the active surah from IndexedDB
   const refreshModeProgress = useCallback(async () => {
-    const list = await getHifzModeProgressForSurah(surah.surahNumber)
+    const list = await getHifzModeProgressForSurah(activeSurah.surahNumber)
     const map: Record<string, HifzModeProgress> = {}
     for (const item of list) map[item.mode] = item
     setProgressMap(map)
-  }, [surah.surahNumber])
+  }, [activeSurah.surahNumber])
 
   useEffect(() => {
     void refreshModeProgress()
@@ -212,11 +266,73 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
     return () => window.removeEventListener('mishkah:hifz-updated', onUpdated)
   }, [refreshModeProgress])
 
+  // Dynamically fetch & switch to any of the 114 surahs without unmounting Hifz mode
+  const handleSelectSurah = useCallback(
+    async (meta: CompactSurahMeta) => {
+      setPickerOpen(false)
+      setPickerQuery('')
+      if (meta.number === activeSurah.surahNumber) return
+
+      stopHifzLoop()
+      const seq = ++fetchSeqRef.current
+      setLoadingSurahSwitch(true)
+      try {
+        const { data, fromCache } = await fetchSurahUthmani(meta.number)
+        if (seq !== fetchSeqRef.current) return
+        setActiveSurah(data)
+        setCachedSet((prev) => new Set(prev).add(data.surahNumber))
+        void setSettingValue(LAST_SURAH_KEY, data.surahNumber)
+        onSurahLoaded?.(data, fromCache)
+
+        const newTotal = data.ayahs.length
+        const nextEnd = defaultRangeEnd(newTotal, 1)
+        setFromAyah(1)
+        setToAyah(nextEnd)
+        setRoundResult(null)
+        setRatingSaved(null)
+        setProgress({ done: 0, total: Math.max(1, nextEnd), correct: 0 })
+        setRoundSeed(Date.now() + Math.floor(Math.random() * 10000))
+        onNotify(
+          `تم فتح ${data.meta.name} (${toArabicDigits(newTotal)} آية)${fromCache ? ' · من التخزين المحلي' : ' · حُفظت أوفلاين'}`,
+          'success'
+        )
+      } catch {
+        if (seq !== fetchSeqRef.current) return
+        onNotify(
+          `تعذر تحميل ${meta.name}. تأكد من اتصالك بالإنترنت (السور المفتوحة سابقاً تعمل دون إنترنت).`,
+          'error'
+        )
+      } finally {
+        if (seq === fetchSeqRef.current) {
+          setLoadingSurahSwitch(false)
+        }
+      }
+    },
+    [activeSurah.surahNumber, onNotify, onSurahLoaded, stopHifzLoop]
+  )
+
+  const filteredSurahs = useMemo(() => {
+    const q = pickerQuery.trim()
+    if (!q) return SURAH_INDEX
+    const normQ = normalizeArabicCompare(q)
+    return SURAH_INDEX.filter(
+      (s) =>
+        normalizeArabicCompare(s.name).includes(normQ) ||
+        String(s.number) === q ||
+        toArabicDigits(s.number) === q
+    )
+  }, [pickerQuery])
+
   const handleRangeChange = (nextFrom: number, nextTo: number) => {
+    stopHifzLoop()
     const safeFrom = Math.max(1, Math.min(maxAyah, nextFrom))
     const safeTo = Math.max(safeFrom, Math.min(maxAyah, nextTo))
     setFromAyah(safeFrom)
     setToAyah(safeTo)
+    setRoundResult(null)
+    setRatingSaved(null)
+    setProgress({ done: 0, total: Math.max(1, safeTo - safeFrom + 1), correct: 0 })
+    setRoundSeed(Date.now() + Math.floor(Math.random() * 10000))
   }
 
   const startMode = (mode: HifzModeId) => {
@@ -242,7 +358,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
       setRoundResult(result)
       if (activeMode) {
         void recordHifzModeSession({
-          surahNumber: surah.surahNumber,
+          surahNumber: activeSurah.surahNumber,
           mode: activeMode,
           correct: result.correct,
           total: result.total,
@@ -250,15 +366,15 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
       }
       window.scrollTo({ top: 0, behavior: 'smooth' })
     },
-    [activeMode, surah.surahNumber, stopHifzLoop]
+    [activeMode, activeSurah.surahNumber, stopHifzLoop]
   )
 
   const handleSelfRate = async (rating: HifzRating) => {
     setSavingRating(true)
     try {
       await recordHifzReview({
-        surahNumber: surah.surahNumber,
-        surahName: surah.meta.name,
+        surahNumber: activeSurah.surahNumber,
+        surahName: activeSurah.meta.name,
         fromAyah,
         toAyah,
         rating,
@@ -287,10 +403,10 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   return (
     <div className="space-y-4 max-w-4xl mx-auto animate-fade-in-up">
       {/* =========================================================
-          Hub Header: Surah & Range Picker + Offline Download
+          Always-Visible Top Header: 114-Surah Picker + Range Bar
          ========================================================= */}
       <section
-        className="surface-card rounded-[24px] p-4 sm:p-5 space-y-4"
+        className="surface-card rounded-[24px] p-4 sm:p-5 space-y-3.5"
         style={{ border: '1px solid var(--border-strong)' }}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -303,18 +419,24 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
                 boxShadow: '0 6px 18px -6px rgba(212,175,55,0.65)',
               }}
             >
-              <Brain className="w-5 h-5" />
+              {loadingSurahSwitch ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <Brain className="w-5 h-5" />
+              )}
             </span>
             <div className="min-w-0">
               <h2 className="text-base font-bold truncate" style={{ color: 'var(--text-primary)' }}>
-                وضع الحفظ التفاعلي · {surah.meta.name}
+                وضع الحفظ التفاعلي · {activeSurah.meta.name}
               </h2>
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                {surah.surahNumber === 1
-                  ? 'الفاتحة: البسملة هي الآية الأولى · 5 أوضاع تحفيظ ممتعة'
-                  : surah.surahNumber === 9
-                    ? 'سورة التوبة (بدون بسملة) · 5 أوضاع تحفيظ ممتعة'
-                    : 'البسملة ثابتة خارج التمارين والتكرار · 5 أوضاع تحفيظ ممتعة'}
+                {loadingSurahSwitch
+                  ? 'جارٍ تحميل السورة المختارة وحفظها محلياً...'
+                  : activeSurah.surahNumber === 1
+                    ? 'الفاتحة: البسملة هي الآية الأولى · 5 أوضاع تحفيظ ممتعة'
+                    : activeSurah.surahNumber === 9
+                      ? 'سورة التوبة (بدون بسملة) · 5 أوضاع تحفيظ ممتعة'
+                      : 'البسملة ثابتة خارج التمارين والتكرار · 5 أوضاع تحفيظ ممتعة'}
               </p>
             </div>
           </div>
@@ -336,113 +458,128 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
               </button>
             )}
             <DownloadSurahButton
-              surahNumber={surah.surahNumber}
-              surahName={surah.meta.name}
-              ayahCount={surah.ayahs.length}
+              surahNumber={activeSurah.surahNumber}
+              surahName={activeSurah.meta.name}
+              ayahCount={activeSurah.ayahs.length}
               reciter={reciter}
               compact
-              onDownloaded={onDownloaded}
+              onDownloaded={(num) => {
+                setCachedSet((prev) => new Set(prev).add(num))
+                onDownloaded?.(num)
+              }}
               onNotify={onNotify}
             />
           </div>
         </div>
 
-        {/* Surah + Ayah Range Picker (shown in hub or easily adjusted) */}
-        {!activeMode && (
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-center pt-1">
-            <div className="flex flex-wrap items-center gap-2">
-              {allSurahs.length > 0 && onSwitchSurah && (
-                <select
-                  value={surah.surahNumber}
-                  onChange={(e) => onSwitchSurah(Number(e.target.value))}
-                  aria-label="اختيار السورة للحفظ"
-                  className="px-3 py-2 rounded-xl text-xs font-bold outline-none cursor-pointer min-w-[160px]"
-                  style={{
-                    backgroundColor: 'var(--bg-sunken)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--border-strong)',
-                  }}
+        {/* Always-Visible 114-Surah Selector + Dynamic Ayah Range Bar */}
+        <div
+          className="rounded-2xl p-3 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2.5 items-center"
+          style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Instant Offline Searchable 114-Surah Picker Button */}
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              aria-label="اختيار سورة من 114 سورة"
+              className="inline-flex items-center justify-between gap-2.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all hover:brightness-110 min-w-[190px] sm:min-w-[220px]"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                color: 'var(--text-primary)',
+                border: '1.5px solid var(--border-strong)',
+              }}
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                <span
+                  className="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums shrink-0"
+                  style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
                 >
-                  {allSurahs.map((s) => (
-                    <option
-                      key={s.number}
-                      value={s.number}
-                      style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
-                    >
-                      {toArabicDigits(s.number)}. {s.name} ({toArabicDigits(s.numberOfAyahs)} آية)
-                    </option>
-                  ))}
-                </select>
-              )}
+                  {toArabicDigits(activeSurah.surahNumber)}
+                </span>
+                <span className="font-quran text-lg font-normal truncate leading-none">
+                  {activeSurah.meta.name}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 shrink-0 text-[10.5px]" style={{ color: 'var(--accent-primary)' }}>
+                <span>تغيير</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </span>
+            </button>
 
-              <div
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl"
-                style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}
-              >
-                <label className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                  من آية
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={maxAyah}
-                  value={fromAyah}
-                  onChange={(e) => handleRangeChange(Number(e.target.value) || 1, toAyah)}
-                  className="w-14 px-2 py-1 rounded-lg text-xs font-bold text-center tabular-nums outline-none"
-                  style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}
-                />
-                <label className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                  إلى
-                </label>
-                <input
-                  type="number"
-                  min={fromAyah}
-                  max={maxAyah}
-                  value={toAyah}
-                  onChange={(e) => handleRangeChange(fromAyah, Number(e.target.value) || fromAyah)}
-                  className="w-14 px-2 py-1 rounded-lg text-xs font-bold text-center tabular-nums outline-none"
-                  style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}
-                />
-              </div>
-            </div>
-
-            {/* Quick range chips */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleRangeChange(1, maxAyah)}
-                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer"
-                style={{
-                  backgroundColor: fromAyah === 1 && toAyah === maxAyah ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                  color: fromAyah === 1 && toAyah === maxAyah ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-              >
-                كامل السورة
-              </button>
-              {maxAyah > 5 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleRangeChange(1, Math.min(5, maxAyah))}
-                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer"
-                    style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)' }}
-                  >
-                    أول ٥
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleRangeChange(Math.max(1, maxAyah - 4), maxAyah)}
-                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer"
-                    style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)' }}
-                  >
-                    آخر ٥
-                  </button>
-                </>
-              )}
+            {/* Ayah Range Inputs (bounds auto-sync to selected surah!) */}
+            <div
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl"
+              style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
+            >
+              <label htmlFor="hifz-from-ayah" className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                من آية
+              </label>
+              <input
+                id="hifz-from-ayah"
+                type="number"
+                min={1}
+                max={maxAyah}
+                value={fromAyah}
+                onChange={(e) => handleRangeChange(Number(e.target.value) || 1, toAyah)}
+                className="w-14 px-2 py-1 rounded-lg text-xs font-bold text-center tabular-nums outline-none"
+                style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}
+              />
+              <label htmlFor="hifz-to-ayah" className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                إلى
+              </label>
+              <input
+                id="hifz-to-ayah"
+                type="number"
+                min={fromAyah}
+                max={maxAyah}
+                value={toAyah}
+                onChange={(e) => handleRangeChange(fromAyah, Number(e.target.value) || fromAyah)}
+                className="w-14 px-2 py-1 rounded-lg text-xs font-bold text-center tabular-nums outline-none"
+                style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}
+              />
+              <span className="text-[10px] tabular-nums hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
+                / {toArabicDigits(maxAyah)}
+              </span>
             </div>
           </div>
-        )}
+
+          {/* Quick Range Chips */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleRangeChange(1, maxAyah)}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer"
+              style={{
+                backgroundColor: fromAyah === 1 && toAyah === maxAyah ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
+                color: fromAyah === 1 && toAyah === maxAyah ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              كامل ({toArabicDigits(maxAyah)})
+            </button>
+            {maxAyah > 5 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleRangeChange(1, Math.min(5, maxAyah))}
+                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer"
+                  style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)' }}
+                >
+                  أول ٥
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRangeChange(Math.max(1, maxAyah - 4), maxAyah)}
+                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer"
+                  style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)' }}
+                >
+                  آخر ٥
+                </button>
+              </>
+            )}
+          </div>
+        </div>
 
         {/* Active Session Top Progress Bar */}
         {activeMode && !roundResult && isQuizMode && (
@@ -471,9 +608,162 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
       </section>
 
       {/* =========================================================
-          HUB SCREEN: 5 Interactive Mode Cards
+          Searchable 114-Surah Picker Modal (Instant Local Index)
          ========================================================= */}
-      {!activeMode ? (
+      {pickerOpen && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-4"
+          style={{ backgroundColor: 'var(--overlay-backdrop)' }}
+          onClick={() => setPickerOpen(false)}
+          dir="rtl"
+        >
+          <div
+            className="w-full max-w-2xl surface-card rounded-[26px] p-4 sm:p-5 space-y-4 max-h-[86dvh] flex flex-col animate-scale-in"
+            style={{ border: '1px solid var(--border-strong)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+              <div>
+                <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+                  اختر السورة للتحفيظ ({toArabicDigits(SURAH_INDEX.length)} سورة)
+                </h3>
+                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  ابحث باسم السورة أو رقمها — تُحفظ كل سورة تفتحها تلقائياً للعمل أوفلاين
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(false)}
+                className="p-2 rounded-xl cursor-pointer hover:brightness-110"
+                style={{ backgroundColor: 'var(--bg-elevated-2)', color: 'var(--text-secondary)' }}
+                aria-label="إغلاق نافذة اختيار السور"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="relative">
+              <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-muted)' }} />
+              <input
+                ref={pickerInputRef}
+                type="text"
+                value={pickerQuery}
+                onChange={(e) => setPickerQuery(e.target.value)}
+                placeholder="ابحث مثال: الإخلاص، البقرة، يس، 36، الكهف..."
+                className="w-full pr-10 pl-9 py-2.5 rounded-xl text-sm outline-none"
+                style={{
+                  backgroundColor: 'var(--bg-sunken)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-strong)',
+                }}
+              />
+              {pickerQuery && (
+                <button
+                  type="button"
+                  onClick={() => setPickerQuery('')}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                  style={{ color: 'var(--text-muted)' }}
+                  aria-label="مسح البحث"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Quick popular surahs strip */}
+            {!pickerQuery && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[1, 18, 36, 55, 67, 108, 112, 113, 114].map((num) => {
+                  const s = SURAH_INDEX.find((x) => x.number === num)
+                  if (!s) return null
+                  const active = activeSurah.surahNumber === num
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => void handleSelectSurah(s)}
+                      className="px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-all hover:brightness-110"
+                      style={{
+                        backgroundColor: active ? 'var(--accent-primary)' : 'var(--accent-primary-soft)',
+                        color: active ? 'var(--accent-primary-ink)' : 'var(--accent-primary)',
+                      }}
+                    >
+                      {s.name.replace('سورة ', '')}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pl-1 min-h-0">
+              {filteredSurahs.length === 0 ? (
+                <div className="col-span-full py-10 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+                  لا توجد سورة مطابقة لـ «{pickerQuery}»
+                </div>
+              ) : (
+                filteredSurahs.map((s) => {
+                  const isActive = s.number === activeSurah.surahNumber
+                  const isCached = cachedSet.has(s.number)
+                  return (
+                    <button
+                      key={s.number}
+                      type="button"
+                      onClick={() => void handleSelectSurah(s)}
+                      className="rounded-2xl p-3 flex items-center justify-between gap-2.5 text-right cursor-pointer transition-all hover:brightness-110"
+                      style={{
+                        backgroundColor: isActive ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
+                        border: isActive ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold tabular-nums shrink-0"
+                          style={{
+                            backgroundColor: isActive ? 'var(--accent-primary)' : 'var(--bg-elevated)',
+                            color: isActive ? 'var(--accent-primary-ink)' : 'var(--accent-primary)',
+                          }}
+                        >
+                          {toArabicDigits(s.number)}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-quran text-lg font-normal truncate leading-tight" style={{ color: 'var(--text-primary)' }}>
+                            {s.name}
+                          </div>
+                          <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                            {s.revelation} · {toArabicDigits(s.ayahs)} آية
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isCached && (
+                          <span
+                            title="محفوظة محلياً للعمل دون إنترنت"
+                            className="w-2 h-2 rounded-full bg-[#3BA385]"
+                          />
+                        )}
+                        {isActive && <Check className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />}
+                      </div>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================
+          Inline Loading Overlay while Switching Surah
+         ========================================================= */}
+      {loadingSurahSwitch ? (
+        <div className="surface-card rounded-[26px] p-14 flex flex-col items-center justify-center gap-3">
+          <Loader2 className="w-8 h-8 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+          <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+            جارٍ تجهيز آيات السورة المختارة وتحديث التمارين...
+          </span>
+        </div>
+      ) : !activeMode ? (
+        /* HUB SCREEN: 5 Interactive Mode Cards */
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {MODE_CARDS.map((card) => {
             const Icon = card.icon
@@ -537,9 +827,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
           })}
         </section>
       ) : roundResult ? (
-        /* =========================================================
-           Celebration & Accuracy Summary Card (End of Round)
-           ========================================================= */
+        /* Celebration & Accuracy Summary Card (End of Round) */
         <section
           className="surface-card rounded-[28px] p-6 sm:p-9 text-center space-y-6 animate-scale-in"
           style={{
@@ -591,7 +879,6 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
             </div>
           </div>
 
-          {/* Local Spaced Repetition Self-Rating */}
           <div className="space-y-3 pt-2 border-t max-w-lg mx-auto" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="text-xs font-bold flex items-center justify-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
               <Award className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
@@ -658,8 +945,8 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
         </section>
       ) : activeMode === 'complete' ? (
         <CompleteAyahSession
-          key={`complete-${surah.surahNumber}-${fromAyah}-${toAyah}-${roundSeed}`}
-          surah={surah}
+          key={`complete-${activeSurah.surahNumber}-${fromAyah}-${toAyah}-${roundSeed}`}
+          surah={activeSurah}
           fromAyah={fromAyah}
           toAyah={toAyah}
           roundSeed={roundSeed}
@@ -670,8 +957,8 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
         />
       ) : activeMode === 'arrange' ? (
         <ArrangeAyahSession
-          key={`arrange-${surah.surahNumber}-${fromAyah}-${toAyah}-${roundSeed}`}
-          surah={surah}
+          key={`arrange-${activeSurah.surahNumber}-${fromAyah}-${toAyah}-${roundSeed}`}
+          surah={activeSurah}
           fromAyah={fromAyah}
           toAyah={toAyah}
           roundSeed={roundSeed}
@@ -682,8 +969,8 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
         />
       ) : activeMode === 'missing' ? (
         <MissingWordSession
-          key={`missing-${surah.surahNumber}-${fromAyah}-${toAyah}-${roundSeed}`}
-          surah={surah}
+          key={`missing-${activeSurah.surahNumber}-${fromAyah}-${toAyah}-${roundSeed}`}
+          surah={activeSurah}
           fromAyah={fromAyah}
           toAyah={toAyah}
           roundSeed={roundSeed}
@@ -694,8 +981,8 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
         />
       ) : activeMode === 'blur' ? (
         <SmartBlurSession
-          key={`blur-${surah.surahNumber}-${fromAyah}-${toAyah}`}
-          surah={surah}
+          key={`blur-${activeSurah.surahNumber}-${fromAyah}-${toAyah}-${roundSeed}`}
+          surah={activeSurah}
           fromAyah={fromAyah}
           toAyah={toAyah}
           baseFontSize={baseFontSize}
@@ -705,14 +992,17 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
         />
       ) : (
         <AudioLoopSession
-          key={`audio-${surah.surahNumber}-${fromAyah}-${toAyah}`}
-          surah={surah}
+          key={`audio-${activeSurah.surahNumber}-${fromAyah}-${toAyah}-${roundSeed}`}
+          surah={activeSurah}
           fromAyah={fromAyah}
           toAyah={toAyah}
           baseFontSize={baseFontSize}
           lineHeight={lineHeight}
           mushafTheme={mushafTheme}
-          onDownloaded={onDownloaded}
+          onDownloaded={(num) => {
+            setCachedSet((prev) => new Set(prev).add(num))
+            onDownloaded?.(num)
+          }}
           onNotify={onNotify}
           onComplete={handleRoundComplete}
         />
