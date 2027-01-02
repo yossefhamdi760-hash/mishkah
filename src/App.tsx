@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { Bookmark, Bot, Library, Loader2, Search, Upload } from 'lucide-react'
+import { Bookmark, Bot, HardDrive, Library, Loader2, Search, Upload } from 'lucide-react'
 import { TopNavbar } from './components/TopNavbar'
 import { BrandLogo } from './components/BrandLogo'
 import { ConfirmDialog } from './components/ConfirmDialog'
@@ -7,6 +7,8 @@ import { GlobalSearchModal } from './components/GlobalSearchModal'
 import { LunarHomeView } from './components/LunarHomeView'
 import { MobileBottomNav } from './components/MobileBottomNav'
 import { NotificationToggleButton } from './components/NotificationToggleButton'
+import { OfflineIndicator } from './components/OfflineIndicator'
+import { OfflineSettingsModal } from './components/OfflineSettingsModal'
 import { PwaInstallButton } from './components/PwaInstallButton'
 import { QuranAudioProvider, QuranMiniAudioPlayer } from './components/QuranAudioPlayer'
 import { NumeralProvider } from './utils/numerals'
@@ -119,6 +121,7 @@ export function App() {
 
   // Global Smart Search (Ctrl + K) & Deep-link navigation states
   const [searchOpen, setSearchOpen] = useState(false)
+  const [offlineSettingsOpen, setOfflineSettingsOpen] = useState(false)
   const [pendingSurahTarget, setPendingSurahTarget] = useState<{ surah: number; ayah?: number } | null>(null)
   const [pendingAdhkarCat, setPendingAdhkarCat] = useState<AdhkarCategoryId | 'tasbeeh' | null>(null)
   const [pendingIsnadId, setPendingIsnadId] = useState<string | null>(null)
@@ -448,6 +451,7 @@ export function App() {
               hijriBadge={hijriBadge}
               onOpenAiDrawer={() => setAiDrawerOpen(true)}
               onOpenSearch={() => setSearchOpen(true)}
+              onOpenOfflineSettings={() => setOfflineSettingsOpen(true)}
               onNotify={notify}
             />
 
@@ -503,6 +507,20 @@ export function App() {
                       {(settings.numeralSystem ?? 'arabic') === 'arabic' ? '١٢٣' : '123'}
                     </button>
                     <NotificationToggleButton compact onNotify={notify} />
+                    <button
+                      type="button"
+                      onClick={() => setOfflineSettingsOpen(true)}
+                      aria-label="إعدادات الأوفلاين ومساحة الكاش"
+                      title="إعدادات الأوفلاين ومساحة الكاش"
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-full cursor-pointer shrink-0"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        color: 'var(--text-secondary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <HardDrive className="w-4 h-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => setSearchOpen(true)}
@@ -770,6 +788,16 @@ export function App() {
           />
         </Suspense>
       )}
+
+      {/* Offline-Only Status Indicator */}
+      <OfflineIndicator />
+
+      {/* Offline Storage Settings Modal */}
+      <OfflineSettingsModal
+        open={offlineSettingsOpen}
+        onClose={() => setOfflineSettingsOpen(false)}
+        onNotify={notify}
+      />
 
       {/* Global Smart Search Modal (Ctrl + K) */}
       <GlobalSearchModal

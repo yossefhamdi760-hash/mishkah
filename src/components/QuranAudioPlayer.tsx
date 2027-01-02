@@ -18,9 +18,23 @@ import {
   RECITERS,
   toArabicDigits,
 } from '../services/quranApi'
-import type { CachedSurah, ReciterId } from '../types'
+import { getCachedAudioBlobUrl } from '../services/offlineCache'
+import type { CachedSurah, HifzLoopConfig, ReciterId } from '../types'
 
 const RECITER_KEY = 'quran-reciter'
+const PLAYBACK_RATE_KEY = 'quran-playback-rate'
+
+export type PlaybackRate = 0.75 | 1 | 1.25 | 1.5
+export const PLAYBACK_RATES: PlaybackRate[] = [0.75, 1, 1.25, 1.5]
+
+export interface HifzLoopStatus {
+  active: boolean
+  config: HifzLoopConfig | null
+  phase: 'idle' | 'ayah' | 'link' | 'completed'
+  ayahRepeatDone: number
+  linkRoundDone: number
+  completedNonce: number
+}
 
 // Batch preloading configuration: preload 5 ayahs ahead, refill when fewer than 3 remain
 const PRELOAD_BATCH_SIZE = 5
@@ -107,12 +121,18 @@ interface QuranAudioContextValue {
   repeatCount: 1 | 3 | 5 | 10
   repeatDone: number
   audioProgress: number
+  playbackRate: PlaybackRate
+  hifzLoop: HifzLoopStatus
   playAyahAtIndex: (
     surahData: CachedSurah,
     index: number,
     reciterId?: ReciterId,
-    resetRepeat?: boolean
+    resetRepeat?: boolean,
+    preserveHifzLoop?: boolean
   ) => void
+  startHifzLoop: (surahData: CachedSurah, config: HifzLoopConfig) => void
+  stopHifzLoop: () => void
+  setPlaybackRate: (rate: PlaybackRate) => void
   togglePlayPause: () => void
   stopAndClose: () => void
   playPrevAyah: () => void
@@ -149,7 +169,7 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
   const isSwappingRef = useRef(false)
 
   const playAyahAtIndexRef = useRef<
-    ((surahData: CachedSurah, index: number, reciterId?: ReciterId, resetRepeat?: boolean) => void) | null
+    ((surahData: CachedSurah, index: number, reciterId?: ReciterId, resetRepeat?: boolean, preserveHifzLoop?: boolean) => void) | null
   >(null)
 
   const requestIdRef = useRef(0)
@@ -157,6 +177,7 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
   const shouldResumeWithNewReciterRef = useRef(false)
 
   const [reciter, setReciter] = useState<ReciterId>('ar.alafasy')
+  const [playbackRate, setPlaybackRateState] = useState<PlaybackRate>(1)
   const [playingSurah, setPlayingSurah] = useState<CachedSurah | null>(null)
   const [playingAyahIndex, setPlayingAyahIndex] = useState<number | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -165,6 +186,15 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
   const [repeatCount, setRepeatCount] = useState<1 | 3 | 5 | 10>(1)
   const [repeatDone, setRepeatDone] = useState(0)
   const [audioProgress, setAudioProgress] = useState(0)
+  const [hifzLoop, setHifzLoop] = useState<HifzLoopStatus>({
+    active: false,
+    config: null,
+    phase: 'idle',
+    ayahRepeatDone: 0,
+    linkRoundDone: 0,
+    completedNonce: 0,
+  })
+  const hifzLoopRef = useRef<HifzLoopStatus>(hifzLoop)
 
   // Refs for latest values inside native audio event listeners & async callbacks
   const stateRef = useRef({
@@ -173,6 +203,7 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
     continuousMode,
     repeatCount,
     reciter,
+    playbackRate,
   })
   useEffect(() => {
     stateRef.current = {
@@ -181,16 +212,33 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
       continuousMode,
       repeatCount,
       reciter,
+      playbackRate,
     }
-  }, [playingSurah, playingAyahIndex, continuousMode, repeatCount, reciter])
+  }, [playingSurah, playingAyahIndex, continuousMode, repeatCount, reciter, playbackRate])
 
-  // Load saved reciter once
+  useEffect(() => {
+    hifzLoopRef.current = hifzLoop
+  }, [hifzLoop])
+
+  // Load saved reciter and playback speed once
   useEffect(() => {
     let active = true
-    void getSettingValue<ReciterId>(RECITER_KEY, 'ar.alafasy').then((saved) => {
-      if (active && saved) {
-        setReciter(saved)
-        stateRef.current.reciter = saved
+    void Promise.all([
+      getSettingValue<ReciterId>(RECITER_KEY, 'ar.alafasy'),
+      getSettingValue<PlaybackRate>(PLAYBACK_RATE_KEY, 1),
+    ]).then(([savedReciter, savedRate]) => {
+      if (!active) return
+      if (savedReciter) {
+        setReciter(savedReciter)
+        stateRef.current.reciter = savedReciter
+      }
+      if (savedRate && PLAYBACK_RATES.includes(savedRate)) {
+        setPlaybackRateState(savedRate)
+        stateRef.current.playbackRate = savedRate
+        if (audioRef.current) {
+          audioRef.current.defaultPlaybackRate = savedRate
+          audioRef.current.playbackRate = savedRate
+        }
       }
     })
     return () => {
@@ -208,8 +256,21 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
   const ensureAudioElement = useCallback(() => {
     if (!audioRef.current) {
       audioRef.current = createAudioElement()
+      const rate = stateRef.current.playbackRate || 1
+      audioRef.current.defaultPlaybackRate = rate
+      audioRef.current.playbackRate = rate
     }
     return audioRef.current
+  }, [])
+
+  const setPlaybackRate = useCallback((rate: PlaybackRate) => {
+    setPlaybackRateState(rate)
+    stateRef.current.playbackRate = rate
+    void setSettingValue(PLAYBACK_RATE_KEY, rate)
+    if (audioRef.current) {
+      audioRef.current.defaultPlaybackRate = rate
+      audioRef.current.playbackRate = rate
+    }
   }, [])
 
   // Revoke a single cached Blob URL and cancel its fetch if still running
@@ -299,6 +360,26 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
           entry.controller = controller
 
           try {
+            // Check persistent Cache Storage first (for explicitly downloaded surahs)
+            const offlineBlobUrl = await getCachedAudioBlobUrl(entry.corsUrl)
+            if (offlineBlobUrl) {
+              if (
+                controller.signal.aborted ||
+                entry.epoch !== cacheEpochRef.current ||
+                blobCacheRef.current.get(entry.key) !== entry
+              ) {
+                URL.revokeObjectURL(offlineBlobUrl)
+                entry.controller = null
+                entry.reject(new DOMException('Preload aborted', 'AbortError'))
+                continue
+              }
+              entry.blobUrl = offlineBlobUrl
+              entry.status = 'ready'
+              entry.controller = null
+              entry.resolve(offlineBlobUrl)
+              continue
+            }
+
             const res = await fetch(entry.corsUrl, {
               signal: controller.signal,
               mode: 'cors',
@@ -569,7 +650,112 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
           reciter: curReciter,
         } = stateRef.current
 
-        // Keep the current ayah's Blob alive until all configured repeats complete
+        // Hifz Smart Loop & Link Mode (وضع التسميع والتكرار الذكي)
+        const loop = hifzLoopRef.current
+        if (
+          loop.active &&
+          loop.config &&
+          curSurah &&
+          curIdx !== null &&
+          curSurah.surahNumber === loop.config.surahNumber
+        ) {
+          const fromIdx = Math.max(
+            0,
+            curSurah.ayahs.findIndex((a) => a.numberInSurah === loop.config!.fromAyah)
+          )
+          const rawToIdx = curSurah.ayahs.findIndex((a) => a.numberInSurah === loop.config!.toAyah)
+          const toIdx = rawToIdx >= fromIdx ? rawToIdx : fromIdx
+
+          if (loop.phase === 'ayah') {
+            if (loop.ayahRepeatDone + 1 < loop.config.ayahRepeats) {
+              const nextLoop: HifzLoopStatus = {
+                ...loop,
+                ayahRepeatDone: loop.ayahRepeatDone + 1,
+              }
+              hifzLoopRef.current = nextLoop
+              setHifzLoop(nextLoop)
+              const reqId = ++requestIdRef.current
+              audio.currentTime = 0
+              audio.defaultPlaybackRate = stateRef.current.playbackRate
+              audio.playbackRate = stateRef.current.playbackRate
+              audio.play().catch((err: unknown) => {
+                if (requestIdRef.current !== reqId || isAbortError(err)) return
+                setIsPlaying(false)
+              })
+              return
+            }
+            // Move to next ayah or transition into Link Phase
+            if (curIdx < toIdx) {
+              const nextLoop: HifzLoopStatus = { ...loop, ayahRepeatDone: 0 }
+              hifzLoopRef.current = nextLoop
+              setHifzLoop(nextLoop)
+              playAyahAtIndexRef.current?.(curSurah, curIdx + 1, curReciter, true, true)
+              return
+            }
+            if (loop.config.linkSegment && fromIdx < toIdx) {
+              const nextLoop: HifzLoopStatus = {
+                ...loop,
+                phase: 'link',
+                ayahRepeatDone: 0,
+                linkRoundDone: 0,
+              }
+              hifzLoopRef.current = nextLoop
+              setHifzLoop(nextLoop)
+              playAyahAtIndexRef.current?.(curSurah, fromIdx, curReciter, true, true)
+              return
+            }
+            // Finished full Hifz loop!
+            const doneLoop: HifzLoopStatus = {
+              ...loop,
+              active: false,
+              phase: 'completed',
+              ayahRepeatDone: 0,
+              completedNonce: loop.completedNonce + 1,
+            }
+            hifzLoopRef.current = doneLoop
+            setHifzLoop(doneLoop)
+            releaseActiveMedia()
+            setIsLoading(false)
+            setIsPlaying(false)
+            setAudioProgress(100)
+            return
+          }
+
+          if (loop.phase === 'link') {
+            if (curIdx < toIdx) {
+              playAyahAtIndexRef.current?.(curSurah, curIdx + 1, curReciter, true, true)
+              return
+            }
+            if (loop.linkRoundDone + 1 < loop.config.linkRepeats) {
+              const nextLoop: HifzLoopStatus = {
+                ...loop,
+                linkRoundDone: loop.linkRoundDone + 1,
+              }
+              hifzLoopRef.current = nextLoop
+              setHifzLoop(nextLoop)
+              playAyahAtIndexRef.current?.(curSurah, fromIdx, curReciter, true, true)
+              return
+            }
+            // Completed link rounds!
+            const doneLoop: HifzLoopStatus = {
+              ...loop,
+              active: false,
+              phase: 'completed',
+              ayahRepeatDone: 0,
+              linkRoundDone: 0,
+              completedNonce: loop.completedNonce + 1,
+            }
+            hifzLoopRef.current = doneLoop
+            setHifzLoop(doneLoop)
+            releaseActiveMedia()
+            setIsLoading(false)
+            setIsPlaying(false)
+            setAudioProgress(100)
+            return
+          }
+        }
+
+        // Standard repeat: keep the current ayah's Blob alive until all configured repeats complete
         if (curSurah && curIdx !== null && curRepeat > 1) {
           const nextCount = repeatDoneRef.current + 1
           if (nextCount < curRepeat) {
@@ -633,10 +819,24 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
       surahData: CachedSurah,
       index: number,
       reciterId?: ReciterId,
-      resetRepeat = true
+      resetRepeat = true,
+      preserveHifzLoop = false
     ) => {
       const ayah = surahData.ayahs[index]
       if (!ayah) return
+
+      if (!preserveHifzLoop && hifzLoopRef.current.active) {
+        const cleared: HifzLoopStatus = {
+          active: false,
+          config: null,
+          phase: 'idle',
+          ayahRepeatDone: 0,
+          linkRoundDone: 0,
+          completedNonce: hifzLoopRef.current.completedNonce,
+        }
+        hifzLoopRef.current = cleared
+        setHifzLoop(cleared)
+      }
 
       const targetReciter = reciterId ?? stateRef.current.reciter
       const prevSurah = stateRef.current.playingSurah
@@ -701,6 +901,8 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
         isSwappingRef.current = true
         try {
           audio.src = src
+          audio.defaultPlaybackRate = stateRef.current.playbackRate
+          audio.playbackRate = stateRef.current.playbackRate
         } finally {
           isSwappingRef.current = false
         }
@@ -820,17 +1022,71 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
         return
       }
 
-      // Cold start or previously failed preload entry: stream directly & preload N+1..N+5 in background
+      // Cold start or previously failed preload entry: check persistent offline cache first!
       if (cachedEntry) {
         revokeAndRemoveEntry(desiredKey)
       }
-      startSource(
-        corsUrl,
-        false,
-        null,
-        [corsUrl, islamicUrl],
-        isSequentialNext ? prevActiveBlobKey : null
-      )
+      setIsPlaying(false)
+      setIsLoading(true)
+      void getCachedAudioBlobUrl(corsUrl)
+        .then((offlineBlobUrl) => {
+          if (requestIdRef.current !== reqId) {
+            if (offlineBlobUrl) URL.revokeObjectURL(offlineBlobUrl)
+            return
+          }
+          if (offlineBlobUrl) {
+            // Register inside blobCacheRef so cleanup revokes it automatically on stop/next
+            let resolveFn!: (v: string) => void
+            let rejectFn!: (e: unknown) => void
+            const p = new Promise<string>((res, rej) => {
+              resolveFn = res
+              rejectFn = rej
+            })
+            resolveFn(offlineBlobUrl)
+            void rejectFn
+            blobCacheRef.current.set(desiredKey, {
+              key: desiredKey,
+              surahNumber: surahData.surahNumber,
+              ayahIndex: index,
+              globalAyahNumber: ayah.number,
+              ayahNumberInSurah: ayah.numberInSurah,
+              reciter: targetReciter,
+              corsUrl,
+              status: 'ready',
+              blobUrl: offlineBlobUrl,
+              controller: null,
+              promise: p,
+              resolve: resolveFn,
+              reject: rejectFn,
+              epoch: cacheEpochRef.current,
+            })
+            startSource(
+              offlineBlobUrl,
+              true,
+              desiredKey,
+              [corsUrl, islamicUrl],
+              isSequentialNext ? prevActiveBlobKey : null
+            )
+            return
+          }
+          startSource(
+            corsUrl,
+            false,
+            null,
+            [corsUrl, islamicUrl],
+            isSequentialNext ? prevActiveBlobKey : null
+          )
+        })
+        .catch(() => {
+          if (requestIdRef.current !== reqId) return
+          startSource(
+            corsUrl,
+            false,
+            null,
+            [corsUrl, islamicUrl],
+            isSequentialNext ? prevActiveBlobKey : null
+          )
+        })
     },
     [
       attachActiveListeners,
@@ -897,10 +1153,61 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
     }
   }, [ensureAudioElement, ensurePreloadAhead, isLoading, isPlaying, onNotify, playAyahAtIndex])
 
+  const stopHifzLoop = useCallback(() => {
+    const cleared: HifzLoopStatus = {
+      active: false,
+      config: null,
+      phase: 'idle',
+      ayahRepeatDone: 0,
+      linkRoundDone: 0,
+      completedNonce: hifzLoopRef.current.completedNonce,
+    }
+    hifzLoopRef.current = cleared
+    setHifzLoop(cleared)
+    requestIdRef.current += 1
+    detachActiveListeners()
+    releaseActiveMedia()
+    clearBlobCache(null)
+    setIsPlaying(false)
+    setIsLoading(false)
+    setAudioProgress(0)
+  }, [clearBlobCache, detachActiveListeners, releaseActiveMedia])
+
+  const startHifzLoop = useCallback(
+    (surahData: CachedSurah, config: HifzLoopConfig) => {
+      const fromIdx = Math.max(
+        0,
+        surahData.ayahs.findIndex((a) => a.numberInSurah === config.fromAyah)
+      )
+      const nextLoop: HifzLoopStatus = {
+        active: true,
+        config,
+        phase: 'ayah',
+        ayahRepeatDone: 0,
+        linkRoundDone: 0,
+        completedNonce: hifzLoopRef.current.completedNonce,
+      }
+      hifzLoopRef.current = nextLoop
+      setHifzLoop(nextLoop)
+      playAyahAtIndex(surahData, fromIdx, stateRef.current.reciter, true, true)
+    },
+    [playAyahAtIndex]
+  )
+
   const stopAndClose = useCallback(() => {
     requestIdRef.current += 1
     shouldResumeWithNewReciterRef.current = false
     repeatDoneRef.current = 0
+    const cleared: HifzLoopStatus = {
+      active: false,
+      config: null,
+      phase: 'idle',
+      ayahRepeatDone: 0,
+      linkRoundDone: 0,
+      completedNonce: hifzLoopRef.current.completedNonce,
+    }
+    hifzLoopRef.current = cleared
+    setHifzLoop(cleared)
 
     detachActiveListeners()
     releaseActiveMedia()
@@ -1026,7 +1333,12 @@ export const QuranAudioProvider: React.FC<QuranAudioProviderProps> = ({
         repeatCount,
         repeatDone,
         audioProgress,
+        playbackRate,
+        hifzLoop,
         playAyahAtIndex,
+        startHifzLoop,
+        stopHifzLoop,
+        setPlaybackRate,
         togglePlayPause,
         stopAndClose,
         playPrevAyah,

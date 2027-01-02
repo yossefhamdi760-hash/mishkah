@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Compass,
   Flame,
+  HardDrive,
   Heart,
   Library,
   MoonStar,
@@ -31,6 +32,7 @@ interface TopNavbarProps {
   hijriBadge: string
   onOpenAiDrawer: () => void
   onOpenSearch: () => void
+  onOpenOfflineSettings: () => void
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void
 }
 
@@ -71,6 +73,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   hijriBadge,
   onOpenAiDrawer,
   onOpenSearch,
+  onOpenOfflineSettings,
   onNotify,
 }) => {
   const { numerals, toggleNumerals } = useNumerals()
@@ -366,6 +369,21 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             </button>
 
             <NotificationToggleButton compact onNotify={onNotify} />
+
+            <button
+              type="button"
+              onClick={onOpenOfflineSettings}
+              title="إعدادات الأوفلاين ومساحة الكاش"
+              aria-label="إعدادات الأوفلاين ومساحة الكاش"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full cursor-pointer transition-all hover:brightness-110 active:scale-95 shrink-0"
+              style={{
+                backgroundColor: isCosmicMode ? 'rgba(255,255,255,0.06)' : 'var(--bg-elevated)',
+                color: isCosmicMode ? '#CBD5E1' : 'var(--text-secondary)',
+                border: isCosmicMode ? '1px solid rgba(255,255,255,0.1)' : '1px solid var(--border-subtle)',
+              }}
+            >
+              <HardDrive className="w-4 h-4" />
+            </button>
 
             <ThemeSwitcher compact theme={theme} onChange={onChangeTheme} />
 

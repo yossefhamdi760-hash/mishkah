@@ -4,8 +4,11 @@ import type {
   Book,
   BookContent,
   CachedSurah,
+  HifzRating,
+  HifzReviewItem,
   Highlight,
   KhatmahPlan,
+  OfflineSurahMeta,
   QuranBookmark,
   ReaderSettings,
   WorshipDayLog,
@@ -54,6 +57,18 @@ interface MishkahDB extends DBSchema {
     key: string
     value: CachedHadithBook
   }
+  hifzReviews: {
+    key: string
+    value: HifzReviewItem
+    indexes: {
+      'by-next-review': number
+      'by-surah': number
+    }
+  }
+  offlineSurahAudio: {
+    key: string
+    value: OfflineSurahMeta
+  }
 }
 
 export interface RealHadithEntry {
@@ -75,7 +90,7 @@ export interface CachedHadithBook {
 }
 
 const DB_NAME = 'mishkah-db'
-const DB_VERSION = 4
+const DB_VERSION = 5
 const SETTINGS_KEY = 'reader-settings'
 const SEEDED_KEY = 'initial-seed-v1'
 const KHATMAH_KEY = 'quran-khatmah-plan'
@@ -129,6 +144,14 @@ function getDb(): Promise<IDBPDatabase<MishkahDB>> {
         }
         if (!db.objectStoreNames.contains('hadithBooks')) {
           db.createObjectStore('hadithBooks', { keyPath: 'bookId' })
+        }
+        if (!db.objectStoreNames.contains('hifzReviews')) {
+          const hr = db.createObjectStore('hifzReviews', { keyPath: 'id' })
+          hr.createIndex('by-next-review', 'nextReviewAt')
+          hr.createIndex('by-surah', 'surahNumber')
+        }
+        if (!db.objectStoreNames.contains('offlineSurahAudio')) {
+          db.createObjectStore('offlineSurahAudio', { keyPath: 'key' })
         }
       },
     })
@@ -525,4 +548,183 @@ export async function getCachedHadithBookIds(): Promise<string[]> {
 export async function clearCachedHadithBook(bookId: string): Promise<void> {
   const db = await getDb()
   await db.delete('hadithBooks', bookId)
+}
+
+/* =========================================================
+   Hifz Spaced Repetition (المراجعة المتباعدة المحلية)
+   ========================================================= */
+
+export function makeHifzReviewId(surahNumber: number, fromAyah: number, toAyah: number): string {
+  return `${surahNumber}:${fromAyah}-${toAyah}`
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export function computeNextSpacedReview(
+  existing: HifzReviewItem | undefined,
+  params: {
+    surahNumber: number
+    surahName: string
+    fromAyah: number
+    toAyah: number
+    rating: HifzRating
+  }
+): HifzReviewItem {
+  const now = Date.now()
+  const prevEase = existing?.easeFactor ?? 2.5
+  const prevInterval = existing?.intervalDays ?? 0
+  const prevReps = existing?.reps ?? 0
+  const prevSessions = existing?.totalSessions ?? 0
+
+  let easeFactor = prevEase
+  let intervalDays = 1
+  let reps = prevReps
+  let nextReviewAt = now
+
+  if (params.rating === 'hard') {
+    reps = 0
+    intervalDays = 0.5 // Due again soon (12 hours) & prioritized immediately in Today's Review
+    easeFactor = Math.max(1.3, Number((prevEase - 0.2).toFixed(2)))
+    nextReviewAt = now + 2 * 60 * 60 * 1000 // Show again in 2 hours / stays in today's weak list
+  } else if (params.rating === 'review') {
+    reps = Math.max(1, prevReps)
+    intervalDays = prevInterval < 1 ? 1 : Math.min(7, Math.max(1, Math.round(prevInterval * 1.25)))
+    easeFactor = Math.max(1.4, Number((prevEase - 0.08).toFixed(2)))
+    nextReviewAt = now + intervalDays * DAY_MS
+  } else {
+    // mastered
+    reps = prevReps + 1
+    if (reps === 1) intervalDays = 3
+    else if (reps === 2) intervalDays = 7
+    else intervalDays = Math.min(60, Math.round(Math.max(3, prevInterval) * prevEase))
+    easeFactor = Math.min(3.0, Number((prevEase + 0.1).toFixed(2)))
+    nextReviewAt = now + intervalDays * DAY_MS
+  }
+
+  return {
+    id: makeHifzReviewId(params.surahNumber, params.fromAyah, params.toAyah),
+    surahNumber: params.surahNumber,
+    surahName: params.surahName,
+    fromAyah: params.fromAyah,
+    toAyah: params.toAyah,
+    rating: params.rating,
+    easeFactor,
+    intervalDays,
+    reps,
+    totalSessions: prevSessions + 1,
+    nextReviewAt,
+    lastReviewedAt: now,
+    updatedAt: now,
+  }
+}
+
+export async function getAllHifzReviews(): Promise<HifzReviewItem[]> {
+  const db = await getDb()
+  const all = await db.getAll('hifzReviews')
+  const ratingRank: Record<HifzRating, number> = { hard: 0, review: 1, mastered: 2 }
+  return all.sort((a, b) => {
+    const rankDiff = ratingRank[a.rating] - ratingRank[b.rating]
+    if (a.nextReviewAt !== b.nextReviewAt) return a.nextReviewAt - b.nextReviewAt
+    if (rankDiff !== 0) return rankDiff
+    return b.lastReviewedAt - a.lastReviewedAt
+  })
+}
+
+export async function getHifzReviewById(id: string): Promise<HifzReviewItem | undefined> {
+  const db = await getDb()
+  return db.get('hifzReviews', id)
+}
+
+export async function recordHifzReview(params: {
+  surahNumber: number
+  surahName: string
+  fromAyah: number
+  toAyah: number
+  rating: HifzRating
+}): Promise<HifzReviewItem> {
+  const db = await getDb()
+  const id = makeHifzReviewId(params.surahNumber, params.fromAyah, params.toAyah)
+  const existing = await db.get('hifzReviews', id)
+  const next = computeNextSpacedReview(existing, params)
+  await db.put('hifzReviews', next)
+  window.dispatchEvent(new CustomEvent('mishkah:hifz-updated', { detail: next }))
+  return next
+}
+
+export async function deleteHifzReview(id: string): Promise<void> {
+  const db = await getDb()
+  await db.delete('hifzReviews', id)
+  window.dispatchEvent(new CustomEvent('mishkah:hifz-updated'))
+}
+
+/* =========================================================
+   Offline Cache Metadata & Selective Cleanup Helpers
+   ========================================================= */
+
+export async function getAllOfflineSurahAudioMeta(): Promise<OfflineSurahMeta[]> {
+  const db = await getDb()
+  const list = await db.getAll('offlineSurahAudio')
+  return list.sort((a, b) => b.downloadedAt - a.downloadedAt)
+}
+
+export async function getOfflineSurahAudioMeta(key: string): Promise<OfflineSurahMeta | undefined> {
+  const db = await getDb()
+  return db.get('offlineSurahAudio', key)
+}
+
+export async function putOfflineSurahAudioMeta(meta: OfflineSurahMeta): Promise<void> {
+  const db = await getDb()
+  await db.put('offlineSurahAudio', meta)
+}
+
+export async function deleteOfflineSurahAudioMeta(key: string): Promise<void> {
+  const db = await getDb()
+  await db.delete('offlineSurahAudio', key)
+}
+
+export async function getIndexedDbCacheStats(): Promise<{
+  surahsCount: number
+  tafsirsCount: number
+  hadithBooksCount: number
+  textBytesApprox: number
+  hadithBytesApprox: number
+}> {
+  const db = await getDb()
+  const [surahs, tafsirs, hadithBooks] = await Promise.all([
+    db.getAll('quranSurahs'),
+    db.getAll('quranTafsirs'),
+    db.getAll('hadithBooks'),
+  ])
+
+  const estimateBytes = (val: unknown) => {
+    try {
+      return new Blob([JSON.stringify(val)]).size
+    } catch {
+      return 0
+    }
+  }
+
+  return {
+    surahsCount: surahs.length,
+    tafsirsCount: tafsirs.length,
+    hadithBooksCount: hadithBooks.length,
+    textBytesApprox: estimateBytes(surahs) + estimateBytes(tafsirs),
+    hadithBytesApprox: estimateBytes(hadithBooks),
+  }
+}
+
+/**
+ * Clears ONLY disposable cached data (Quran text/tafsir cache, hadith book cache, offline audio meta)
+ * while strictly preserving all user-created data (books, highlights, bookmarks, worship logs, Hifz reviews, settings).
+ */
+export async function clearDisposableIndexedDbCaches(): Promise<void> {
+  const db = await getDb()
+  const tx = db.transaction(['quranSurahs', 'quranTafsirs', 'hadithBooks', 'offlineSurahAudio'], 'readwrite')
+  await Promise.all([
+    tx.objectStore('quranSurahs').clear(),
+    tx.objectStore('quranTafsirs').clear(),
+    tx.objectStore('hadithBooks').clear(),
+    tx.objectStore('offlineSurahAudio').clear(),
+    tx.done,
+  ])
 }

@@ -394,3 +394,51 @@ export interface KhatmahPlan {
   totalPagesCompleted: number
   updatedAt: number
 }
+
+/* =========================================================
+   Advanced Quran Memorization (وضع الحفظ) Types
+   ========================================================= */
+
+export type HifzMaskMode = 'none' | '25' | '50' | 'first-word' | 'all'
+
+export type HifzLevelMode = 'simple' | 'advanced'
+
+export type HifzRating = 'mastered' | 'review' | 'hard'
+
+export interface HifzReviewItem {
+  /** Deterministic key `${surahNumber}:${fromAyah}-${toAyah}` */
+  id: string
+  surahNumber: number
+  surahName: string
+  fromAyah: number
+  toAyah: number
+  rating: HifzRating
+  /** SM-2 inspired local spaced repetition fields */
+  easeFactor: number
+  intervalDays: number
+  reps: number
+  totalSessions: number
+  nextReviewAt: number
+  lastReviewedAt: number
+  updatedAt: number
+}
+
+export interface HifzLoopConfig {
+  surahNumber: number
+  fromAyah: number
+  toAyah: number
+  ayahRepeats: 1 | 3 | 5 | 7
+  linkSegment: boolean
+  linkRepeats: 1 | 2 | 3
+}
+
+export interface OfflineSurahMeta {
+  /** `${surahNumber}:${reciter}` */
+  key: string
+  surahNumber: number
+  surahName: string
+  reciter: ReciterId
+  ayahCount: number
+  totalBytes: number
+  downloadedAt: number
+}

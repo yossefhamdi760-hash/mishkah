@@ -7,6 +7,7 @@ import {
   BookOpen,
   BookOpenText,
   Bot,
+  Brain,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -21,6 +22,7 @@ import {
   PenLine,
   Play,
   Plus,
+  RotateCcw,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -31,7 +33,9 @@ import {
   X,
 } from 'lucide-react'
 import {
+  deleteHifzReview,
   deleteQuranBookmark,
+  getAllHifzReviews,
   getAllQuranBookmarks,
   getCachedSurahNumbers,
   getKhatmahPlan,
@@ -43,6 +47,8 @@ import {
   saveQuranBookmark,
   setSettingValue,
 } from '../db/database'
+import { DownloadSurahButton } from './DownloadSurahButton'
+import { QuranHifzMode } from './QuranHifzMode'
 import {
   fetchAllSurahs,
   fetchSurahTafsirMuyassar,
@@ -56,6 +62,7 @@ import { useQuranAudio } from './QuranAudioPlayer'
 import type {
   AiLaunchPayload,
   CachedSurah,
+  HifzReviewItem,
   Highlight,
   KhatmahPlan,
   QuranAyah,
@@ -108,7 +115,7 @@ function loadLastStop(): LastStopMarker | null {
   }
 }
 
-function loadInitialLayout(): 'book' | 'mushaf' | 'list' {
+function loadInitialLayout(): 'book' | 'mushaf' | 'list' | 'hifz' {
   try {
     const saved = localStorage.getItem(READING_LAYOUT_KEY)
     if (saved === 'book' || saved === 'mushaf' || saved === 'list') return saved
@@ -263,7 +270,9 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [loadedFromCache, setLoadedFromCache] = useState(false)
   const [selectedAyah, setSelectedAyah] = useState<QuranAyah | null>(null)
   const [highlightAyahNum, setHighlightAyahNum] = useState<number | null>(null)
-  const [readingLayout, setReadingLayout] = useState<'book' | 'mushaf' | 'list'>(loadInitialLayout)
+  const [readingLayout, setReadingLayout] = useState<'book' | 'mushaf' | 'list' | 'hifz'>(loadInitialLayout)
+  const [hifzRange, setHifzRange] = useState<{ from: number; to: number } | null>(null)
+  const [hifzReviews, setHifzReviews] = useState<HifzReviewItem[]>([])
   const [activeBookPageIdx, setActiveBookPageIdx] = useState(0)
   const [pageTurnDir, setPageTurnDir] = useState<'next' | 'prev'>('next')
   const [immersiveMode, setImmersiveMode] = useState(false)
@@ -274,12 +283,18 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const [mushafPrefs, setMushafPrefs] = useState<MushafCustomPrefs>(loadMushafPrefs)
 
-  const changeReadingLayout = useCallback((next: 'book' | 'mushaf' | 'list') => {
+  const changeReadingLayout = useCallback((next: 'book' | 'mushaf' | 'list' | 'hifz') => {
     setReadingLayout(next)
-    try {
-      localStorage.setItem(READING_LAYOUT_KEY, next)
-    } catch {
-      // ignore
+    if (next === 'hifz') {
+      setSelectedAyah(null)
+      setCustomizeOpen(false)
+    } else {
+      setHifzRange(null)
+      try {
+        localStorage.setItem(READING_LAYOUT_KEY, next)
+      } catch {
+        // ignore
+      }
     }
   }, [])
 
@@ -354,7 +369,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [reflectionNote, setReflectionNote] = useState('')
   const [savingReflection, setSavingReflection] = useState(false)
 
-  // Initial load: surah list + cached indicators + bookmarks + preferences + khatmah plan
+  // Initial load: surah list + cached indicators + bookmarks + preferences + khatmah plan + hifz reviews
   useEffect(() => {
     let active = true
     Promise.all([
@@ -363,14 +378,16 @@ export const QuranView: React.FC<QuranViewProps> = ({
       getAllQuranBookmarks(),
       getSettingValue<number>(FONT_SIZE_KEY, 28),
       getKhatmahPlan(),
+      getAllHifzReviews(),
     ])
-      .then(([list, cachedNums, bms, savedSize, plan]) => {
+      .then(([list, cachedNums, bms, savedSize, plan, reviews]) => {
         if (!active) return
         setSurahs(list)
         setCachedSet(new Set(cachedNums))
         setBookmarks(bms)
         setFontSize(savedSize)
         setKhatmahPlan(plan)
+        setHifzReviews(reviews)
         if (plan) setKhatmahDaysInput(plan.targetDays)
       })
       .catch(() => {
@@ -380,8 +397,23 @@ export const QuranView: React.FC<QuranViewProps> = ({
         if (active) setLoadingIndex(false)
       })
 
+    const refreshHifz = () => {
+      void getAllHifzReviews().then((list) => {
+        if (active) setHifzReviews(list)
+      })
+    }
+    const refreshCached = () => {
+      void getCachedSurahNumbers().then((nums) => {
+        if (active) setCachedSet(new Set(nums))
+      })
+    }
+    window.addEventListener('mishkah:hifz-updated', refreshHifz)
+    window.addEventListener('mishkah:offline-updated', refreshCached)
+
     return () => {
       active = false
+      window.removeEventListener('mishkah:hifz-updated', refreshHifz)
+      window.removeEventListener('mishkah:offline-updated', refreshCached)
     }
   }, [])
 
@@ -410,7 +442,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
   }, [searchQuery, searchMode])
 
   const openSurah = useCallback(
-    async (surahNumber: number, focusAyah?: number) => {
+    async (surahNumber: number, focusAyah?: number, openHifzRange?: { from: number; to: number }) => {
       setLoadingSurah(true)
       setSelectedAyah(null)
       setTafsirOpen(false)
@@ -420,6 +452,11 @@ export const QuranView: React.FC<QuranViewProps> = ({
         setLoadedFromCache(fromCache)
         setCachedSet((prev) => new Set(prev).add(surahNumber))
         void setSettingValue(LAST_SURAH_KEY, surahNumber)
+        if (openHifzRange) {
+          setHifzRange(openHifzRange)
+          setReadingLayout('hifz')
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }
         // Automatically record distinct surah reading in today's local worship log
         const uniquePages = new Set(data.ayahs.map((a) => a.page)).size
         void logQuranReading({
@@ -427,6 +464,9 @@ export const QuranView: React.FC<QuranViewProps> = ({
           ayahsCount: data.ayahs.length,
           pagesCount: Math.max(1, uniquePages),
         })
+        if (openHifzRange) {
+          return
+        }
         if (focusAyah) {
           // Jump to the right book page containing the target ayah
           const targetIdx = data.ayahs.findIndex((a) => a.numberInSurah === focusAyah)
@@ -946,6 +986,108 @@ export const QuranView: React.FC<QuranViewProps> = ({
             )}
           </section>
 
+          {/* Today's Spaced Repetition Review List (مراجعة اليوم) */}
+          {hifzReviews.length > 0 && (() => {
+            const now = Date.now()
+            const dueOrWeak = hifzReviews.filter(
+              (r) => r.rating === 'hard' || r.rating === 'review' || r.nextReviewAt <= now + 24 * 60 * 60 * 1000
+            )
+            const displayList = (dueOrWeak.length > 0 ? dueOrWeak : hifzReviews).slice(0, 6)
+            return (
+              <section className="surface-card rounded-[24px] p-5 sm:p-6 space-y-3.5" style={{ border: '1px solid var(--border-strong)' }}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: 'var(--accent-secondary-soft)',
+                        color: 'var(--accent-secondary)',
+                        border: '1px solid color-mix(in srgb, var(--accent-secondary) 38%, transparent)',
+                      }}
+                    >
+                      <Brain className="w-4.5 h-4.5" />
+                    </span>
+                    <div>
+                      <h2 className="text-sm sm:text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+                        مراجعة اليوم · الحفظ المتباعد
+                      </h2>
+                      <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        الأجزاء الأضعف والمستحقة للمراجعة مرتبة تلقائياً من سجل IndexedDB المحلي
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className="px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums"
+                    style={{
+                      backgroundColor: 'var(--accent-primary-soft)',
+                      color: 'var(--accent-primary)',
+                    }}
+                  >
+                    {toArabicDigits(dueOrWeak.length > 0 ? dueOrWeak.length : hifzReviews.length)} مقطع
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {displayList.map((item) => {
+                    const isHard = item.rating === 'hard'
+                    const isReview = item.rating === 'review'
+                    const badgeStyle = isHard
+                      ? { bg: 'var(--badge-danger-bg)', color: 'var(--badge-danger-ink)', border: 'var(--badge-danger-border)', label: 'صعب' }
+                      : isReview
+                        ? { bg: 'var(--accent-primary-soft)', color: 'var(--accent-primary)', border: 'var(--border-strong)', label: 'يحتاج مراجعة' }
+                        : { bg: 'var(--accent-secondary-soft)', color: 'var(--accent-secondary)', border: 'color-mix(in srgb, var(--accent-secondary) 40%, transparent)', label: 'متقن' }
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-2xl p-3 flex items-center justify-between gap-2 transition-all hover:border-[var(--border-strong)]"
+                        style={{
+                          backgroundColor: 'var(--bg-sunken)',
+                          border: `1px solid ${badgeStyle.border}`,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => void openSurah(item.surahNumber, item.fromAyah, { from: item.fromAyah, to: item.toAyah })}
+                          className="flex-1 min-w-0 text-right cursor-pointer space-y-1"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-quran text-lg font-normal truncate" style={{ color: 'var(--text-primary)' }}>
+                              {item.surahName}
+                            </span>
+                            <span
+                              className="px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0"
+                              style={{ backgroundColor: badgeStyle.bg, color: badgeStyle.color }}
+                            >
+                              {badgeStyle.label}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                            <RotateCcw className="w-3 h-3" />
+                            <span>
+                              الآيات {toArabicDigits(item.fromAyah)}–{toArabicDigits(item.toAyah)}
+                            </span>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void deleteHifzReview(item.id)
+                          }}
+                          className="p-1.5 rounded-lg cursor-pointer opacity-50 hover:opacity-100"
+                          style={{ color: 'var(--badge-danger-ink)' }}
+                          aria-label="حذف من قائمة المراجعة"
+                          title="إزالة من قائمة المراجعة"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          })()}
+
           {/* Search & Tabs Bar */}
           <section className="surface-glass rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1369,7 +1511,18 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 <span className="hidden sm:inline">فيديو</span>
               </button>
 
-              {/* 3-Mode Layout Switcher: Book / Continuous / List */}
+              {/* Selective Offline Download Button (Text + Audio of this Surah ONLY) */}
+              <DownloadSurahButton
+                surahNumber={activeSurah.surahNumber}
+                surahName={activeSurah.meta.name}
+                ayahCount={activeSurah.ayahs.length}
+                reciter={reciter}
+                compact
+                onDownloaded={(num) => setCachedSet((prev) => new Set(prev).add(num))}
+                onNotify={onNotify}
+              />
+
+              {/* 4-Mode Layout Switcher: Book / Continuous / List / Hifz */}
               <div
                 className="inline-flex items-center p-0.5 rounded-xl"
                 style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}
@@ -1379,24 +1532,44 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     { id: 'book', label: 'صفحات', icon: BookOpenText },
                     { id: 'mushaf', label: 'متصل', icon: BookOpen },
                     { id: 'list', label: 'آيات', icon: AlignJustify },
+                    { id: 'hifz', label: 'وضع الحفظ', icon: Brain },
                   ] as const
                 ).map((mode) => {
                   const Icon = mode.icon
                   const active = readingLayout === mode.id
+                  const isHifz = mode.id === 'hifz'
                   return (
                     <button
                       key={mode.id}
                       type="button"
-                      onClick={() => changeReadingLayout(mode.id)}
+                      onClick={() => {
+                        if (isHifz && readingLayout === 'book' && currentBookPage && currentBookPage.ayahs.length > 0) {
+                          setHifzRange({
+                            from: currentBookPage.ayahs[0].numberInSurah,
+                            to: currentBookPage.ayahs[currentBookPage.ayahs.length - 1].numberInSurah,
+                          })
+                        }
+                        changeReadingLayout(mode.id)
+                      }}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer transition-all"
                       style={{
-                        backgroundColor: active ? 'var(--accent-primary-soft)' : 'transparent',
-                        color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
+                        backgroundColor: active
+                          ? isHifz
+                            ? 'var(--accent-secondary-soft)'
+                            : 'var(--accent-primary-soft)'
+                          : 'transparent',
+                        color: active
+                          ? isHifz
+                            ? 'var(--accent-secondary)'
+                            : 'var(--accent-primary)'
+                          : isHifz
+                            ? 'var(--accent-secondary)'
+                            : 'var(--text-muted)',
                       }}
                       title={mode.label}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">{mode.label}</span>
+                      <span className={isHifz ? 'inline' : 'hidden sm:inline'}>{mode.label}</span>
                     </button>
                   )
                 })}
@@ -1753,6 +1926,18 @@ export const QuranView: React.FC<QuranViewProps> = ({
               <Loader2 className="w-8 h-8 animate-spin" style={{ color: 'var(--accent-primary)' }} />
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>جارٍ تحميل آيات السورة وحفظها للقراءة دون إنترنت...</p>
             </div>
+          ) : readingLayout === 'hifz' ? (
+            <QuranHifzMode
+              surah={activeSurah}
+              initialFromAyah={hifzRange?.from}
+              initialToAyah={hifzRange?.to}
+              baseFontSize={fontSize}
+              lineHeight={mushafPrefs.lineHeight}
+              mushafTheme={activeMushafTheme}
+              onNotify={onNotify}
+              onDownloaded={(num) => setCachedSet((prev) => new Set(prev).add(num))}
+              onExitHifz={() => changeReadingLayout('book')}
+            />
           ) : readingLayout === 'book' && currentBookPage ? (
             /* =========================================================
                REAL BOOK PAGE MODE (صفحات المصحف الشريف الحقيقية)
