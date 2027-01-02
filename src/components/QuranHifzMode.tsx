@@ -22,15 +22,20 @@ import {
 import { SURAH_INDEX, type CompactSurahMeta } from '../data/surahIndex'
 import {
   getCachedSurahNumbers,
+  getHifzLearningProfileData,
   getHifzModeProgressForSurah,
+  logHifzAttempt,
   recordHifzModeSession,
   recordHifzReview,
   setSettingValue,
 } from '../db/database'
 import { fetchSurahUthmani, toArabicDigits } from '../services/quranApi'
 import { normalizeArabicCompare } from '../utils/hifzEngine'
+import { computeLearningProfile } from '../utils/hifzLearningEngine'
 import type {
+  AdaptiveSessionPlan,
   CachedSurah,
+  HifzLearningProfile,
   HifzModeId,
   HifzModeProgress,
   HifzRating,
@@ -45,9 +50,11 @@ import {
   ArrangeAyahSession,
   CompleteAyahSession,
   MissingWordSession,
+  type HifzAttemptPayload,
   type MushafThemeStyle,
   type SessionResult,
 } from './hifz/HifzQuizModes'
+import { HifzSmartProfileCard } from './hifz/HifzSmartProfileCard'
 
 const LAST_SURAH_KEY = 'quran-last-surah'
 
@@ -207,6 +214,8 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   const [ratingSaved, setRatingSaved] = useState<HifzRating | null>(null)
   const [savingRating, setSavingRating] = useState(false)
   const [progressMap, setProgressMap] = useState<Record<string, HifzModeProgress>>({})
+  const [profile, setProfile] = useState<HifzLearningProfile | null>(null)
+  const [activeSecondaryMode, setActiveSecondaryMode] = useState<HifzModeId | null>(null)
 
   // Sync if parent explicitly passes a DIFFERENT surah (e.g., from Today's Review list)
   useEffect(() => {
@@ -251,20 +260,106 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
     }
   }, [pickerOpen])
 
-  // Load saved per-mode mastery stats for the active surah from IndexedDB
+  // Load saved per-mode mastery stats AND full local Learning Profile from IndexedDB
   const refreshModeProgress = useCallback(async () => {
-    const list = await getHifzModeProgressForSurah(activeSurah.surahNumber)
+    const [list, profileData] = await Promise.all([
+      getHifzModeProgressForSurah(activeSurah.surahNumber),
+      getHifzLearningProfileData(),
+    ])
     const map: Record<string, HifzModeProgress> = {}
     for (const item of list) map[item.mode] = item
     setProgressMap(map)
-  }, [activeSurah.surahNumber])
+    setProfile(
+      computeLearningProfile({
+        ...profileData,
+        fallbackSurah: {
+          surahNumber: activeSurah.surahNumber,
+          surahName: activeSurah.meta.name,
+          totalAyahs: activeSurah.ayahs.length,
+        },
+      })
+    )
+  }, [activeSurah.surahNumber, activeSurah.meta.name, activeSurah.ayahs.length])
 
   useEffect(() => {
     void refreshModeProgress()
     const onUpdated = () => void refreshModeProgress()
     window.addEventListener('mishkah:hifz-updated', onUpdated)
-    return () => window.removeEventListener('mishkah:hifz-updated', onUpdated)
+    window.addEventListener('mishkah:hifz-profile-updated', onUpdated)
+    return () => {
+      window.removeEventListener('mishkah:hifz-updated', onUpdated)
+      window.removeEventListener('mishkah:hifz-profile-updated', onUpdated)
+    }
   }, [refreshModeProgress])
+
+  const handleAttemptLogged = useCallback(
+    (attempt: HifzAttemptPayload) => {
+      void logHifzAttempt({
+        surahNumber: activeSurah.surahNumber,
+        surahName: activeSurah.meta.name,
+        ayahNumber: attempt.ayahNumber,
+        mode: attempt.mode,
+        correct: attempt.correct,
+        responseMs: attempt.responseMs,
+        hintsUsed: attempt.hintsUsed,
+      })
+    },
+    [activeSurah.surahNumber, activeSurah.meta.name]
+  )
+
+  const handleStartAdaptiveSession = useCallback(
+    async (plan: AdaptiveSessionPlan) => {
+      stopHifzLoop()
+      setActiveSecondaryMode(plan.secondaryMode ?? null)
+      let targetSurah = activeSurah
+      if (plan.surahNumber !== activeSurah.surahNumber) {
+        setLoadingSurahSwitch(true)
+        try {
+          const { data, fromCache } = await fetchSurahUthmani(plan.surahNumber)
+          targetSurah = data
+          setActiveSurah(data)
+          setCachedSet((prev) => new Set(prev).add(data.surahNumber))
+          void setSettingValue(LAST_SURAH_KEY, data.surahNumber)
+          onSurahLoaded?.(data, fromCache)
+        } catch {
+          setLoadingSurahSwitch(false)
+          onNotify('تعذر تحميل السورة المطلوبة للجلسة الذكية الآن.', 'error')
+          return
+        } finally {
+          setLoadingSurahSwitch(false)
+        }
+      }
+      const totalAyahs = targetSurah.ayahs.length
+      const safeFrom = Math.max(1, Math.min(totalAyahs, plan.fromAyah))
+      const safeTo = Math.max(safeFrom, Math.min(totalAyahs, plan.toAyah))
+      setFromAyah(safeFrom)
+      setToAyah(safeTo)
+      setActiveMode(plan.mode)
+      setRoundResult(null)
+      setRatingSaved(null)
+      setProgress({ done: 0, total: Math.max(1, safeTo - safeFrom + 1), correct: 0 })
+      setRoundSeed(Date.now() + Math.floor(Math.random() * 10000))
+      onNotify(`بدأت جلستك الذكية في ${targetSurah.meta.name} (${toArabicDigits(safeFrom)}–${toArabicDigits(safeTo)})`, 'info')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    },
+    [activeSurah, onNotify, onSurahLoaded, stopHifzLoop]
+  )
+
+  const handleJumpWeakAyah = useCallback(
+    (surahNumber: number, ayahNumber: number) => {
+      const targetMode = profile?.recommendedMode ?? 'arrange'
+      void handleStartAdaptiveSession({
+        surahNumber,
+        surahName: SURAH_INDEX.find((s) => s.number === surahNumber)?.name ?? '',
+        fromAyah: Math.max(1, ayahNumber - 1),
+        toAyah: ayahNumber + 1,
+        mode: targetMode,
+        reason: 'تركيز مباشر على الآية التي تحتاج تثبيتاً.',
+        weakAyahNumbers: [ayahNumber],
+      })
+    },
+    [handleStartAdaptiveSession, profile?.recommendedMode]
+  )
 
   // Dynamically fetch & switch to any of the 114 surahs without unmounting Hifz mode
   const handleSelectSurah = useCallback(
@@ -763,8 +858,17 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
           </span>
         </div>
       ) : !activeMode ? (
-        /* HUB SCREEN: 5 Interactive Mode Cards */
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        /* HUB SCREEN: Smart Learning Profile Card + 5 Interactive Mode Cards */
+        <div className="space-y-4">
+          {profile && (
+            <HifzSmartProfileCard
+              profile={profile}
+              onStartAdaptive={(plan) => void handleStartAdaptiveSession(plan)}
+              onJumpWeakAyah={handleJumpWeakAyah}
+            />
+          )}
+
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {MODE_CARDS.map((card) => {
             const Icon = card.icon
             const saved = progressMap[card.id]
@@ -825,7 +929,8 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
               </button>
             )
           })}
-        </section>
+          </section>
+        </div>
       ) : roundResult ? (
         /* Celebration & Accuracy Summary Card (End of Round) */
         <section
@@ -915,6 +1020,26 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            {activeSecondaryMode && activeSecondaryMode !== activeMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  const nextMode = activeSecondaryMode
+                  setActiveSecondaryMode(null)
+                  startMode(nextMode)
+                }}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold cursor-pointer hover:brightness-110"
+                style={{
+                  background: 'linear-gradient(135deg, #F5D76E 0%, #D4AF37 60%, #B88B1F 100%)',
+                  color: '#171104',
+                }}
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>
+                  الخطوة الثانية: {MODE_CARDS.find((m) => m.id === activeSecondaryMode)?.title}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => startMode(activeMode)}
@@ -953,6 +1078,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
           mushafTheme={mushafTheme}
           baseFontSize={baseFontSize}
           onProgress={(done, total, correct) => setProgress({ done, total, correct })}
+          onAttempt={handleAttemptLogged}
           onComplete={handleRoundComplete}
         />
       ) : activeMode === 'arrange' ? (
@@ -965,6 +1091,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
           mushafTheme={mushafTheme}
           baseFontSize={baseFontSize}
           onProgress={(done, total, correct) => setProgress({ done, total, correct })}
+          onAttempt={handleAttemptLogged}
           onComplete={handleRoundComplete}
         />
       ) : activeMode === 'missing' ? (
@@ -977,6 +1104,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
           mushafTheme={mushafTheme}
           baseFontSize={baseFontSize}
           onProgress={(done, total, correct) => setProgress({ done, total, correct })}
+          onAttempt={handleAttemptLogged}
           onComplete={handleRoundComplete}
         />
       ) : activeMode === 'blur' ? (

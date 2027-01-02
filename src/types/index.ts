@@ -457,3 +457,72 @@ export interface OfflineSurahMeta {
   totalBytes: number
   downloadedAt: number
 }
+
+/* =========================================================
+   Smart Local Learning Profile & Adaptive Hifz Analytics
+   ========================================================= */
+
+export type HifzLearningStyle = 'visual' | 'auditory' | 'kinesthetic' | 'balanced'
+
+export type HifzWeaknessType = 'linking' | 'ordering' | 'mutashabihat' | 'none'
+
+export interface HifzTelemetryEvent {
+  id: string
+  surahNumber: number
+  surahName: string
+  ayahNumber: number
+  mode: HifzModeId
+  correct: boolean
+  responseMs: number
+  hintsUsed: number
+  timestamp: number
+}
+
+export interface HifzWeakAyahStat {
+  /** `${surahNumber}:${ayahNumber}` */
+  id: string
+  surahNumber: number
+  surahName: string
+  ayahNumber: number
+  attempts: number
+  mistakes: number
+  hintsUsed: number
+  avgResponseMs: number
+  errorByMode: Partial<Record<HifzModeId, number>>
+  weaknessScore: number
+  lastSeenAt: number
+}
+
+export interface AdaptiveSessionPlan {
+  surahNumber: number
+  surahName: string
+  fromAyah: number
+  toAyah: number
+  mode: HifzModeId
+  secondaryMode?: HifzModeId
+  reason: string
+  weakAyahNumbers: number[]
+}
+
+export interface HifzLearningProfile {
+  ready: boolean
+  totalSessions: number
+  totalAttempts: number
+  sessionsNeeded: number
+  style: HifzLearningStyle
+  styleLabel: string
+  styleDescription: string
+  styleScores: {
+    visual: number
+    auditory: number
+    kinesthetic: number
+  }
+  weakness: HifzWeaknessType
+  weaknessLabel: string
+  weaknessSummary: string
+  personalizedTip: string
+  recommendedMode: HifzModeId
+  recommendedModeReason: string
+  topWeakAyahs: HifzWeakAyahStat[]
+  adaptivePlan: AdaptiveSessionPlan | null
+}

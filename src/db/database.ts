@@ -8,6 +8,8 @@ import type {
   HifzModeProgress,
   HifzRating,
   HifzReviewItem,
+  HifzTelemetryEvent,
+  HifzWeakAyahStat,
   Highlight,
   KhatmahPlan,
   OfflineSurahMeta,
@@ -74,6 +76,20 @@ interface MishkahDB extends DBSchema {
       'by-surah': number
     }
   }
+  hifzTelemetry: {
+    key: string
+    value: HifzTelemetryEvent
+    indexes: {
+      'by-timestamp': number
+    }
+  }
+  hifzWeakAyahs: {
+    key: string
+    value: HifzWeakAyahStat
+    indexes: {
+      'by-score': number
+    }
+  }
   offlineSurahAudio: {
     key: string
     value: OfflineSurahMeta
@@ -99,7 +115,7 @@ export interface CachedHadithBook {
 }
 
 const DB_NAME = 'mishkah-db'
-const DB_VERSION = 6
+const DB_VERSION = 7
 const SETTINGS_KEY = 'reader-settings'
 const SEEDED_KEY = 'initial-seed-v1'
 const KHATMAH_KEY = 'quran-khatmah-plan'
@@ -162,6 +178,14 @@ function getDb(): Promise<IDBPDatabase<MishkahDB>> {
         if (!db.objectStoreNames.contains('hifzProgress')) {
           const hp = db.createObjectStore('hifzProgress', { keyPath: 'id' })
           hp.createIndex('by-surah', 'surahNumber')
+        }
+        if (!db.objectStoreNames.contains('hifzTelemetry')) {
+          const ht = db.createObjectStore('hifzTelemetry', { keyPath: 'id' })
+          ht.createIndex('by-timestamp', 'timestamp')
+        }
+        if (!db.objectStoreNames.contains('hifzWeakAyahs')) {
+          const hw = db.createObjectStore('hifzWeakAyahs', { keyPath: 'id' })
+          hw.createIndex('by-score', 'weaknessScore')
         }
         if (!db.objectStoreNames.contains('offlineSurahAudio')) {
           db.createObjectStore('offlineSurahAudio', { keyPath: 'key' })
@@ -706,6 +730,125 @@ export async function recordHifzModeSession(params: {
   await db.put('hifzProgress', next)
   window.dispatchEvent(new CustomEvent('mishkah:hifz-updated'))
   return next
+}
+
+/* =========================================================
+   Smart Local Learning Profile Telemetry (Offline IndexedDB)
+   ========================================================= */
+
+const MAX_TELEMETRY_EVENTS = 300
+
+function computeLocalWeaknessScore(stat: {
+  attempts: number
+  mistakes: number
+  hintsUsed: number
+  avgResponseMs: number
+  lastSeenAt: number
+}): number {
+  const safeAttempts = Math.max(1, stat.attempts)
+  const errorRate = stat.mistakes / safeAttempts
+  const hintRate = Math.min(2, stat.hintsUsed / safeAttempts)
+  const speedPenalty = Math.max(0, Math.min(1, (stat.avgResponseMs - 7000) / 18000))
+  const hoursAgo = Math.max(0, (Date.now() - stat.lastSeenAt) / (1000 * 60 * 60))
+  const recencyBoost = hoursAgo < 72 ? 1.15 : hoursAgo < 168 ? 1.0 : 0.82
+  const raw = (errorRate * 65 + hintRate * 22 + speedPenalty * 13) * recencyBoost
+  return Math.max(0, Math.min(100, Math.round(raw)))
+}
+
+export async function logHifzAttempt(params: {
+  surahNumber: number
+  surahName: string
+  ayahNumber: number
+  mode: HifzModeId
+  correct: boolean
+  responseMs: number
+  hintsUsed?: number
+}): Promise<void> {
+  const db = await getDb()
+  const now = Date.now()
+  const clampedMs = Math.max(300, Math.min(30_000, Math.round(params.responseMs || 0)))
+  const hints = Math.max(0, params.hintsUsed ?? 0)
+
+  const event: HifzTelemetryEvent = {
+    id: `ht-${now}-${Math.random().toString(36).slice(2, 7)}`,
+    surahNumber: params.surahNumber,
+    surahName: params.surahName,
+    ayahNumber: params.ayahNumber,
+    mode: params.mode,
+    correct: params.correct,
+    responseMs: clampedMs,
+    hintsUsed: hints,
+    timestamp: now,
+  }
+
+  const weakId = `${params.surahNumber}:${params.ayahNumber}`
+  const existing = await db.get('hifzWeakAyahs', weakId)
+  const prevAttempts = existing?.attempts ?? 0
+  const nextAttempts = prevAttempts + 1
+  const nextMistakes = (existing?.mistakes ?? 0) + (params.correct ? 0 : 1)
+  const nextHints = (existing?.hintsUsed ?? 0) + hints
+  const nextAvgMs = Math.round(
+    ((existing?.avgResponseMs ?? clampedMs) * prevAttempts + clampedMs) / nextAttempts
+  )
+  const errorByMode: Partial<Record<HifzModeId, number>> = { ...(existing?.errorByMode ?? {}) }
+  if (!params.correct || hints > 0) {
+    errorByMode[params.mode] = (errorByMode[params.mode] ?? 0) + (params.correct ? 0.5 : 1)
+  }
+
+  const updatedWeak: HifzWeakAyahStat = {
+    id: weakId,
+    surahNumber: params.surahNumber,
+    surahName: params.surahName,
+    ayahNumber: params.ayahNumber,
+    attempts: nextAttempts,
+    mistakes: nextMistakes,
+    hintsUsed: nextHints,
+    avgResponseMs: nextAvgMs,
+    errorByMode,
+    weaknessScore: computeLocalWeaknessScore({
+      attempts: nextAttempts,
+      mistakes: nextMistakes,
+      hintsUsed: nextHints,
+      avgResponseMs: nextAvgMs,
+      lastSeenAt: now,
+    }),
+    lastSeenAt: now,
+  }
+
+  const tx = db.transaction(['hifzTelemetry', 'hifzWeakAyahs'], 'readwrite')
+  await tx.objectStore('hifzTelemetry').put(event)
+  await tx.objectStore('hifzWeakAyahs').put(updatedWeak)
+
+  // Keep telemetry store compact (rolling window of latest 300 events)
+  const allKeysCount = await tx.objectStore('hifzTelemetry').count()
+  if (allKeysCount > MAX_TELEMETRY_EVENTS) {
+    const excess = allKeysCount - MAX_TELEMETRY_EVENTS
+    let cursor = await tx.objectStore('hifzTelemetry').index('by-timestamp').openCursor()
+    let deleted = 0
+    while (cursor && deleted < excess) {
+      await cursor.delete()
+      deleted += 1
+      cursor = await cursor.continue()
+    }
+  }
+  await tx.done
+  window.dispatchEvent(new CustomEvent('mishkah:hifz-profile-updated'))
+}
+
+export async function getHifzLearningProfileData(): Promise<{
+  progressList: HifzModeProgress[]
+  weakAyahs: HifzWeakAyahStat[]
+  events: HifzTelemetryEvent[]
+}> {
+  const db = await getDb()
+  const [progressList, weakAyahs, events] = await Promise.all([
+    db.getAll('hifzProgress'),
+    db.getAll('hifzWeakAyahs'),
+    db.getAll('hifzTelemetry'),
+  ])
+  weakAyahs.sort((a, b) => b.weaknessScore - a.weaknessScore || b.lastSeenAt - a.lastSeenAt)
+  events.sort((a, b) => b.timestamp - a.timestamp)
+  return { progressList, weakAyahs, events }
 }
 
 /* =========================================================

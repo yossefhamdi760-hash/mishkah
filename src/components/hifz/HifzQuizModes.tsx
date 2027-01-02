@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   CheckCircle2,
@@ -16,7 +16,7 @@ import {
   shouldShowStaticBasmalaHeader,
   type ArrangeChunk,
 } from '../../utils/hifzEngine'
-import type { CachedSurah } from '../../types'
+import type { CachedSurah, HifzModeId } from '../../types'
 
 export interface MushafThemeStyle {
   bg: string
@@ -32,6 +32,14 @@ export interface SessionResult {
   hintsUsed?: number
 }
 
+export interface HifzAttemptPayload {
+  ayahNumber: number
+  mode: HifzModeId
+  correct: boolean
+  responseMs: number
+  hintsUsed: number
+}
+
 interface CommonQuizProps {
   surah: CachedSurah
   fromAyah: number
@@ -40,6 +48,7 @@ interface CommonQuizProps {
   mushafTheme: MushafThemeStyle
   baseFontSize: number
   onProgress: (done: number, total: number, correctSoFar: number) => void
+  onAttempt?: (attempt: HifzAttemptPayload) => void
   onComplete: (result: SessionResult) => void
   extraAyahPool?: string[]
   extraWordPool?: string[]
@@ -57,6 +66,7 @@ export const CompleteAyahSession: React.FC<CommonQuizProps> = ({
   mushafTheme,
   baseFontSize,
   onProgress,
+  onAttempt,
   onComplete,
   extraAyahPool = [],
 }) => {
@@ -69,6 +79,11 @@ export const CompleteAyahSession: React.FC<CommonQuizProps> = ({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [correctCount, setCorrectCount] = useState(0)
   const [shakeId, setShakeId] = useState<string | null>(null)
+  const questionStartRef = useRef(0)
+
+  if (questionStartRef.current === 0) {
+    questionStartRef.current = Date.now()
+  }
 
   const current = questions[idx]
 
@@ -91,6 +106,13 @@ export const CompleteAyahSession: React.FC<CommonQuizProps> = ({
     if (answered) return
     setSelectedId(optionId)
     const ok = optionId === current.correctOptionId
+    onAttempt?.({
+      ayahNumber: current.ayahNumber,
+      mode: 'complete',
+      correct: ok,
+      responseMs: Date.now() - questionStartRef.current,
+      hintsUsed: 0,
+    })
     const nextCorrect = correctCount + (ok ? 1 : 0)
     if (ok) {
       setCorrectCount(nextCorrect)
@@ -108,6 +130,7 @@ export const CompleteAyahSession: React.FC<CommonQuizProps> = ({
     }
     setIdx((i) => i + 1)
     setSelectedId(null)
+    questionStartRef.current = Date.now()
   }
 
   return (
@@ -248,6 +271,7 @@ export const ArrangeAyahSession: React.FC<CommonQuizProps> = ({
   mushafTheme,
   baseFontSize,
   onProgress,
+  onAttempt,
   onComplete,
 }) => {
   const questions = useMemo(
@@ -258,10 +282,16 @@ export const ArrangeAyahSession: React.FC<CommonQuizProps> = ({
   const [idx, setIdx] = useState(0)
   const [placed, setPlaced] = useState<ArrangeChunk[]>([])
   const [hadMistakeThisAyah, setHadMistakeThisAyah] = useState(false)
+  const [ayahHintsUsed, setAyahHintsUsed] = useState(0)
   const [correctCount, setCorrectCount] = useState(0)
   const [hintsUsed, setHintsUsed] = useState(0)
   const [wrongChunkId, setWrongChunkId] = useState<string | null>(null)
   const [solved, setSolved] = useState(false)
+  const questionStartRef = useRef(0)
+
+  if (questionStartRef.current === 0) {
+    questionStartRef.current = Date.now()
+  }
 
   const current = questions[idx]
 
@@ -288,8 +318,16 @@ export const ArrangeAyahSession: React.FC<CommonQuizProps> = ({
       setPlaced(nextPlaced)
       if (nextPlaced.length === current.correctChunks.length) {
         setSolved(true)
-        const nextCorrect = correctCount + (hadMistakeThisAyah ? 0 : 1)
-        if (!hadMistakeThisAyah) setCorrectCount(nextCorrect)
+        const ok = !hadMistakeThisAyah
+        const nextCorrect = correctCount + (ok ? 1 : 0)
+        if (ok) setCorrectCount(nextCorrect)
+        onAttempt?.({
+          ayahNumber: current.ayahNumber,
+          mode: 'arrange',
+          correct: ok,
+          responseMs: Date.now() - questionStartRef.current,
+          hintsUsed: ayahHintsUsed,
+        })
         onProgress(idx + 1, questions.length, nextCorrect)
       }
     } else {
@@ -308,12 +346,21 @@ export const ArrangeAyahSession: React.FC<CommonQuizProps> = ({
     if (solved) return
     const nextChunk = current.correctChunks[placed.length]
     if (!nextChunk) return
+    const nextHintCount = ayahHintsUsed + 1
     setHintsUsed((h) => h + 1)
+    setAyahHintsUsed(nextHintCount)
     setHadMistakeThisAyah(true)
     const nextPlaced = [...placed, nextChunk]
     setPlaced(nextPlaced)
     if (nextPlaced.length === current.correctChunks.length) {
       setSolved(true)
+      onAttempt?.({
+        ayahNumber: current.ayahNumber,
+        mode: 'arrange',
+        correct: false,
+        responseMs: Date.now() - questionStartRef.current,
+        hintsUsed: nextHintCount,
+      })
       onProgress(idx + 1, questions.length, correctCount)
     }
   }
@@ -333,7 +380,9 @@ export const ArrangeAyahSession: React.FC<CommonQuizProps> = ({
     setPlaced([])
     setSolved(false)
     setHadMistakeThisAyah(false)
+    setAyahHintsUsed(0)
     setWrongChunkId(null)
+    questionStartRef.current = Date.now()
   }
 
   return (
@@ -508,6 +557,7 @@ export const MissingWordSession: React.FC<CommonQuizProps> = ({
   mushafTheme,
   baseFontSize,
   onProgress,
+  onAttempt,
   onComplete,
   extraWordPool = [],
 }) => {
@@ -520,6 +570,11 @@ export const MissingWordSession: React.FC<CommonQuizProps> = ({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [correctCount, setCorrectCount] = useState(0)
   const [shakeId, setShakeId] = useState<string | null>(null)
+  const questionStartRef = useRef(0)
+
+  if (questionStartRef.current === 0) {
+    questionStartRef.current = Date.now()
+  }
 
   const current = questions[idx]
 
@@ -542,6 +597,13 @@ export const MissingWordSession: React.FC<CommonQuizProps> = ({
     if (answered) return
     setSelectedId(optionId)
     const ok = optionId === current.correctOptionId
+    onAttempt?.({
+      ayahNumber: current.ayahNumber,
+      mode: 'missing',
+      correct: ok,
+      responseMs: Date.now() - questionStartRef.current,
+      hintsUsed: 0,
+    })
     const nextCorrect = correctCount + (ok ? 1 : 0)
     if (ok) {
       setCorrectCount(nextCorrect)
@@ -559,6 +621,7 @@ export const MissingWordSession: React.FC<CommonQuizProps> = ({
     }
     setIdx((i) => i + 1)
     setSelectedId(null)
+    questionStartRef.current = Date.now()
   }
 
   return (
