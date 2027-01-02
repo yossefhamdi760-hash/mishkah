@@ -26,7 +26,7 @@ import {
   recordHifzReview,
   setSettingValue,
 } from '../db/database'
-import { RECITERS, stripLeadingBismillah, toArabicDigits } from '../services/quranApi'
+import { isPureBasmala, RECITERS, stripLeadingBismillah, toArabicDigits } from '../services/quranApi'
 import type {
   CachedSurah,
   HifzLevelMode,
@@ -170,16 +170,31 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   } = useQuranAudio()
 
   const maxAyah = surah.ayahs.length
+  // Exclude Basmala from masking, repetition, and evaluation:
+  // In Al-Fatihah (1), ayah 1 IS purely the Basmala, so memorization starts at ayah 2.
+  const firstAyahIsPureBasmala =
+    surah.surahNumber !== 9 &&
+    surah.ayahs.length > 1 &&
+    isPureBasmala(surah.ayahs[0]?.text ?? '')
+  const minHifzAyah = firstAyahIsPureBasmala ? 2 : 1
+  const showStaticBasmala = surah.surahNumber !== 9
+  const BASMALA_TEXT = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'
 
   const [levelMode, setLevelMode] = useState<HifzLevelMode>('advanced')
   const [maskMode, setMaskMode] = useState<HifzMaskMode>('25')
   const [peekAll, setPeekAll] = useState(false)
   const [fromAyah, setFromAyah] = useState(() =>
-    initialFromAyah && initialFromAyah >= 1 && initialFromAyah <= maxAyah ? initialFromAyah : 1
+    initialFromAyah && initialFromAyah >= minHifzAyah && initialFromAyah <= maxAyah
+      ? initialFromAyah
+      : minHifzAyah
   )
   const [toAyah, setToAyah] = useState(() => {
-    if (initialToAyah && initialToAyah >= 1 && initialToAyah <= maxAyah) return initialToAyah
-    return Math.min(maxAyah, 5)
+    const start =
+      initialFromAyah && initialFromAyah >= minHifzAyah && initialFromAyah <= maxAyah
+        ? initialFromAyah
+        : minHifzAyah
+    if (initialToAyah && initialToAyah >= start && initialToAyah <= maxAyah) return initialToAyah
+    return Math.min(maxAyah, firstAyahIsPureBasmala ? maxAyah : start + 4)
   })
   const [ayahRepeats, setAyahRepeats] = useState<1 | 3 | 5 | 7>(3)
   const [linkSegment, setLinkSegment] = useState(true)
@@ -217,23 +232,23 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
     }
   }, [])
 
-  // Sync range when surah or explicit initial range changes
+  // Sync range when surah or explicit initial range changes (always skipping pure Basmala ayah)
   useEffect(() => {
     const start =
-      initialFromAyah && initialFromAyah >= 1 && initialFromAyah <= surah.ayahs.length
+      initialFromAyah && initialFromAyah >= minHifzAyah && initialFromAyah <= surah.ayahs.length
         ? initialFromAyah
-        : 1
+        : minHifzAyah
     const end =
       initialToAyah && initialToAyah >= start && initialToAyah <= surah.ayahs.length
         ? initialToAyah
-        : Math.min(surah.ayahs.length, start + 4)
+        : Math.min(surah.ayahs.length, firstAyahIsPureBasmala ? surah.ayahs.length : start + 4)
     setFromAyah(start)
     setToAyah(end)
     setSimpleIndex(0)
     setShowRatingPrompt(false)
     setLastSavedReview(null)
     setRevealedWords({})
-  }, [surah.surahNumber, surah.ayahs.length, initialFromAyah, initialToAyah])
+  }, [surah.surahNumber, surah.ayahs.length, initialFromAyah, initialToAyah, minHifzAyah, firstAyahIsPureBasmala])
 
   // Load existing spaced-repetition record for current segment
   useEffect(() => {
@@ -272,8 +287,14 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   }, [hifzLoop.completedNonce, hifzLoop.config?.surahNumber, surah.surahNumber, onNotify])
 
   const rangeAyahs = useMemo(
-    () => surah.ayahs.filter((a) => a.numberInSurah >= fromAyah && a.numberInSurah <= toAyah),
-    [surah.ayahs, fromAyah, toAyah]
+    () =>
+      surah.ayahs.filter(
+        (a) =>
+          a.numberInSurah >= Math.max(minHifzAyah, fromAyah) &&
+          a.numberInSurah <= toAyah &&
+          !(firstAyahIsPureBasmala && a.numberInSurah === 1)
+      ),
+    [surah.ayahs, fromAyah, toAyah, minHifzAyah, firstAyahIsPureBasmala]
   )
 
   // Keep simple-mode cursor synced with active audio playback inside this surah
@@ -333,12 +354,14 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   }, [])
 
   const handleStartLoop = () => {
+    const safeFrom = Math.max(minHifzAyah, fromAyah)
+    const safeTo = Math.max(safeFrom, toAyah)
     setShowRatingPrompt(false)
     setLastSavedReview(null)
     startHifzLoop(surah, {
       surahNumber: surah.surahNumber,
-      fromAyah,
-      toAyah,
+      fromAyah: safeFrom,
+      toAyah: safeTo,
       ayahRepeats,
       linkSegment,
       linkRepeats,
@@ -346,13 +369,15 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   }
 
   const handleSaveRating = async (rating: HifzRating) => {
+    const safeFrom = Math.max(minHifzAyah, fromAyah)
+    const safeTo = Math.max(safeFrom, toAyah)
     setSavingRating(true)
     try {
       const saved = await recordHifzReview({
         surahNumber: surah.surahNumber,
         surahName: surah.meta.name,
-        fromAyah,
-        toAyah,
+        fromAyah: safeFrom,
+        toAyah: safeTo,
         rating,
       })
       setExistingReview(saved)
@@ -372,7 +397,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
   }
 
   const handleRangeChange = (nextFrom: number, nextTo: number) => {
-    const safeFrom = Math.max(1, Math.min(maxAyah, nextFrom))
+    const safeFrom = Math.max(minHifzAyah, Math.min(maxAyah, nextFrom))
     const safeTo = Math.max(safeFrom, Math.min(maxAyah, nextTo))
     setFromAyah(safeFrom)
     setToAyah(safeTo)
@@ -659,10 +684,10 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
               </label>
               <input
                 type="number"
-                min={1}
+                min={minHifzAyah}
                 max={maxAyah}
                 value={fromAyah}
-                onChange={(e) => handleRangeChange(Number(e.target.value) || 1, toAyah)}
+                onChange={(e) => handleRangeChange(Number(e.target.value) || minHifzAyah, toAyah)}
                 className="w-14 px-2 py-1 rounded-lg text-xs font-bold text-center tabular-nums outline-none"
                 style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}
               />
@@ -983,7 +1008,19 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
             </div>
           </div>
 
-          {/* Single Large Ayah Display */}
+          {/* Single Large Ayah Display (Static Basmala shown once above, never masked) */}
+          {showStaticBasmala && fromAyah <= minHifzAyah && (
+            <div className="text-center pb-1">
+              <p
+                className="font-quran text-2xl sm:text-3xl select-text"
+                style={{ color: mushafTheme.accent }}
+                aria-label="البسملة ثابتة خارج الإخفاء والتكرار"
+              >
+                {BASMALA_TEXT}
+              </p>
+            </div>
+          )}
+
           <div
             className="min-h-[210px] flex flex-col items-center justify-center text-center px-2 sm:px-6 py-4"
             dir="rtl"
@@ -1116,6 +1153,19 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
               المقطع: الآية {toArabicDigits(fromAyah)} إلى {toArabicDigits(toAyah)} ({toArabicDigits(rangeAyahs.length)} آيات)
             </span>
           </div>
+
+          {/* Static Basmala shown once normally at start of surah (never masked or repeated) */}
+          {showStaticBasmala && fromAyah <= minHifzAyah && (
+            <div className="text-center pt-1 pb-2">
+              <p
+                className="font-quran text-2xl sm:text-3xl select-text"
+                style={{ color: mushafTheme.accent }}
+                aria-label="البسملة ثابتة خارج الإخفاء والتكرار"
+              >
+                {BASMALA_TEXT}
+              </p>
+            </div>
+          )}
 
           <div
             className="font-quran text-justify"

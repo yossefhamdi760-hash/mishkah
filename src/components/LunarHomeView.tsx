@@ -235,48 +235,48 @@ export const LunarHomeView: React.FC<LunarHomeViewProps> = ({
   return (
     <div className="space-y-6 sm:space-y-8 pb-nav-safe animate-fade-in-up">
       {/* =========================================================
-          «نبض اليوم» Smart Ticker Bar
+          «نبض اليوم» Compact Single-Row Smart Ticker Bar
          ========================================================= */}
-      <section className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+      <section className="flex flex-nowrap items-center gap-2 overflow-x-auto scrollbar-hide snap-x touch-pan-x pb-0.5 -mx-1 px-1">
         {pulse.currentSacredMonth && (
           <div
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-semibold"
+            className="snap-start shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold whitespace-nowrap"
             style={{
               background: 'linear-gradient(135deg, rgba(212, 175, 55, 0.22), rgba(212, 175, 55, 0.08))',
               color: 'var(--accent-primary)',
               border: '1px solid rgba(212, 175, 55, 0.42)',
-              boxShadow: '0 0 24px -10px var(--accent-primary-glow)',
+              boxShadow: '0 0 18px -10px var(--accent-primary-glow)',
             }}
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>نحن في شهر {pulse.currentSacredMonth} — أحد الأشهر الحُرُم</span>
+            <Sparkles className="w-3 h-3 shrink-0" />
+            <span>شهر {pulse.currentSacredMonth} (حرام)</span>
           </div>
         )}
 
         <div
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium surface-glass"
+          className="snap-start shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap surface-glass"
           style={{ color: 'var(--text-primary)' }}
         >
-          <span className="w-2 h-2 rounded-full bg-[#3B9B7E]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#3B9B7E] shrink-0" />
           <span>
             {pulse.todayIsSunnah
-              ? `اليوم ${todayHijri.weekdayName}: سُنّة صيام مستحبة`
-              : `باقي ${pulse.daysUntilNextSunnah === 1 ? 'يوم واحد' : `${pulse.daysUntilNextSunnah} أيام`} على صيام ${pulse.nextSunnahLabel}`}
+              ? `اليوم: صيام ${todayHijri.weekdayName}`
+              : `صيام ${pulse.nextSunnahLabel}: ${pulse.daysUntilNextSunnah === 1 ? 'غداً' : `بعد ${pulse.daysUntilNextSunnah} أيام`}`}
           </span>
         </div>
 
         <div
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium surface-glass"
+          className="snap-start shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap surface-glass"
           style={{ color: 'var(--text-primary)' }}
         >
           <span
-            className="w-2 h-2 rounded-full"
+            className="w-1.5 h-1.5 rounded-full shrink-0"
             style={{ backgroundColor: 'var(--badge-white-ink)' }}
           />
           <span>
             {pulse.isCurrentlyWhiteDay
-              ? 'اليوم من الأيام البيض المضيئة'
-              : `باقي ${pulse.daysUntilWhiteDays === 1 ? 'يوم واحد' : `${pulse.daysUntilWhiteDays} أيام`} على الأيام البيض`}
+              ? 'اليوم: من الأيام البيض'
+              : `الأيام البيض: ${pulse.daysUntilWhiteDays === 1 ? 'غداً' : `بعد ${pulse.daysUntilWhiteDays} أيام`}`}
           </span>
         </div>
       </section>

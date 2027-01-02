@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { Bookmark, Bot, HardDrive, Library, Loader2, Search, Upload } from 'lucide-react'
+import { Bookmark, Bot, Brain, HardDrive, Library, Loader2, Search, Upload } from 'lucide-react'
 import { TopNavbar } from './components/TopNavbar'
 import { BrandLogo } from './components/BrandLogo'
 import { ConfirmDialog } from './components/ConfirmDialog'
@@ -123,6 +123,7 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [offlineSettingsOpen, setOfflineSettingsOpen] = useState(false)
   const [pendingSurahTarget, setPendingSurahTarget] = useState<{ surah: number; ayah?: number } | null>(null)
+  const [pendingOpenHifz, setPendingOpenHifz] = useState(false)
   const [pendingAdhkarCat, setPendingAdhkarCat] = useState<AdhkarCategoryId | 'tasbeeh' | null>(null)
   const [pendingIsnadId, setPendingIsnadId] = useState<string | null>(null)
   const [pendingVerifyQuery, setPendingVerifyQuery] = useState<string | null>(null)
@@ -348,6 +349,13 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
+  const openHifzDirect = useCallback(() => {
+    setReaderState(null)
+    setPendingOpenHifz(true)
+    setActiveSection('quran')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
   const handleNavigateIntent = useCallback(
     (intent: NavigationIntent) => {
       setReaderState(null)
@@ -452,6 +460,7 @@ export function App() {
               onOpenAiDrawer={() => setAiDrawerOpen(true)}
               onOpenSearch={() => setSearchOpen(true)}
               onOpenOfflineSettings={() => setOfflineSettingsOpen(true)}
+              onOpenHifz={openHifzDirect}
               onNotify={notify}
             />
 
@@ -482,6 +491,21 @@ export function App() {
                 </button>
                 <div className="flex-1 min-w-0 overflow-x-auto scrollbar-hide overscroll-x-contain touch-pan-x py-1">
                   <div className="flex items-center gap-1.5 w-max ms-auto">
+                    <button
+                      type="button"
+                      onClick={openHifzDirect}
+                      title="فتح وضع الحفظ المتقدم"
+                      aria-label="وضع الحفظ"
+                      className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full text-[11px] font-bold cursor-pointer shrink-0 whitespace-nowrap active:scale-95"
+                      style={{
+                        background: 'linear-gradient(135deg, rgba(245, 215, 110, 0.24), rgba(212, 175, 55, 0.14))',
+                        color: 'var(--accent-primary)',
+                        border: '1px solid rgba(212, 175, 55, 0.48)',
+                      }}
+                    >
+                      <Brain className="w-3.5 h-3.5 shrink-0" />
+                      <span>الحفظ</span>
+                    </button>
                     <PwaInstallButton compact onNotify={notify} />
                     <button
                       type="button"
@@ -565,9 +589,9 @@ export function App() {
                   : 'flex-1 w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 overflow-x-clip'
               }
             >
-              {/* Dynamic Contextual Smart Reminder Bar (hidden on full-screen cosmic network & studio) */}
-              {activeSection !== 'isnad' && activeSection !== 'studio' && (
-                <SmartReminderBar onNavigate={switchSection} />
+              {/* Gold Promotional Banner for Advanced Hifz Mode on Home page */}
+              {activeSection === 'home' && (
+                <SmartReminderBar onNavigate={switchSection} onOpenHifz={openHifzDirect} />
               )}
 
               {activeSection === 'home' && (
@@ -590,6 +614,8 @@ export function App() {
                     initialSurahNumber={pendingSurahTarget?.surah}
                     initialAyahNumber={pendingSurahTarget?.ayah}
                     onClearInitialTarget={() => setPendingSurahTarget(null)}
+                    initialOpenHifz={pendingOpenHifz}
+                    onClearInitialHifz={() => setPendingOpenHifz(false)}
                   />
                 )}
 

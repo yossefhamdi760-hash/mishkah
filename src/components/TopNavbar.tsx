@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   Bot,
+  Brain,
   ChevronDown,
   Compass,
   Flame,
@@ -33,6 +34,7 @@ interface TopNavbarProps {
   onOpenAiDrawer: () => void
   onOpenSearch: () => void
   onOpenOfflineSettings: () => void
+  onOpenHifz: () => void
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void
 }
 
@@ -74,6 +76,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   onOpenAiDrawer,
   onOpenSearch,
   onOpenOfflineSettings,
+  onOpenHifz,
   onNotify,
 }) => {
   const { numerals, toggleNumerals } = useNumerals()
@@ -318,6 +321,23 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         {/* End: Compact Utilities (horizontally scrollable on tight tablet widths) */}
         <div className="flex-1 min-w-0 max-w-fit overflow-x-auto scrollbar-hide overscroll-x-contain py-1">
           <div className="flex items-center gap-1.5 w-max ms-auto">
+            <button
+              type="button"
+              onClick={onOpenHifz}
+              title="فتح وضع الحفظ المتقدم مباشرة"
+              aria-label="وضع الحفظ"
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-full text-[11.5px] font-bold cursor-pointer transition-all hover:brightness-110 active:scale-95 shrink-0 whitespace-nowrap"
+              style={{
+                background: 'linear-gradient(135deg, rgba(245, 215, 110, 0.24), rgba(212, 175, 55, 0.14))',
+                color: isCosmicMode ? '#F7DC88' : 'var(--accent-primary)',
+                border: '1px solid rgba(212, 175, 55, 0.45)',
+                boxShadow: '0 4px 16px -8px rgba(212, 175, 55, 0.55)',
+              }}
+            >
+              <Brain className="w-3.5 h-3.5 shrink-0" />
+              <span>وضع الحفظ</span>
+            </button>
+
             <button
               type="button"
               onClick={onOpenSearch}

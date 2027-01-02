@@ -61,13 +61,40 @@ export function toArabicDigits(num: number | string): string {
   return String(num).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
 }
 
+/** Normalizes Arabic diacritics and alif variants solely for structural matching */
+function normalizeForBasmalaCheck(s: string): string {
+  return s
+    .replace(/\uFEFF/g, '')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[ٱأإآ]/g, 'ا')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Returns true when an ayah text is purely the Basmala (e.g., Al-Fatihah 1:1) */
+export function isPureBasmala(text: string): boolean {
+  return normalizeForBasmalaCheck(text) === 'بسم الله الرحمن الرحيم'
+}
+
 /** Strips leading Bismillah returned inside ayah 1 of surahs other than Al-Fatihah (1) and At-Tawbah (9) */
 export function stripLeadingBismillah(surahNumber: number, ayahNumberInSurah: number, text: string): string {
   if (surahNumber === 1 || surahNumber === 9 || ayahNumberInSurah !== 1) return text
-  const cleaned = text.replace(/^بِسْمِ\s+ٱللَّهِ\s+ٱلرَّحْمَٰنِ\s+ٱلرَّحِيمِ\s*/, '')
+  const raw = text.replace(/^\uFEFF/, '').trim()
+  const cleaned = raw
+    .replace(/^بِسْمِ\s+ٱللَّهِ\s+ٱلرَّحْمَٰنِ\s+ٱلرَّحِيمِ\s*/, '')
     .replace(/^بِسْمِ\s+اللَّهِ\s+الرَّحْمَٰنِ\s+الرَّحِيمِ\s*/, '')
     .trim()
-  return cleaned || text
+  if (cleaned && cleaned !== raw) return cleaned
+
+  // Unicode-resilient fallback: strip the first 4 words only if they normalize to Basmala
+  const tokens = raw.split(/\s+/)
+  if (tokens.length > 4) {
+    const head = normalizeForBasmalaCheck(tokens.slice(0, 4).join(' '))
+    if (head === 'بسم الله الرحمن الرحيم') {
+      return tokens.slice(4).join(' ').trim()
+    }
+  }
+  return raw
 }
 
 export async function fetchAllSurahs(): Promise<SurahSummary[]> {

@@ -706,3 +706,59 @@ input[type="range"].mishkah-slider::-moz-range-thumb {
     max-width: 100%;
   }
 }
+
+/* Luxury gold promotional banner for Advanced Hifz Mode */
+@keyframes hifz-shimmer {
+  0% {
+    transform: translateX(120%) skewX(-18deg);
+  }
+  55%,
+  100% {
+    transform: translateX(-160%) skewX(-18deg);
+  }
+}
+
+.hifz-gold-banner {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    115deg,
+    rgba(212, 175, 55, 0.22) 0%,
+    rgba(245, 208, 97, 0.14) 38%,
+    rgba(166, 124, 28, 0.2) 72%,
+    rgba(212, 175, 55, 0.28) 100%
+  );
+  border: 1px solid rgba(212, 175, 55, 0.48);
+  box-shadow:
+    0 12px 30px -18px rgba(212, 175, 55, 0.55),
+    inset 0 1px 0 rgba(255, 240, 186, 0.34);
+}
+
+[data-theme="sepia"] .hifz-gold-banner,
+[data-theme="ivory"] .hifz-gold-banner {
+  background: linear-gradient(
+    115deg,
+    rgba(184, 134, 32, 0.18) 0%,
+    rgba(232, 190, 84, 0.2) 45%,
+    rgba(153, 101, 35, 0.16) 100%
+  );
+  border-color: rgba(153, 101, 35, 0.45);
+  box-shadow:
+    0 10px 24px -18px rgba(153, 101, 35, 0.45),
+    inset 0 1px 0 rgba(255, 250, 232, 0.72);
+}
+
+.hifz-gold-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 36%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 243, 196, 0.22) 50%,
+    transparent 100%
+  );
+  animation: hifz-shimmer 5.5s ease-in-out infinite;
+}

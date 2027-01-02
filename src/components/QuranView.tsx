@@ -80,6 +80,8 @@ interface QuranViewProps {
   initialSurahNumber?: number | null
   initialAyahNumber?: number | null
   onClearInitialTarget?: () => void
+  initialOpenHifz?: boolean
+  onClearInitialHifz?: () => void
 }
 
 const LAST_SURAH_KEY = 'quran-last-surah'
@@ -250,6 +252,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
   initialSurahNumber,
   initialAyahNumber,
   onClearInitialTarget,
+  initialOpenHifz,
+  onClearInitialHifz,
 }) => {
   const [surahs, setSurahs] = useState<SurahSummary[]>([])
   const [cachedSet, setCachedSet] = useState<Set<number>>(new Set())
@@ -716,6 +720,28 @@ export const QuranView: React.FC<QuranViewProps> = ({
     void openSurah(initialSurahNumber, initialAyahNumber ?? undefined)
     onClearInitialTarget?.()
   }, [initialSurahNumber, initialAyahNumber, openSurah, onClearInitialTarget])
+
+  // Open directly inside Advanced Hifz Mode when launched from top navbar / promo banner
+  useEffect(() => {
+    if (!initialOpenHifz) return
+    onClearInitialHifz?.()
+    if (activeSurah) {
+      const start = activeSurah.surahNumber === 1 ? 2 : 1
+      const end = Math.min(activeSurah.ayahs.length, start + (activeSurah.surahNumber === 1 ? 5 : 4))
+      setHifzRange({ from: start, to: end })
+      setReadingLayout('hifz')
+      setSelectedAyah(null)
+      setCustomizeOpen(false)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    void getSettingValue<number>(LAST_SURAH_KEY, 1).then((lastNum) => {
+      const safeNum = lastNum >= 1 && lastNum <= 114 ? lastNum : 1
+      const start = safeNum === 1 ? 2 : 1
+      const end = safeNum === 1 ? 7 : 5
+      void openSurah(safeNum, undefined, { from: start, to: end })
+    })
+  }, [initialOpenHifz, onClearInitialHifz, activeSurah, openSurah])
 
   // Render ayah text with optional colored words (لفظ الجلالة + custom user word/root)
   const renderStyledAyahText = useCallback(
