@@ -42,37 +42,37 @@ const MODE_META: Record<
 > = {
   complete: {
     label: 'أكمل الآية',
-    color: '#D4AF37',
-    bg: 'rgba(212, 175, 55, 0.14)',
-    border: 'rgba(212, 175, 55, 0.42)',
+    color: '#E5C158',
+    bg: 'rgba(229, 193, 88, 0.16)',
+    border: 'rgba(229, 193, 88, 0.45)',
     icon: ListChecks,
   },
   arrange: {
     label: 'رتّب الآية',
-    color: '#38BDF8',
-    bg: 'rgba(56, 189, 248, 0.14)',
-    border: 'rgba(56, 189, 248, 0.42)',
+    color: '#B8D7FF',
+    bg: 'rgba(58, 125, 216, 0.24)',
+    border: '#3A7DD8',
     icon: Puzzle,
   },
   missing: {
     label: 'الكلمة المفقودة',
-    color: '#F59E0B',
-    bg: 'rgba(245, 158, 11, 0.14)',
-    border: 'rgba(245, 158, 11, 0.42)',
+    color: '#E5C158',
+    bg: 'rgba(229, 193, 88, 0.14)',
+    border: 'rgba(229, 193, 88, 0.4)',
     icon: HelpCircle,
   },
   blur: {
     label: 'المصحف المموّه',
-    color: '#A78BFA',
-    bg: 'rgba(167, 139, 250, 0.14)',
-    border: 'rgba(167, 139, 250, 0.42)',
+    color: '#B8D7FF',
+    bg: 'rgba(58, 125, 216, 0.2)',
+    border: '#295A96',
     icon: EyeOff,
   },
   audio: {
     label: 'التكرار الصوتي',
-    color: '#3BA385',
-    bg: 'rgba(59, 163, 133, 0.15)',
-    border: 'rgba(59, 163, 133, 0.42)',
+    color: '#4FD1A5',
+    bg: 'rgba(79, 209, 165, 0.16)',
+    border: 'rgba(79, 209, 165, 0.45)',
     icon: Repeat1,
   },
 }
@@ -87,7 +87,7 @@ const REASON_TONE_STYLE: Record<
     border: 'color-mix(in srgb, var(--accent-secondary) 45%, transparent)',
   },
   gold: {
-    color: 'var(--accent-primary)',
+    color: 'var(--accent-primary-text)',
     bg: 'var(--accent-primary-soft)',
     border: 'var(--border-strong)',
   },
@@ -269,13 +269,14 @@ export const AdaptiveMultiModeSession: React.FC<AdaptiveMultiModeSessionProps> =
           </span>
         </div>
 
-        {/* Smooth Progress Bar */}
+        {/* Smooth Celestial Progress Bar */}
         <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--track-subtle)' }}>
           <div
             className="h-full rounded-full transition-all duration-300"
             style={{
               width: `${Math.max(4, progressPct)}%`,
-              background: 'linear-gradient(90deg, #D4AF37, #3BA385)',
+              background: 'linear-gradient(90deg, #3A7DD8 0%, #B8D7FF 100%)',
+              boxShadow: '0 0 12px -2px rgba(184, 215, 255, 0.55)',
             }}
           />
         </div>
@@ -311,7 +312,7 @@ export const AdaptiveMultiModeSession: React.FC<AdaptiveMultiModeSessionProps> =
             className="rounded-xl px-3 py-1.5 text-[11px] font-bold flex items-center gap-1.5 animate-fade-in-up"
             style={{
               backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
               border: '1px solid var(--border-strong)',
             }}
           >

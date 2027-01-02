@@ -1434,7 +1434,7 @@ export const QuranMiniAudioPlayer: React.FC<QuranMiniAudioPlayerProps> = ({
                 backgroundColor: isPlaying
                   ? 'var(--accent-secondary-soft)'
                   : 'var(--accent-primary-soft)',
-                color: isPlaying ? 'var(--accent-secondary)' : 'var(--accent-primary)',
+                color: isPlaying ? 'var(--accent-secondary)' : 'var(--accent-primary-text)',
                 border: isPlaying
                   ? '1px solid rgba(59, 163, 133, 0.4)'
                   : '1px solid var(--border-strong)',
@@ -1489,7 +1489,7 @@ export const QuranMiniAudioPlayer: React.FC<QuranMiniAudioPlayerProps> = ({
                   onChange={(e) => handleReciterChange(e.target.value as ReciterId)}
                   aria-label="اختيار القارئ"
                   className="bg-transparent text-[10.5px] sm:text-[11px] font-medium outline-none cursor-pointer truncate max-w-[175px] sm:max-w-[240px]"
-                  style={{ color: 'var(--accent-primary)' }}
+                  style={{ color: 'var(--accent-primary-text)' }}
                 >
                   {RECITERS.map((r) => (
                     <option
@@ -1522,7 +1522,7 @@ export const QuranMiniAudioPlayer: React.FC<QuranMiniAudioPlayerProps> = ({
               aria-label={`تكرار الآية ${repeatCount} مرات`}
               className="inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-1.5 min-h-[36px] rounded-xl text-[10.5px] font-bold cursor-pointer transition-colors"
               style={{
-                color: repeatCount > 1 ? 'var(--accent-primary)' : 'var(--text-muted)',
+                color: repeatCount > 1 ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                 backgroundColor: repeatCount > 1 ? 'var(--accent-primary-soft)' : 'transparent',
                 border:
                   repeatCount > 1

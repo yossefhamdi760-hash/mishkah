@@ -69,7 +69,7 @@ function renderSimpleMarkdown(md: string): React.ReactNode {
     }
     if (trimmed.startsWith('### ')) {
       return (
-        <h4 key={i} className="font-semibold text-[13.5px] mt-1 mb-1" style={{ color: 'var(--accent-primary)' }}>
+        <h4 key={i} className="font-semibold text-[13.5px] mt-1 mb-1" style={{ color: 'var(--accent-primary-text)' }}>
           {formatInline(trimmed.slice(4))}
         </h4>
       )
@@ -227,7 +227,7 @@ export const AiAssistantView: React.FC<AiAssistantProps> = ({
             style={{
               background: 'linear-gradient(145deg, var(--accent-primary-soft), var(--accent-secondary-soft))',
               border: '1px solid var(--border-strong)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
             }}
           >
             <Bot className="w-5 h-5" />
@@ -254,7 +254,7 @@ export const AiAssistantView: React.FC<AiAssistantProps> = ({
             className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-all hover:brightness-110"
             style={{
               backgroundColor: apiSettingsOpen ? 'var(--accent-primary-soft)' : 'var(--bg-elevated-2)',
-              color: apiSettingsOpen ? 'var(--accent-primary)' : 'var(--text-secondary)',
+              color: apiSettingsOpen ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
               border: '1px solid var(--border-subtle)',
             }}
           >
@@ -302,7 +302,7 @@ export const AiAssistantView: React.FC<AiAssistantProps> = ({
           style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border-subtle)' }}
         >
           <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-            <KeyRound className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+            <KeyRound className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
             <span>ربط مفتاح Gemini API الشخصي</span>
           </div>
           <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
@@ -345,7 +345,7 @@ export const AiAssistantView: React.FC<AiAssistantProps> = ({
           }}
         >
           <span className="truncate">
-            <strong style={{ color: 'var(--accent-primary)' }}>السياق المرفق:</strong>{' '}
+            <strong style={{ color: 'var(--accent-primary-text)' }}>السياق المرفق:</strong>{' '}
             {activeContext.title || activeContext.text.slice(0, 70)}
           </span>
           <button
@@ -368,7 +368,7 @@ export const AiAssistantView: React.FC<AiAssistantProps> = ({
               style={{
                 background: 'linear-gradient(145deg, var(--accent-primary-soft), var(--accent-secondary-soft))',
                 border: '1px solid var(--border-strong)',
-                color: 'var(--accent-primary)',
+                color: 'var(--accent-primary-text)',
               }}
             >
               <Sparkles className="w-7 h-7" />
@@ -395,7 +395,7 @@ export const AiAssistantView: React.FC<AiAssistantProps> = ({
                   }}
                 >
                   <span>{qp.label}</span>
-                  <Share2 className="w-3.5 h-3.5 opacity-60 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                  <Share2 className="w-3.5 h-3.5 opacity-60 shrink-0" style={{ color: 'var(--accent-primary-text)' }} />
                 </button>
               ))}
               <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
@@ -412,7 +412,7 @@ export const AiAssistantView: React.FC<AiAssistantProps> = ({
                     className="px-2.5 py-1 rounded-full text-[10.5px] font-medium cursor-pointer transition-all hover:brightness-110"
                     style={{
                       backgroundColor: 'var(--accent-primary-soft)',
-                      color: 'var(--accent-primary)',
+                      color: 'var(--accent-primary-text)',
                       border: '1px solid var(--border-strong)',
                     }}
                   >
@@ -504,7 +504,7 @@ export const AiAssistantView: React.FC<AiAssistantProps> = ({
                 border: '1px solid var(--border-subtle)',
               }}
             >
-              <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+              <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: 'var(--accent-primary-text)' }} />
               <span>جارٍ الصياغة والتأمل...</span>
             </div>
           </div>

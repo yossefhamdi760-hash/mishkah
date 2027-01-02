@@ -472,7 +472,7 @@ export const HadithIsnadModal: React.FC<HadithIsnadModalProps> = ({
             style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
           >
             <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--text-secondary)' }}>
-              <Layers className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+              <Layers className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary-text)' }} />
               <span>مسار التلقي من النبي ﷺ حتى الرواة (اضغط على أي راوٍ لعرض درجته)</span>
             </span>
             <span className="hidden sm:inline">تلوين حسب درجة الراوي</span>
@@ -609,7 +609,7 @@ export const HadithIsnadModal: React.FC<HadithIsnadModalProps> = ({
                   className="px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer"
                   style={{
                     backgroundColor: 'var(--accent-primary-soft)',
-                    color: 'var(--accent-primary)',
+                    color: 'var(--accent-primary-text)',
                     border: '1px solid var(--border-strong)',
                   }}
                 >
@@ -653,7 +653,7 @@ export const HadithIsnadModal: React.FC<HadithIsnadModalProps> = ({
             }}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className="font-bold" style={{ color: 'var(--accent-primary)' }}>
+              <span className="font-bold" style={{ color: 'var(--accent-primary-text)' }}>
                 الرواية الأصلية: {src.arabicName} · #{fmt(target.num)}
               </span>
               <span style={{ color: 'var(--text-muted)' }}>المرجع للمقارنة</span>
@@ -713,7 +713,7 @@ export const HadithIsnadModal: React.FC<HadithIsnadModalProps> = ({
                           return (
                             <React.Fragment key={`${route.id}-${nid}-${idx}`}>
                               {idx > 0 && <span className="opacity-50">←</span>}
-                              <span style={{ color: idx === 0 ? 'var(--accent-primary)' : 'var(--text-secondary)' }}>
+                              <span style={{ color: idx === 0 ? 'var(--accent-primary-text)' : 'var(--text-secondary)' }}>
                                 {idx === 0 ? 'النبي ﷺ' : n?.shortName ?? nid}
                               </span>
                             </React.Fragment>

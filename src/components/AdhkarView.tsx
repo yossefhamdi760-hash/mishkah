@@ -237,7 +237,7 @@ export const AdhkarView: React.FC<AdhkarViewProps> = ({
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center pointer-events-none">
-          <span className="font-quran text-xl sm:text-2xl mb-2 leading-snug" style={{ color: 'var(--accent-primary)' }}>
+          <span className="font-quran text-xl sm:text-2xl mb-2 leading-snug" style={{ color: 'var(--accent-primary-text)' }}>
             {tasbeehPhrase}
           </span>
           <span className="text-5xl sm:text-6xl font-bold tabular-nums tracking-tight" style={{ color: nightFocus ? '#F5EFE4' : 'var(--text-primary)' }}>
@@ -336,7 +336,7 @@ export const AdhkarView: React.FC<AdhkarViewProps> = ({
           className="px-4 py-2.5 rounded-2xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all"
           style={{
             backgroundColor: activeTab === 'tasbeeh' ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
-            color: activeTab === 'tasbeeh' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+            color: activeTab === 'tasbeeh' ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
             border: activeTab === 'tasbeeh' ? '1px solid rgba(212,175,55,0.45)' : '1px solid var(--border-subtle)',
           }}
         >
@@ -390,7 +390,7 @@ export const AdhkarView: React.FC<AdhkarViewProps> = ({
                           className="inline-block text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full"
                           style={{
                             backgroundColor: done ? 'var(--accent-secondary-soft)' : 'var(--accent-primary-soft)',
-                            color: done ? 'var(--done-ink)' : 'var(--accent-primary)',
+                            color: done ? 'var(--done-ink)' : 'var(--accent-primary-text)',
                           }}
                         >
                           {item.label}
@@ -476,7 +476,7 @@ export const AdhkarView: React.FC<AdhkarViewProps> = ({
                         })
                       }
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-medium cursor-pointer hover:brightness-110"
-                      style={{ color: 'var(--accent-primary)', backgroundColor: 'var(--bg-sunken)' }}
+                      style={{ color: 'var(--accent-primary-text)', backgroundColor: 'var(--bg-sunken)' }}
                     >
                       <Sparkles className="w-3 h-3" />
                       بطاقة

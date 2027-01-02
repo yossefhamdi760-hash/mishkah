@@ -193,7 +193,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
                   {author?.displayName || 'مِشكاة'}
                 </span>
                 {author?.verified && (
-                  <BadgeCheck className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                  <BadgeCheck className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary-text)' }} />
                 )}
               </div>
               <div className="text-[10.5px] truncate" style={{ color: 'var(--text-muted)' }}>
@@ -206,7 +206,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
             className="text-[10px] font-semibold px-2.5 py-1 rounded-full shrink-0"
             style={{
               backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
               border: '1px solid var(--border-subtle)',
             }}
           >
@@ -228,7 +228,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <span
             className="inline-flex items-center gap-1.5 text-[11px] font-medium"
-            style={{ color: 'var(--accent-primary)' }}
+            style={{ color: 'var(--accent-primary-text)' }}
           >
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
             <span>{post.reference}</span>
@@ -276,7 +276,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
               className="inline-flex items-center justify-center p-2 min-h-[36px] min-w-[36px] rounded-xl cursor-pointer transition-all active:scale-95"
               style={{
                 backgroundColor: saved ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                color: saved ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                color: saved ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                 border: saved ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
               }}
               aria-label="حفظ الفائدة"
@@ -328,7 +328,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
             className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-xl text-[11px] font-semibold cursor-pointer transition-all hover:brightness-110"
             style={{
               backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
               border: '1px solid var(--border-strong)',
             }}
           >
@@ -349,7 +349,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
             style={{
               backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
               border: '1px solid var(--border-strong)',
             }}
           >
@@ -396,7 +396,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
             className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all"
             style={{
               backgroundColor: tab === 'feed' ? 'var(--accent-primary-soft)' : 'transparent',
-              color: tab === 'feed' ? 'var(--accent-primary)' : 'var(--text-muted)',
+              color: tab === 'feed' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
               boxShadow: tab === 'feed' ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
             }}
           >
@@ -408,7 +408,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
             className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all"
             style={{
               backgroundColor: tab === 'profiles' ? 'var(--accent-primary-soft)' : 'transparent',
-              color: tab === 'profiles' ? 'var(--accent-primary)' : 'var(--text-muted)',
+              color: tab === 'profiles' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
               boxShadow: tab === 'profiles' ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
             }}
           >
@@ -469,7 +469,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
                   {selectedProfile.displayName}
                 </h2>
                 {selectedProfile.verified && (
-                  <BadgeCheck className="w-5 h-5" style={{ color: 'var(--accent-primary)' }} />
+                  <BadgeCheck className="w-5 h-5" style={{ color: 'var(--accent-primary-text)' }} />
                 )}
                 <span dir="ltr" className="text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>
                   {selectedProfile.handle}
@@ -567,7 +567,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
                           {profile.displayName}
                         </h3>
                         {profile.verified && (
-                          <BadgeCheck className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                          <BadgeCheck className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary-text)' }} />
                         )}
                       </div>
                       <div dir="ltr" className="text-[11px] font-mono truncate text-right" style={{ color: 'var(--text-muted)' }}>
@@ -580,7 +580,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
                   </p>
                   <div className="flex items-center justify-between text-[11px] pt-2 border-t" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
                     <span>{profile.specialty}</span>
-                    <span className="tabular-nums font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                    <span className="tabular-nums font-semibold" style={{ color: 'var(--accent-primary-text)' }}>
                       {count} منشورات
                     </span>
                   </div>
@@ -595,7 +595,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
                   className="w-full py-2.5 rounded-xl text-xs font-bold cursor-pointer transition-all hover:brightness-110"
                   style={{
                     backgroundColor: 'var(--accent-primary-soft)',
-                    color: 'var(--accent-primary)',
+                    color: 'var(--accent-primary-text)',
                     border: '1px solid var(--border-strong)',
                   }}
                 >
@@ -630,7 +630,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
                   className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
                   style={{
                     backgroundColor: 'var(--accent-primary-soft)',
-                    color: 'var(--accent-primary)',
+                    color: 'var(--accent-primary-text)',
                     border: '1px solid var(--border-strong)',
                   }}
                 >
@@ -661,7 +661,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
                 القراءة، والتصفح، وحفظ ومشاركة الفوائد العلمية متاحة للجميع بسلاسة ودون الحاجة إلى تسجيل دخول.
               </p>
               <p>
-                حرصاً على دقّة النقولات وصحة التخريج، تم تهيئة ميزة <strong style={{ color: 'var(--text-primary)' }}>«نشر فائدة»</strong> بنظام صلاحيات مخصّص ليُفتح قريباً <strong style={{ color: 'var(--accent-primary)' }}>للحسابات الموثّقة</strong> فقط فور تفعيل الربط مع قاعدة البيانات (Supabase).
+                حرصاً على دقّة النقولات وصحة التخريج، تم تهيئة ميزة <strong style={{ color: 'var(--text-primary)' }}>«نشر فائدة»</strong> بنظام صلاحيات مخصّص ليُفتح قريباً <strong style={{ color: 'var(--accent-primary-text)' }}>للحسابات الموثّقة</strong> فقط فور تفعيل الربط مع قاعدة البيانات (Supabase).
               </p>
             </div>
 
@@ -673,7 +673,7 @@ export const MajlisView: React.FC<MajlisViewProps> = ({ onOpenStudio, onNotify }
                 border: '1px solid var(--border-subtle)',
               }}
             >
-              <BadgeCheck className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+              <BadgeCheck className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary-text)' }} />
               <span>حالتك الحالية: <strong style={{ color: 'var(--text-primary)' }}>قارئ / زائر</strong> (صلاحية قراءة ومشاركة وحفظ)</span>
             </div>
 

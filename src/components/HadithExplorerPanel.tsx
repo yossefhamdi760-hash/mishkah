@@ -276,7 +276,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
               border: '1px solid var(--border-subtle)',
             }}
           >
-            <Scale className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+            <Scale className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary-text)' }} />
             <span>المنهجية والمصادر</span>
           </button>
         )}
@@ -707,7 +707,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                             })
                           }
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer"
-                          style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+                          style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)' }}
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>بطاقة</span>
@@ -724,7 +724,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                             })
                           }
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer"
-                          style={{ backgroundColor: 'var(--bg-elevated-2)', color: 'var(--accent-primary)' }}
+                          style={{ backgroundColor: 'var(--bg-elevated-2)', color: 'var(--accent-primary-text)' }}
                         >
                           <GitBranch className="w-3.5 h-3.5" />
                           <span>شجرة السند</span>
@@ -777,7 +777,7 @@ export const HadithExplorerPanel: React.FC<HadithExplorerPanelProps> = ({
                 className="px-6 py-2.5 rounded-full text-xs font-semibold cursor-pointer transition-all hover:brightness-110"
                 style={{
                   backgroundColor: 'var(--accent-primary-soft)',
-                  color: 'var(--accent-primary)',
+                  color: 'var(--accent-primary-text)',
                   border: '1px solid var(--border-strong)',
                 }}
               >

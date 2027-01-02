@@ -777,7 +777,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
               style={{
                 backgroundColor: timerRunning || timerOpen ? 'var(--accent-primary-soft)' : 'transparent',
-                color: timerRunning || timerOpen ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                color: timerRunning || timerOpen ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                 border: timerRunning ? '1px solid var(--border-strong)' : '1px solid transparent',
               }}
             >
@@ -798,7 +798,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
               style={{
                 backgroundColor: settings.focusMode ? 'var(--accent-primary-soft)' : 'transparent',
-                color: settings.focusMode ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                color: settings.focusMode ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                 border: settings.focusMode ? '1px solid var(--border-strong)' : '1px solid transparent',
               }}
             >
@@ -818,7 +818,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
               style={{
                 backgroundColor: settingsOpen ? 'var(--accent-primary-soft)' : 'transparent',
-                color: settingsOpen ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                color: settingsOpen ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
               }}
             >
               <SlidersHorizontal className="w-4 h-4" />
@@ -837,7 +837,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer"
               style={{
                 backgroundColor: tocOpen ? 'var(--accent-primary-soft)' : 'transparent',
-                color: tocOpen ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                color: tocOpen ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
               }}
             >
               <List className="w-4 h-4" />
@@ -929,7 +929,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 className="inline-flex items-center gap-2 text-xs font-ui px-3.5 py-1 rounded-full mb-5"
                 style={{
                   backgroundColor: 'var(--accent-primary-soft)',
-                  color: 'var(--accent-primary)',
+                  color: 'var(--accent-primary-text)',
                   border: '1px solid var(--border-strong)',
                 }}
               >
@@ -1029,7 +1029,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                     <h2
                       {...commonProps}
                       className={`${commonProps.className} font-reading text-[1.34em] font-bold leading-[1.48] ${showChapterDivider ? 'pt-2' : 'pt-8'} pb-1 text-right flex items-center gap-3`}
-                      style={{ color: 'var(--accent-primary)' }}
+                      style={{ color: 'var(--accent-primary-text)' }}
                     >
                       <span
                         className="w-1.5 h-1.5 rounded-full shrink-0 opacity-85"
@@ -1133,7 +1133,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               className="inline-flex items-center justify-center w-12 h-12 rounded-2xl mb-4"
               style={{
                 backgroundColor: 'var(--accent-primary-soft)',
-                color: 'var(--accent-primary)',
+                color: 'var(--accent-primary-text)',
                 border: '1px solid var(--border-strong)',
               }}
             >
@@ -1199,7 +1199,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               <span className="hidden sm:inline">السابق</span>
             </button>
 
-            <span className="tabular-nums px-2 text-[11px] sm:text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>
+            <span className="tabular-nums px-2 text-[11px] sm:text-xs font-semibold" style={{ color: 'var(--accent-primary-text)' }}>
               صفحة {safePageIndex + 1} من {totalPages}
             </span>
 
@@ -1224,7 +1224,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               {currentChapterTitle}
             </span>
             <span className="opacity-35">|</span>
-            <span className="tabular-nums font-semibold" style={{ color: 'var(--accent-primary)' }}>
+            <span className="tabular-nums font-semibold" style={{ color: 'var(--accent-primary-text)' }}>
               {progressPercent}%
             </span>
             {settings.focusMode && (
@@ -1302,7 +1302,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                     }`}
                     style={{
                       backgroundColor: active ? 'var(--accent-primary-soft)' : 'transparent',
-                      color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                      color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                       fontWeight: active ? 600 : item.level === 1 ? 600 : 400,
                     }}
                   >
@@ -1349,7 +1349,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         >
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-              <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+              <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
               <span>إعدادات القراءة</span>
             </h3>
             <button
@@ -1375,7 +1375,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-medium transition-all cursor-pointer"
                 style={{
                   backgroundColor: settings.readingMode === 'scroll' ? 'var(--accent-primary-soft)' : 'var(--bg-elevated-2)',
-                  color: settings.readingMode === 'scroll' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  color: settings.readingMode === 'scroll' ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                   border: settings.readingMode === 'scroll' ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -1388,7 +1388,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-medium transition-all cursor-pointer"
                 style={{
                   backgroundColor: settings.readingMode === 'paginated' ? 'var(--accent-primary-soft)' : 'var(--bg-elevated-2)',
-                  color: settings.readingMode === 'paginated' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  color: settings.readingMode === 'paginated' ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                   border: settings.readingMode === 'paginated' ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -1430,7 +1430,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                     className={`py-2.5 px-3 rounded-xl text-xs font-medium transition-all cursor-pointer ${f.preview}`}
                     style={{
                       backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-elevated-2)',
-                      color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                      color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                       border: active ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
                     }}
                   >
@@ -1445,7 +1445,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span style={{ color: 'var(--text-muted)' }}>حجم الخط</span>
-              <span className="font-semibold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+              <span className="font-semibold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
                 {settings.fontSize}px
               </span>
             </div>
@@ -1464,7 +1464,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span style={{ color: 'var(--text-muted)' }}>تباعد الأسطر</span>
-              <span className="font-semibold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+              <span className="font-semibold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
                 {settings.lineHeight.toFixed(2)}
               </span>
             </div>
@@ -1483,7 +1483,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span style={{ color: 'var(--text-muted)' }}>عرض العمود</span>
-              <span className="font-semibold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+              <span className="font-semibold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
                 {settings.maxWidth}px
               </span>
             </div>
@@ -1510,7 +1510,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
                 style={{
                   backgroundColor: settings.textAlign === 'right' ? 'var(--accent-primary-soft)' : 'var(--bg-elevated-2)',
-                  color: settings.textAlign === 'right' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                  color: settings.textAlign === 'right' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                   border: settings.textAlign === 'right' ? '1px solid var(--border-strong)' : '1px solid transparent',
                 }}
               >
@@ -1523,7 +1523,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
                 style={{
                   backgroundColor: settings.textAlign === 'justify' ? 'var(--accent-primary-soft)' : 'var(--bg-elevated-2)',
-                  color: settings.textAlign === 'justify' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                  color: settings.textAlign === 'justify' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                   border: settings.textAlign === 'justify' ? '1px solid var(--border-strong)' : '1px solid transparent',
                 }}
               >
@@ -1558,7 +1558,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         >
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold flex items-center gap-2">
-              <Timer className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+              <Timer className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
               <span>مؤقت القراءة الهادئ</span>
             </h3>
             <button
@@ -1605,7 +1605,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                   className="py-2 rounded-xl text-xs font-medium cursor-pointer transition-all"
                   style={{
                     backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-elevated-2)',
-                    color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                    color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                     border: active ? '1px solid var(--border-strong)' : '1px solid transparent',
                   }}
                 >
@@ -1739,7 +1739,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                       className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-medium cursor-pointer"
                       style={{ backgroundColor: 'var(--bg-elevated-2)', color: 'var(--text-primary)' }}
                     >
-                      <MessageSquarePlus className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+                      <MessageSquarePlus className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary-text)' }} />
                       <span>هامش</span>
                     </button>
                     <button
@@ -1819,7 +1819,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium cursor-pointer hover:bg-white/5"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  <MessageSquarePlus className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+                  <MessageSquarePlus className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary-text)' }} />
                   <span>هامش</span>
                 </button>
                 <button
@@ -1981,7 +1981,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                     setActiveHighlight(null)
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-                  style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+                  style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)' }}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>بطاقة</span>
@@ -2049,7 +2049,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
           >
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold flex items-center gap-2">
-                <Keyboard className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+                <Keyboard className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
                 <span>اختصارات لوحة المفاتيح</span>
               </h3>
               <button type="button" onClick={() => setShortcutsOpen(false)} className="cursor-pointer p-1">
@@ -2073,7 +2073,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                     className="px-2 py-0.5 rounded-md font-mono text-[11px] font-semibold"
                     style={{
                       backgroundColor: 'var(--bg-sunken)',
-                      color: 'var(--accent-primary)',
+                      color: 'var(--accent-primary-text)',
                       border: '1px solid var(--border-subtle)',
                     }}
                   >

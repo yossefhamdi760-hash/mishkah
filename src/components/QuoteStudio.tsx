@@ -802,7 +802,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
               <div className="px-0.5 min-w-0">
                 <div
                   className={`${compact ? 'text-[9.5px] text-center' : 'text-[11px]'} font-semibold truncate`}
-                  style={{ color: active ? 'var(--accent-primary)' : 'var(--text-primary)' }}
+                  style={{ color: active ? 'var(--accent-primary-text)' : 'var(--text-primary)' }}
                 >
                   {compact ? tpl.label.replace('المخطوطة ', '').replace('غلاف كتاب ', '').replace('البطاقة ', '') : tpl.label}
                 </div>
@@ -864,7 +864,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
-            <ImagePlus className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+            <ImagePlus className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary-text)' }} />
             <span>صورة خلفية مخصصة</span>
           </span>
           {config.customBgImage && (
@@ -886,7 +886,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
           className="w-full py-2 px-3 rounded-xl text-[11px] font-medium cursor-pointer transition-all flex items-center justify-center gap-2 hover:brightness-110"
           style={{
             backgroundColor: config.customBgImage ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
-            color: config.customBgImage ? 'var(--accent-primary)' : 'var(--text-primary)',
+            color: config.customBgImage ? 'var(--accent-primary-text)' : 'var(--text-primary)',
             border: config.customBgImage ? '1px solid var(--accent-primary)' : '1px dashed var(--border-strong)',
           }}
         >
@@ -899,7 +899,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10.5px]">
                 <span style={{ color: 'var(--text-muted)' }}>التعتيم</span>
-                <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+                <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
                   {config.customBgOverlay ?? 52}%
                 </span>
               </div>
@@ -919,7 +919,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10.5px]">
                 <span style={{ color: 'var(--text-muted)' }}>الضبابية</span>
-                <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+                <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
                   {config.customBgBlur ?? 4}px
                 </span>
               </div>
@@ -955,7 +955,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 className="py-1.5 px-1 rounded-xl text-[10px] font-medium cursor-pointer transition-all truncate"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                   border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -969,7 +969,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[10.5px]">
               <span style={{ color: 'var(--text-muted)' }}>شفافية الملمس</span>
-              <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+              <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
                 {config.textureOpacity ?? 24}%
               </span>
             </div>
@@ -991,7 +991,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
       {/* Lighting / Glow Mode */}
       <div className="space-y-1.5">
         <div className="text-[11px] font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
-          <SunMedium className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+          <SunMedium className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary-text)' }} />
           <span>الإضاءة والتوهج</span>
         </div>
         <div className="grid grid-cols-3 gap-1.5">
@@ -1011,7 +1011,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 className="py-1.5 rounded-xl text-[10.5px] font-medium cursor-pointer transition-all"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                   border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -1032,7 +1032,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 type="button"
                 onClick={() => setConfig((prev) => ({ ...prev, customTextColor: '' }))}
                 className="text-[10px] cursor-pointer"
-                style={{ color: 'var(--accent-primary)' }}
+                style={{ color: 'var(--accent-primary-text)' }}
               >
                 تلقائي
               </button>
@@ -1075,7 +1075,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 type="button"
                 onClick={() => setConfig((prev) => ({ ...prev, customAccentColor: '' }))}
                 className="text-[10px] cursor-pointer"
-                style={{ color: 'var(--accent-primary)' }}
+                style={{ color: 'var(--accent-primary-text)' }}
               >
                 افتراضي
               </button>
@@ -1129,7 +1129,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                   }))
                 }
                 className="inline-flex items-center gap-0.5 text-[10px] cursor-pointer"
-                style={{ color: 'var(--accent-primary)' }}
+                style={{ color: 'var(--accent-primary-text)' }}
               >
                 <RotateCcw className="w-2.5 h-2.5" /> القالب
               </button>
@@ -1194,7 +1194,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 }`}
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-primary)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-primary)',
                   border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -1214,7 +1214,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
           <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
             حجم الخط
           </span>
-          <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+          <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
             {config.fontSize}px
           </span>
         </div>
@@ -1236,7 +1236,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             <span className="font-medium" style={{ color: 'var(--text-muted)' }}>
               تباعد السطور
             </span>
-            <span className="font-semibold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+            <span className="font-semibold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
               {(config.lineHeightMultiplier || 1).toFixed(2)}×
             </span>
           </div>
@@ -1279,7 +1279,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                   className="inline-flex items-center justify-center gap-1 py-1.5 rounded-xl text-[10.5px] font-medium transition-all cursor-pointer"
                   style={{
                     backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                    color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                    color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                     border: active ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                   }}
                 >
@@ -1313,7 +1313,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 className="py-2 px-1 rounded-xl flex flex-col items-center gap-1 transition-all cursor-pointer"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                   border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -1352,7 +1352,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 className="py-2 px-1.5 rounded-xl text-[10.5px] font-medium cursor-pointer transition-all truncate"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                   border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -1370,7 +1370,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-medium cursor-pointer transition-all"
         style={{
           backgroundColor: config.showQuoteMarks ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-          color: config.showQuoteMarks ? 'var(--accent-primary)' : 'var(--text-muted)',
+          color: config.showQuoteMarks ? 'var(--accent-primary-text)' : 'var(--text-muted)',
           border: config.showQuoteMarks ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
         }}
       >
@@ -1397,7 +1397,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
           <div className="flex items-center gap-2">
             <span
               className="w-7 h-7 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+              style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)' }}
             >
               <Sparkles className="w-3.5 h-3.5" />
             </span>
@@ -1420,7 +1420,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
 
         <div className="pt-3 border-t space-y-2.5" style={{ borderColor: 'var(--border-subtle)' }}>
           <div className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
-            <LayoutGrid className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+            <LayoutGrid className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary-text)' }} />
             <span>8 قوالب فنية ومعمارية</span>
           </div>
           {renderTemplatesControls(false)}
@@ -1458,7 +1458,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 border: '1px solid var(--border-subtle)',
               }}
             >
-              <Frame className="w-3 h-3" style={{ color: 'var(--accent-primary)' }} />
+              <Frame className="w-3 h-3" style={{ color: 'var(--accent-primary-text)' }} />
               <span>{dims.ratio}</span>
               <span className="opacity-45">·</span>
               <span>
@@ -1534,7 +1534,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         <div className="flex items-center gap-2 pb-2.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
           <span
             className="w-7 h-7 rounded-lg flex items-center justify-center"
-            style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+            style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)' }}
           >
             <Palette className="w-3.5 h-3.5" />
           </span>
@@ -1623,7 +1623,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
               className="p-1.5 rounded-lg cursor-pointer"
               style={{
                 backgroundColor: config.customBgImage ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
-                color: config.customBgImage ? 'var(--accent-primary)' : 'var(--text-muted)',
+                color: config.customBgImage ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                 border: config.customBgImage ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
               }}
             >
@@ -1727,7 +1727,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 className="relative flex flex-col items-center justify-center gap-0.5 py-2 rounded-xl cursor-pointer transition-all active:scale-95"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'transparent',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                 }}
               >
                 <Icon className="w-[17px] h-[17px]" />
@@ -1770,7 +1770,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-[11.5px] font-bold cursor-pointer transition-all"
         style={{
           backgroundColor: studioMode === 'card' ? 'var(--accent-primary-soft)' : 'transparent',
-          color: studioMode === 'card' ? 'var(--accent-primary)' : 'var(--text-muted)',
+          color: studioMode === 'card' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
           boxShadow: studioMode === 'card' ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
         }}
       >
@@ -1785,7 +1785,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-[11.5px] font-bold cursor-pointer transition-all"
         style={{
           backgroundColor: studioMode === 'video' ? 'var(--accent-primary-soft)' : 'transparent',
-          color: studioMode === 'video' ? 'var(--accent-primary)' : 'var(--text-muted)',
+          color: studioMode === 'video' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
           boxShadow: studioMode === 'video' ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
         }}
       >
@@ -1822,7 +1822,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
               className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
               style={{
                 backgroundColor: 'var(--accent-primary-soft)',
-                color: 'var(--accent-primary)',
+                color: 'var(--accent-primary-text)',
               }}
             >
               {studioMode === 'video' ? <Film className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
@@ -1881,7 +1881,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <span
               className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-              style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+              style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)' }}
             >
               {studioMode === 'video' ? <Film className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
             </span>

@@ -1156,14 +1156,14 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-bold"
             style={{ color: 'var(--text-primary)' }}
           >
-            <BookOpen className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+            <BookOpen className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary-text)' }} />
             <span>السورة ونطاق الآيات</span>
           </span>
           <span
             className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full tabular-nums shrink-0"
             style={{
               backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
             }}
           >
             {formatAyahCountLabel(selectedCount)}
@@ -1237,7 +1237,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer transition-all hover:brightness-110 active:scale-95 disabled:opacity-45 shrink-0"
                   style={{
                     backgroundColor: 'var(--accent-primary-soft)',
-                    color: 'var(--accent-primary)',
+                    color: 'var(--accent-primary-text)',
                     border: '1px solid color-mix(in srgb, var(--accent-primary) 28%, transparent)',
                   }}
                 >
@@ -1371,7 +1371,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                 className="py-2 px-1 rounded-lg text-[10px] font-semibold cursor-pointer transition-all truncate disabled:opacity-50"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                   border: active ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -1383,7 +1383,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
 
         {loadingSurah && (
           <div className="flex items-center gap-1.5 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-            <Loader2 className="w-3 h-3 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+            <Loader2 className="w-3 h-3 animate-spin" style={{ color: 'var(--accent-primary-text)' }} />
             <span>جارٍ تحميل نص السورة بالرسم العثماني...</span>
           </div>
         )}
@@ -1405,7 +1405,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
           className="inline-flex items-center gap-1.5 text-xs font-bold"
           style={{ color: 'var(--text-primary)' }}
         >
-          <Headphones className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+          <Headphones className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary-text)' }} />
           <span>القارئ</span>
         </div>
         <div className="grid grid-cols-1 gap-1.5">
@@ -1432,7 +1432,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                 <div className="min-w-0">
                   <div
                     className="text-xs font-semibold truncate"
-                    style={{ color: active ? 'var(--accent-primary)' : 'var(--text-primary)' }}
+                    style={{ color: active ? 'var(--accent-primary-text)' : 'var(--text-primary)' }}
                   >
                     الشيخ {r.name}
                   </div>
@@ -1475,7 +1475,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                 className="min-w-0 py-2.5 px-1.5 rounded-xl flex flex-col items-center gap-1 cursor-pointer transition-all disabled:opacity-55"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                   border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -1500,7 +1500,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
             className="text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums"
             style={{
               backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
             }}
           >
             {toArabicDigits(QURAN_VIDEO_THEMES.length)} سمة
@@ -1547,7 +1547,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                 </div>
                 <div
                   className="text-[10px] font-bold text-center leading-tight truncate px-0.5"
-                  style={{ color: active ? 'var(--accent-primary)' : 'var(--text-primary)' }}
+                  style={{ color: active ? 'var(--accent-primary-text)' : 'var(--text-primary)' }}
                 >
                   {theme.label}
                 </div>
@@ -1580,7 +1580,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                 className="min-w-0 px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 text-[11px] font-semibold cursor-pointer transition-all disabled:opacity-55"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                   border: active ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -1664,7 +1664,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                 className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                 style={{
                   backgroundColor: 'var(--accent-primary-soft)',
-                  color: 'var(--accent-primary)',
+                  color: 'var(--accent-primary-text)',
                 }}
               >
                 <Film className="w-3.5 h-3.5" />
@@ -1771,7 +1771,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                   className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold truncate max-w-[165px] sm:max-w-none"
                   style={{
                     backgroundColor: 'var(--accent-primary-soft)',
-                    color: 'var(--accent-primary)',
+                    color: 'var(--accent-primary-text)',
                   }}
                 >
                   {activeSurahMeta.name} ·{' '}
@@ -1921,7 +1921,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                     <div className="flex items-center justify-between gap-2 text-[10.5px] min-w-0">
                       <span
                         className="inline-flex items-center gap-1.5 font-semibold truncate"
-                        style={{ color: previewPlaying || previewPausedMidway ? 'var(--accent-primary)' : 'var(--text-secondary)' }}
+                        style={{ color: previewPlaying || previewPausedMidway ? 'var(--accent-primary-text)' : 'var(--text-secondary)' }}
                       >
                         {(previewPlaying || previewPausedMidway) && (
                           <span
@@ -2048,13 +2048,13 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                   >
                     <Loader2
                       className="w-3.5 h-3.5 animate-spin shrink-0"
-                      style={{ color: 'var(--accent-primary)' }}
+                      style={{ color: 'var(--accent-primary-text)' }}
                     />
                     <span className="truncate">{progress.label || 'جارٍ تجهيز الفيديو...'}</span>
                   </span>
                   <span
                     className="font-bold tabular-nums shrink-0 inline-flex items-center gap-1.5"
-                    style={{ color: 'var(--accent-primary)' }}
+                    style={{ color: 'var(--accent-primary-text)' }}
                   >
                     <span>{progress.percent}%</span>
                     {progress.totalSeconds > 0 && (
@@ -2377,7 +2377,7 @@ export const QuranVideoStudio: React.FC<QuranVideoStudioProps> = ({
                       {isTargetActive && (
                         <Check
                           className="w-4 h-4 shrink-0 stroke-[2.5]"
-                          style={{ color: 'var(--accent-primary)' }}
+                          style={{ color: 'var(--accent-primary-text)' }}
                         />
                       )}
                     </button>

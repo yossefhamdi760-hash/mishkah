@@ -264,7 +264,7 @@ export const ArtisticObservatory: React.FC<ObservatorySharedProps> = ({
       data-observatory-root
       className={
         isExpanded
-          ? 'fixed inset-0 z-[80] w-screen h-dvh bg-[#090F24] flex flex-col overflow-hidden select-none'
+          ? 'fixed inset-0 z-[80] w-screen h-dvh bg-[#0B122B] flex flex-col overflow-hidden select-none'
           : 'relative w-full select-none'
       }
       onClick={() => {
@@ -283,11 +283,11 @@ export const ArtisticObservatory: React.FC<ObservatorySharedProps> = ({
             : 'relative w-full h-[330px] sm:h-[440px] lg:h-[500px] rounded-[24px] sm:rounded-[28px] overflow-hidden touch-none cursor-grab active:cursor-grabbing'
         }
         style={{
-          background: 'linear-gradient(155deg, #090F24 0%, #141B3A 46%, #1D1E42 78%, #0E152E 100%)',
-          border: isExpanded ? 'none' : '1px solid var(--border-subtle)',
+          background: 'radial-gradient(120% 95% at 50% 42%, #1C3B70 0%, #112047 52%, #0B122B 100%)',
+          border: isExpanded ? 'none' : '1px solid rgba(41, 90, 150, 0.6)',
           boxShadow: isExpanded
             ? 'none'
-            : '0 26px 70px -28px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255,255,255,0.1)',
+            : '0 22px 60px -28px rgba(3, 8, 22, 0.8), inset 0 1px 0 rgba(184, 215, 255, 0.14)',
         }}
       >
       {/* Pure Lightweight SVG Anime/Celestial Scene with smooth zoom & pan */}
@@ -307,14 +307,14 @@ export const ArtisticObservatory: React.FC<ObservatorySharedProps> = ({
       >
         <defs>
           <radialGradient id="art-sky-nebula-1" cx="72%" cy="22%" r="48%">
-            <stop offset="0%" stopColor="#E6B86A" stopOpacity="0.22" />
-            <stop offset="45%" stopColor="#5C4D9A" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#090F24" stopOpacity="0" />
+            <stop offset="0%" stopColor="#E5C158" stopOpacity="0.18" />
+            <stop offset="45%" stopColor="#3A7DD8" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#0B122B" stopOpacity="0" />
           </radialGradient>
           <radialGradient id="art-sky-nebula-2" cx="22%" cy="76%" r="52%">
-            <stop offset="0%" stopColor="#3BB29E" stopOpacity="0.22" />
-            <stop offset="50%" stopColor="#2A4A8A" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#090F24" stopOpacity="0" />
+            <stop offset="0%" stopColor="#B8D7FF" stopOpacity="0.18" />
+            <stop offset="50%" stopColor="#1C3B70" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#0B122B" stopOpacity="0" />
           </radialGradient>
           <radialGradient id="art-earth-halo" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#7FD8FF" stopOpacity="0.38" />
@@ -475,22 +475,22 @@ export const ArtisticObservatory: React.FC<ObservatorySharedProps> = ({
       </div>
 
       {/* Top-Right Astronomical Date Overlay */}
-      <div className="pointer-events-none z-20 absolute top-3 right-3 sm:top-4 sm:right-6 max-w-[48%] sm:max-w-[56%]">
+      <div className="pointer-events-none z-20 absolute top-3 right-3 sm:top-4 sm:right-6 max-w-[54%] sm:max-w-[58%]">
         <div
           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[10.5px] font-medium mb-1"
           style={{
-            backgroundColor: 'rgba(12, 18, 38, 0.9)',
-            border: '1px solid rgba(246, 211, 101, 0.36)',
-            color: '#F6D365',
+            backgroundColor: 'rgba(28, 59, 112, 0.78)',
+            border: '1px solid rgba(229, 193, 88, 0.5)',
+            color: '#E5C158',
           }}
         >
           <Sparkles className="w-3 h-3" />
           <span>الوضع الفني الخفيف · افتراضي سريع</span>
         </div>
-        <h1 className="font-reading text-lg sm:text-2xl lg:text-[28px] font-bold leading-tight drop-shadow text-[#F6F0E6]">
+        <h1 className="font-reading text-[15px] sm:text-2xl lg:text-[28px] font-bold leading-snug drop-shadow text-[#FFF9EC] text-balance">
           {hijriDateLabel}
         </h1>
-        <p className="text-[10.5px] sm:text-xs mt-0.5 text-[#D8E2F4]/80">
+        <p className="text-[10.5px] sm:text-xs mt-0.5 text-[#B8D7FF]">
           {gregorianDateLabel} م · {phaseInfo.name}
         </p>
       </div>
@@ -617,7 +617,7 @@ export const ArtisticObservatory: React.FC<ObservatorySharedProps> = ({
       </div>
 
       {/* Interactive Bottom Daily Strip + Unclipped Floating Hadith Card */}
-      <div className={isExpanded ? 'px-3 sm:px-6 pb-3 pt-1 bg-[#090F24] border-t border-white/10 shrink-0' : ''}>
+      <div className={isExpanded ? 'px-3 sm:px-6 pb-3 pt-1 bg-[#0B122B] border-t border-[#295A96]/60 shrink-0' : ''}>
         <ObservatoryDayStrip
           monthDays={monthDays}
           activeHijriDay={activeHijriDay}

@@ -232,7 +232,7 @@ export const ImamsGeoMapView: React.FC<ImamsGeoMapViewProps> = ({ onSelectNarrat
             className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
             style={{
               backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
               border: '1px solid var(--border-strong)',
             }}
           >
@@ -294,7 +294,7 @@ export const ImamsGeoMapView: React.FC<ImamsGeoMapViewProps> = ({ onSelectNarrat
                 type="button"
                 onClick={() => setActiveImams(IMAM_JOURNEYS.map((j) => j.id))}
                 className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer"
-                style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--accent-primary)' }}
+                style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--accent-primary-text)' }}
               >
                 تشغيل التسعة
               </button>
@@ -391,7 +391,7 @@ export const ImamsGeoMapView: React.FC<ImamsGeoMapViewProps> = ({ onSelectNarrat
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11.5px] font-semibold shrink-0 cursor-pointer transition-all"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                   border: active ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -656,7 +656,7 @@ export const ImamsGeoMapView: React.FC<ImamsGeoMapViewProps> = ({ onSelectNarrat
             <div className="surface-card rounded-3xl p-4 sm:p-5 space-y-3 max-h-[540px] overflow-y-auto">
               <div className="flex items-start justify-between gap-2 pb-2.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                 <div>
-                  <span className="text-[10.5px] font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                  <span className="text-[10.5px] font-semibold" style={{ color: 'var(--accent-primary-text)' }}>
                     {selectedCity.region}
                   </span>
                   <h3 className="font-reading text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
@@ -681,7 +681,7 @@ export const ImamsGeoMapView: React.FC<ImamsGeoMapViewProps> = ({ onSelectNarrat
                     border: '1px solid var(--border-strong)',
                   }}
                 >
-                  <div className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--accent-primary)' }}>
+                  <div className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--accent-primary-text)' }}>
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>نقطة التقاء ({fmt(selectedCityMeeting.imams.length)} أئمة)</span>
                   </div>
@@ -732,7 +732,7 @@ export const ImamsGeoMapView: React.FC<ImamsGeoMapViewProps> = ({ onSelectNarrat
                           </div>
                           <span
                             className="text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums shrink-0"
-                            style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--accent-primary)' }}
+                            style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--accent-primary-text)' }}
                           >
                             {fmtNum(n.narrationCount)}
                           </span>
@@ -746,7 +746,7 @@ export const ImamsGeoMapView: React.FC<ImamsGeoMapViewProps> = ({ onSelectNarrat
           ) : mode === 'journeys' ? (
             <div className="surface-card rounded-3xl p-4 sm:p-5 space-y-3.5 max-h-[540px] overflow-y-auto">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+                <Sparkles className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
                 <h3 className="font-reading text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
                   نقاط الالتقاء ({fmt(meetingPoints.length)})
                 </h3>
@@ -763,7 +763,7 @@ export const ImamsGeoMapView: React.FC<ImamsGeoMapViewProps> = ({ onSelectNarrat
                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer transition-all hover:brightness-110"
                     style={{
                       backgroundColor: 'var(--accent-primary-soft)',
-                      color: 'var(--accent-primary)',
+                      color: 'var(--accent-primary-text)',
                       border: '1px solid var(--border-strong)',
                     }}
                   >

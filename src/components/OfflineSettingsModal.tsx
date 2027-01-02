@@ -123,7 +123,7 @@ export const OfflineSettingsModal: React.FC<OfflineSettingsModalProps> = ({
               className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
               style={{
                 backgroundColor: 'var(--accent-primary-soft)',
-                color: 'var(--accent-primary)',
+                color: 'var(--accent-primary-text)',
                 border: '1px solid var(--border-strong)',
               }}
             >
@@ -161,7 +161,7 @@ export const OfflineSettingsModal: React.FC<OfflineSettingsModalProps> = ({
 
         {loading && !summary ? (
           <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-            <Loader2 className="w-6 h-6 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+            <Loader2 className="w-6 h-6 animate-spin" style={{ color: 'var(--accent-primary-text)' }} />
             <span>جارٍ حساب مساحة الكاش المحلية...</span>
           </div>
         ) : summary ? (
@@ -175,7 +175,7 @@ export const OfflineSettingsModal: React.FC<OfflineSettingsModalProps> = ({
                 <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
                   المساحة المستخدمة في الكاش
                 </span>
-                <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+                <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
                   {formatBytesAr(summary.usageBytes > 0 ? summary.usageBytes : totalMishkahCached)}
                 </span>
               </div>
@@ -222,7 +222,7 @@ export const OfflineSettingsModal: React.FC<OfflineSettingsModalProps> = ({
                 className="rounded-2xl p-3.5 flex items-center gap-3"
                 style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
               >
-                <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}>
+                <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)' }}>
                   <BookOpen className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
@@ -258,7 +258,7 @@ export const OfflineSettingsModal: React.FC<OfflineSettingsModalProps> = ({
                 className="rounded-2xl p-3.5 flex items-center gap-3"
                 style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
               >
-                <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}>
+                <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)' }}>
                   <Sparkles className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">

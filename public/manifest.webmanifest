@@ -9,8 +9,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
-  "background_color": "#07090D",
-  "theme_color": "#07090D",
+  "background_color": "#0B122B",
+  "theme_color": "#0B122B",
   "categories": ["lifestyle", "education", "books"],
   "icons": [
     {

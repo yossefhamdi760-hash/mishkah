@@ -292,7 +292,7 @@ export const BookCover: React.FC<BookCoverProps> = ({
                 className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                 style={{ color: 'var(--text-primary)' }}
               >
-                <BookOpen className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+                <BookOpen className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary-text)' }} />
                 <span>فتح للقراءة</span>
               </button>
               <div className="my-1 h-px" style={{ backgroundColor: 'var(--border-subtle)' }} />

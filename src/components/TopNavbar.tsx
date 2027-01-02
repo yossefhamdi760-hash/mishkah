@@ -45,7 +45,7 @@ const PRIMARY_NAV: Array<{
   featured?: boolean
 }> = [
   { id: 'home', label: 'المرصد', icon: MoonStar },
-  { id: 'isnad', label: 'شبكة الأحاديث', icon: Network, featured: true },
+  { id: 'isnad', label: 'الشبكة', icon: Network, featured: true },
   { id: 'quran', label: 'المصحف', icon: BookOpen },
   { id: 'prayer', label: 'المواقيت', icon: Compass },
   { id: 'adhkar', label: 'الأذكار', icon: Heart },
@@ -108,19 +108,19 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       className="hidden md:block sticky top-0 z-40 w-full transition-colors duration-300"
       style={{
         backgroundColor: isCosmicMode
-          ? 'rgba(5, 8, 17, 0.72)'
-          : 'color-mix(in srgb, var(--bg-canvas) 78%, transparent)',
+          ? 'rgba(11, 18, 43, 0.84)'
+          : 'color-mix(in srgb, var(--bg-canvas) 82%, transparent)',
         backdropFilter: 'blur(18px) saturate(150%)',
         WebkitBackdropFilter: 'blur(18px) saturate(150%)',
         borderBottom: isCosmicMode
-          ? '1px solid rgba(148, 163, 184, 0.14)'
+          ? '1px solid rgba(41, 90, 150, 0.65)'
           : '1px solid var(--border-subtle)',
         boxShadow: isCosmicMode
-          ? '0 8px 32px -18px rgba(0, 0, 0, 0.85)'
-          : '0 6px 24px -18px rgba(0, 0, 0, 0.35)',
+          ? '0 10px 32px -18px rgba(3, 8, 22, 0.88)'
+          : '0 8px 26px -18px rgba(3, 8, 22, 0.52)',
       }}
     >
-      <div className="w-full max-w-[1600px] mx-auto px-4 lg:px-6 xl:px-8 h-[62px] flex items-center justify-between gap-3">
+      <div className="w-full max-w-[1600px] mx-auto px-3 lg:px-4 xl:px-6 h-[62px] flex items-center justify-between gap-2 overflow-visible">
         {/* Start: Brand Logo */}
         <button
           type="button"
@@ -136,13 +136,13 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         {/* Center: Primary Slim Navigation Tabs */}
         <nav
           aria-label="التنقل الرئيسي"
-          className="flex items-center gap-1 lg:gap-1.5 min-w-0 px-1.5 py-1 rounded-2xl"
+          className="flex items-center gap-0.5 xl:gap-1 px-1 py-1 rounded-2xl shrink-0"
           style={{
             backgroundColor: isCosmicMode
-              ? 'rgba(13, 19, 36, 0.56)'
-              : 'color-mix(in srgb, var(--bg-elevated) 68%, transparent)',
+              ? 'rgba(28, 59, 112, 0.68)'
+              : 'color-mix(in srgb, var(--bg-elevated) 85%, transparent)',
             border: isCosmicMode
-              ? '1px solid rgba(255, 255, 255, 0.08)'
+              ? '1px solid #295A96'
               : '1px solid var(--border-subtle)',
           }}
         >
@@ -158,34 +158,30 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   setMoreOpen(false)
                   onChangeSection(item.id)
                 }}
-                className="relative inline-flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 rounded-xl text-[12px] lg:text-[12.5px] font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 hover:brightness-110"
+                className="relative inline-flex items-center gap-1 xl:gap-1.5 px-1.5 xl:px-2.5 2xl:px-3 py-1.5 rounded-xl text-[11px] xl:text-[12px] font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 hover:brightness-110"
                 style={{
                   background: active
                     ? featured
-                      ? 'linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(56, 189, 248, 0.16))'
-                      : 'var(--accent-primary-soft)'
+                      ? 'linear-gradient(135deg, rgba(229, 193, 88, 0.28), rgba(58, 125, 216, 0.38))'
+                      : 'var(--accent-primary)'
                     : featured
-                      ? 'rgba(212, 175, 55, 0.08)'
+                      ? 'rgba(229, 193, 88, 0.12)'
                       : 'transparent',
                   color: active
                     ? featured
-                      ? '#F7DC88'
-                      : isCosmicMode
-                        ? '#F8FAFC'
-                        : 'var(--accent-primary)'
+                      ? '#FFF9EC'
+                      : 'var(--accent-primary-ink)'
                     : featured
-                      ? isCosmicMode
-                        ? '#E5C663'
-                        : 'var(--accent-primary)'
+                      ? 'var(--gold-text)'
                       : isCosmicMode
-                        ? 'rgba(226, 232, 240, 0.78)'
-                        : 'var(--text-secondary)',
+                        ? '#FFF9EC'
+                        : 'var(--text-primary)',
                   boxShadow: active
                     ? featured
-                      ? 'inset 0 0 0 1px rgba(242, 201, 76, 0.45), 0 0 18px -6px rgba(212, 175, 55, 0.45)'
-                      : 'inset 0 0 0 1px var(--border-strong)'
+                      ? 'inset 0 0 0 1px rgba(229, 193, 88, 0.6), 0 0 18px -6px rgba(229, 193, 88, 0.5)'
+                      : '0 4px 14px -4px var(--accent-primary-glow)'
                     : featured
-                      ? 'inset 0 0 0 1px rgba(212, 175, 55, 0.22)'
+                      ? 'inset 0 0 0 1px rgba(229, 193, 88, 0.36)'
                       : 'none',
                 }}
               >
@@ -194,7 +190,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                 {featured && !active && (
                   <span
                     className="w-1.5 h-1.5 rounded-full animate-soft-pulse shrink-0"
-                    style={{ backgroundColor: '#F2C94C' }}
+                    style={{ backgroundColor: '#E5C158' }}
                     aria-hidden="true"
                   />
                 )}
@@ -210,15 +206,13 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               aria-expanded={moreOpen}
               className="inline-flex items-center gap-1 px-2.5 lg:px-3 py-1.5 rounded-xl text-[12px] lg:text-[12.5px] font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 hover:brightness-110"
               style={{
-                backgroundColor: isMoreActive || moreOpen ? 'var(--accent-primary-soft)' : 'transparent',
+                backgroundColor: isMoreActive || moreOpen ? 'var(--accent-primary)' : 'transparent',
                 color: isMoreActive || moreOpen
-                  ? isCosmicMode
-                    ? '#F7DC88'
-                    : 'var(--accent-primary)'
+                  ? 'var(--accent-primary-ink)'
                   : isCosmicMode
-                    ? 'rgba(226, 232, 240, 0.78)'
+                    ? '#B8D7FF'
                     : 'var(--text-secondary)',
-                boxShadow: isMoreActive || moreOpen ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
+                boxShadow: isMoreActive || moreOpen ? '0 4px 14px -4px var(--accent-primary-glow)' : 'none',
               }}
             >
               <span>المزيد</span>
@@ -231,7 +225,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               <div
                 className="absolute left-0 top-[calc(100%+10px)] w-64 rounded-2xl p-2 space-y-1 animate-scale-in z-50"
                 style={{
-                  backgroundColor: isCosmicMode ? 'rgba(9, 13, 24, 0.94)' : 'var(--bg-elevated)',
+                  backgroundColor: isCosmicMode ? 'rgba(28, 59, 112, 0.96)' : 'var(--bg-elevated)',
                   backdropFilter: 'blur(20px)',
                   WebkitBackdropFilter: 'blur(20px)',
                   border: '1px solid var(--border-strong)',
@@ -270,11 +264,11 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                       }}
                       className="w-full flex items-center gap-2.5 p-2 rounded-xl text-right cursor-pointer transition-all hover:brightness-110"
                       style={{
-                        backgroundColor: active ? 'var(--accent-primary-soft)' : 'transparent',
+                        backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
                         color: active
-                          ? 'var(--accent-primary)'
+                          ? 'var(--accent-primary-ink)'
                           : isCosmicMode
-                            ? '#F1F5F9'
+                            ? '#FFF9EC'
                             : 'var(--text-primary)',
                         border: active ? '1px solid var(--border-strong)' : '1px solid transparent',
                       }}
@@ -283,7 +277,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                         className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
                         style={{
                           backgroundColor: isCosmicMode ? 'rgba(255,255,255,0.06)' : 'var(--bg-sunken)',
-                          color: active ? 'var(--accent-primary)' : isCosmicMode ? '#CBD5E1' : 'var(--text-muted)',
+                          color: active ? 'var(--accent-primary-text)' : isCosmicMode ? '#CBD5E1' : 'var(--text-muted)',
                         }}
                       >
                         <Icon className="w-4 h-4" />
@@ -296,7 +290,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                               className="text-[10px] px-1.5 py-0.5 rounded-md tabular-nums font-medium"
                               style={{
                                 backgroundColor: 'var(--accent-primary-soft)',
-                                color: 'var(--accent-primary)',
+                                color: 'var(--accent-primary-text)',
                               }}
                             >
                               {badge}
@@ -318,24 +312,25 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           </div>
         </nav>
 
-        {/* End: Compact Utilities (horizontally scrollable on tight tablet widths) */}
-        <div className="flex-1 min-w-0 max-w-fit overflow-x-auto scrollbar-hide overscroll-x-contain py-1">
-          <div className="flex items-center gap-1.5 w-max ms-auto">
+        {/* End: Compact Utilities (fits cleanly on 1280px+ with zero overlap) */}
+        <div className="shrink-0 flex items-center gap-1 py-1">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={onOpenHifz}
               title="فتح وضع الحفظ المتقدم مباشرة"
               aria-label="وضع الحفظ"
-              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-full text-[11.5px] font-bold cursor-pointer transition-all hover:brightness-110 active:scale-95 shrink-0 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 2xl:px-3 h-9 rounded-full text-[11px] xl:text-[11.5px] font-bold cursor-pointer transition-all hover:brightness-110 active:scale-95 shrink-0 whitespace-nowrap"
               style={{
-                background: 'linear-gradient(135deg, rgba(245, 215, 110, 0.24), rgba(212, 175, 55, 0.14))',
-                color: isCosmicMode ? '#F7DC88' : 'var(--accent-primary)',
-                border: '1px solid rgba(212, 175, 55, 0.45)',
-                boxShadow: '0 4px 16px -8px rgba(212, 175, 55, 0.55)',
+                background: 'linear-gradient(135deg, #E5C158 0%, #C89B3C 100%)',
+                color: '#0B122B',
+                border: '1px solid rgba(229, 193, 88, 0.6)',
+                boxShadow: '0 6px 18px -8px rgba(229, 193, 88, 0.62)',
               }}
             >
               <Brain className="w-3.5 h-3.5 shrink-0" />
-              <span>وضع الحفظ</span>
+              <span className="hidden 2xl:inline">وضع الحفظ</span>
+              <span className="2xl:hidden">الحفظ</span>
             </button>
 
             <button
@@ -343,17 +338,17 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               onClick={onOpenSearch}
               title="بحث ذكي شامل (Ctrl + K)"
               aria-label="بحث ذكي شامل"
-              className="inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 h-9 rounded-full text-xs cursor-pointer transition-all hover:brightness-110 shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 h-9 rounded-full text-xs cursor-pointer transition-all hover:brightness-110 shrink-0"
               style={{
-                backgroundColor: isCosmicMode ? 'rgba(255,255,255,0.06)' : 'var(--bg-elevated)',
-                color: isCosmicMode ? 'rgba(226,232,240,0.85)' : 'var(--text-secondary)',
-                border: isCosmicMode ? '1px solid rgba(255,255,255,0.1)' : '1px solid var(--border-subtle)',
+                backgroundColor: isCosmicMode ? 'rgba(28, 59, 112, 0.72)' : 'var(--bg-elevated)',
+                color: isCosmicMode ? '#FFF9EC' : 'var(--text-secondary)',
+                border: isCosmicMode ? '1px solid #295A96' : '1px solid var(--border-subtle)',
               }}
             >
-              <Search className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-              <span className="hidden xl:inline text-[11px] font-medium">بحث</span>
+              <Search className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary-text)' }} />
+              <span className="hidden 2xl:inline text-[11px] font-medium">بحث</span>
               <kbd
-                className="hidden xl:inline text-[9.5px] font-mono px-1.5 py-0.5 rounded-md"
+                className="hidden 2xl:inline text-[9.5px] font-mono px-1.5 py-0.5 rounded-md"
                 style={{
                   backgroundColor: isCosmicMode ? 'rgba(0,0,0,0.35)' : 'var(--bg-sunken)',
                   color: isCosmicMode ? 'rgba(148,163,184,0.9)' : 'var(--text-muted)',
@@ -363,7 +358,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               </kbd>
             </button>
 
-            <PwaInstallButton onNotify={onNotify} />
+            <PwaInstallButton compact onNotify={onNotify} />
 
             <button
               type="button"
@@ -380,9 +375,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               aria-label="تبديل شكل الأرقام"
               className="inline-flex items-center justify-center h-9 px-2.5 rounded-full text-[11px] font-bold cursor-pointer transition-all hover:brightness-110 active:scale-95 shrink-0 tabular-nums"
               style={{
-                backgroundColor: isCosmicMode ? 'rgba(255,255,255,0.06)' : 'var(--bg-elevated)',
-                color: isCosmicMode ? '#F7DC88' : 'var(--text-secondary)',
-                border: isCosmicMode ? '1px solid rgba(255,255,255,0.1)' : '1px solid var(--border-subtle)',
+                backgroundColor: isCosmicMode ? 'rgba(28, 59, 112, 0.72)' : 'var(--bg-elevated)',
+                color: isCosmicMode ? '#E5C158' : 'var(--gold-text)',
+                border: isCosmicMode ? '1px solid #295A96' : '1px solid var(--border-subtle)',
               }}
             >
               {numerals === 'arabic' ? '١٢٣' : '123'}
@@ -397,9 +392,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               aria-label="إعدادات الأوفلاين ومساحة الكاش"
               className="inline-flex items-center justify-center w-9 h-9 rounded-full cursor-pointer transition-all hover:brightness-110 active:scale-95 shrink-0"
               style={{
-                backgroundColor: isCosmicMode ? 'rgba(255,255,255,0.06)' : 'var(--bg-elevated)',
-                color: isCosmicMode ? '#CBD5E1' : 'var(--text-secondary)',
-                border: isCosmicMode ? '1px solid rgba(255,255,255,0.1)' : '1px solid var(--border-subtle)',
+                backgroundColor: isCosmicMode ? 'rgba(28, 59, 112, 0.72)' : 'var(--bg-elevated)',
+                color: isCosmicMode ? '#B8D7FF' : 'var(--text-secondary)',
+                border: isCosmicMode ? '1px solid #295A96' : '1px solid var(--border-subtle)',
               }}
             >
               <HardDrive className="w-4 h-4" />
@@ -414,9 +409,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               aria-label="المُعين الذكي"
               className="inline-flex items-center justify-center w-9 h-9 rounded-full cursor-pointer transition-all hover:brightness-115 active:scale-95 shrink-0"
               style={{
-                background: 'linear-gradient(135deg, var(--accent-primary-soft), var(--accent-secondary-soft))',
-                color: 'var(--accent-primary)',
-                border: '1px solid var(--border-strong)',
+                background: 'linear-gradient(135deg, var(--accent-primary-soft), var(--gold-soft))',
+                color: 'var(--gold-text)',
+                border: '1px solid var(--gold-border)',
               }}
             >
               <Bot className="w-4 h-4" />

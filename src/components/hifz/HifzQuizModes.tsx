@@ -183,9 +183,9 @@ export const CompleteAyahSession: React.FC<CommonQuizProps> = ({
 
             if (answered) {
               if (isRight) {
-                bg = 'var(--accent-secondary-soft)'
-                border = 'var(--accent-secondary)'
-                ink = 'var(--text-primary)'
+                bg = 'rgba(229, 193, 88, 0.2)'
+                border = '#E5C158'
+                ink = '#FFF9EC'
               } else if (isPicked && !isRight) {
                 bg = 'var(--badge-danger-bg)'
                 border = 'var(--badge-danger-border)'
@@ -202,13 +202,16 @@ export const CompleteAyahSession: React.FC<CommonQuizProps> = ({
                 type="button"
                 disabled={answered}
                 onClick={() => handleSelect(opt.id)}
-                className={`rounded-2xl p-4 text-right transition-all duration-200 cursor-pointer disabled:cursor-default hover:brightness-105 ${
+                className={`rounded-2xl p-4 text-right transition-all duration-200 cursor-pointer disabled:cursor-default hover:brightness-110 ${
                   shakeId === opt.id ? 'animate-hifz-shake' : ''
                 } ${answered && isRight ? 'animate-hifz-pop' : ''}`}
                 style={{
                   backgroundColor: bg,
                   border: `1.5px solid ${border}`,
                   color: ink,
+                  boxShadow: answered && isRight
+                    ? '0 0 0 1px rgba(229, 193, 88, 0.45), 0 0 22px -6px rgba(229, 193, 88, 0.55)'
+                    : 'none',
                 }}
               >
                 <div className="flex items-start justify-between gap-2.5">
@@ -412,7 +415,7 @@ export const ArrangeAyahSession: React.FC<CommonQuizProps> = ({
         </div>
 
         {current.excerptNote && (
-          <p className="text-[11px] px-3 py-1.5 rounded-xl inline-block" style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}>
+          <p className="text-[11px] px-3 py-1.5 rounded-xl inline-block" style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)' }}>
             {current.excerptNote}
           </p>
         )}
@@ -445,9 +448,12 @@ export const ArrangeAyahSession: React.FC<CommonQuizProps> = ({
                 className="font-quran px-3 py-1.5 rounded-xl leading-relaxed animate-hifz-pop"
                 style={{
                   fontSize: `${Math.min(30, Math.max(20, baseFontSize - 2))}px`,
-                  backgroundColor: solved ? 'rgba(59,163,133,0.18)' : 'var(--accent-primary-soft)',
+                  backgroundColor: solved ? 'rgba(229, 193, 88, 0.2)' : 'rgba(58, 125, 216, 0.24)',
                   color: mushafTheme.ink,
-                  border: solved ? '1px solid var(--accent-secondary)' : '1px solid var(--border-strong)',
+                  border: solved ? '1.5px solid #E5C158' : '1.5px solid #3A7DD8',
+                  boxShadow: solved
+                    ? '0 0 18px -6px rgba(229, 193, 88, 0.55)'
+                    : '0 0 14px -6px rgba(58, 125, 216, 0.55)',
                 }}
               >
                 {chunk.text}
@@ -474,7 +480,7 @@ export const ArrangeAyahSession: React.FC<CommonQuizProps> = ({
                     backgroundColor: isWrong ? 'var(--badge-danger-bg)' : 'var(--bg-elevated)',
                     color: isWrong ? 'var(--badge-danger-ink)' : 'var(--text-primary)',
                     border: isWrong ? '1.5px solid var(--badge-danger-border)' : '1.5px solid var(--border-subtle)',
-                    boxShadow: '0 6px 14px -10px rgba(0,0,0,0.45)',
+                    boxShadow: isWrong ? 'none' : '0 8px 18px -10px rgba(3, 8, 22, 0.55)',
                   }}
                 >
                   {chunk.text}
@@ -502,7 +508,7 @@ export const ArrangeAyahSession: React.FC<CommonQuizProps> = ({
                 type="button"
                 onClick={handleHint}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer"
-                style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)', border: '1px solid var(--border-strong)' }}
+                style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)', border: '1px solid var(--border-strong)' }}
               >
                 <Lightbulb className="w-3.5 h-3.5" />
                 <span>تلميح الكلمة التالية</span>
@@ -697,9 +703,9 @@ export const MissingWordSession: React.FC<CommonQuizProps> = ({
 
             if (answered) {
               if (isRight) {
-                bg = 'var(--accent-secondary-soft)'
-                border = 'var(--accent-secondary)'
-                ink = 'var(--accent-secondary)'
+                bg = 'rgba(229, 193, 88, 0.22)'
+                border = '#E5C158'
+                ink = '#FFF9EC'
               } else if (isPicked && !isRight) {
                 bg = 'var(--badge-danger-bg)'
                 border = 'var(--badge-danger-border)'
@@ -716,13 +722,16 @@ export const MissingWordSession: React.FC<CommonQuizProps> = ({
                 type="button"
                 disabled={answered}
                 onClick={() => handleSelect(opt.id)}
-                className={`rounded-2xl py-3.5 px-4 font-quran text-2xl sm:text-3xl cursor-pointer transition-all hover:brightness-105 disabled:cursor-default ${
+                className={`rounded-2xl py-3.5 px-4 font-quran text-2xl sm:text-3xl cursor-pointer transition-all hover:brightness-110 disabled:cursor-default ${
                   shakeId === opt.id ? 'animate-hifz-shake' : ''
                 } ${answered && isRight ? 'animate-hifz-pop' : ''}`}
                 style={{
                   backgroundColor: bg,
                   border: `1.5px solid ${border}`,
                   color: ink,
+                  boxShadow: answered && isRight
+                    ? '0 0 0 1px rgba(229, 193, 88, 0.45), 0 0 22px -6px rgba(229, 193, 88, 0.55)'
+                    : 'none',
                 }}
               >
                 {opt.text}

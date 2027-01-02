@@ -1934,7 +1934,7 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium mb-1.5"
               style={{
                 backgroundColor: 'var(--accent-primary-soft)',
-                color: 'var(--accent-primary)',
+                color: 'var(--accent-primary-text)',
                 border: '1px solid var(--border-strong)',
               }}
             >
@@ -1981,8 +1981,8 @@ export const IsnadTreeView: React.FC<IsnadTreeViewProps> = ({
     <div
       className={
         isExpanded
-          ? 'fixed inset-0 z-[80] w-screen h-dvh flex flex-col overflow-hidden bg-[#020409]'
-          : 'relative w-full h-[calc(100dvh-58px)] md:h-[calc(100dvh-62px)] overflow-hidden bg-[#020409]'
+          ? 'fixed inset-0 z-[80] w-screen h-dvh flex flex-col overflow-hidden bg-[#0B122B]'
+          : 'relative w-full h-[calc(100dvh-58px)] md:h-[calc(100dvh-62px)] overflow-hidden bg-[#0B122B]'
       }
     >
       <div ref={containerRef} className="relative w-full h-full overflow-hidden">

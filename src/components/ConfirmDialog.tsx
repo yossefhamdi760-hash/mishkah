@@ -42,7 +42,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
               style={{
                 backgroundColor: danger ? 'rgba(224, 112, 126, 0.14)' : 'var(--accent-primary-soft)',
-                color: danger ? '#E0707E' : 'var(--accent-primary)',
+                color: danger ? '#E0707E' : 'var(--accent-primary-text)',
               }}
             >
               <AlertTriangle className="w-5 h-5" />

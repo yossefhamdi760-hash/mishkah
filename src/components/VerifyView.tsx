@@ -30,7 +30,7 @@ const RULING_STYLES: Record<HadithRuling, { bg: string; color: string; border: s
   },
   'ضعيف جداً': {
     bg: 'var(--accent-primary-soft)',
-    color: 'var(--accent-primary)',
+    color: 'var(--accent-primary-text)',
     border: 'var(--border-strong)',
   },
   موضوع: {
@@ -116,7 +116,7 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
               className="px-4 py-3 rounded-2xl text-center"
               style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}
             >
-              <div className="text-2xl font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+              <div className="text-2xl font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
                 {MISATTRIBUTED_HADITHS.length}
               </div>
               <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
@@ -202,7 +202,7 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
                 className="px-3 py-1.5 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                   border: active ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -325,7 +325,7 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    <Bot className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
+                    <Bot className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary-text)' }} />
                     <span>صياغة منشور</span>
                   </button>
                 </div>

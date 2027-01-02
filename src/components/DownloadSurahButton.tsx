@@ -118,7 +118,7 @@ export const DownloadSurahButton: React.FC<DownloadSurahButtonProps> = ({
         className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold"
         style={{
           backgroundColor: 'var(--accent-primary-soft)',
-          color: 'var(--accent-primary)',
+          color: 'var(--accent-primary-text)',
           border: '1px solid var(--border-strong)',
         }}
       >

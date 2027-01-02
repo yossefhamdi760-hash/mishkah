@@ -32,30 +32,30 @@ function styleVisualMeta(style: HifzLearningStyle): {
     case 'visual':
       return {
         icon: Eye,
-        color: '#A78BFA',
-        bg: 'rgba(167, 139, 250, 0.14)',
-        border: 'rgba(167, 139, 250, 0.42)',
+        color: '#B8D7FF',
+        bg: 'rgba(58, 125, 216, 0.2)',
+        border: '#295A96',
       }
     case 'auditory':
       return {
         icon: Ear,
-        color: '#3BA385',
-        bg: 'rgba(59, 163, 133, 0.15)',
-        border: 'rgba(59, 163, 133, 0.42)',
+        color: '#4FD1A5',
+        bg: 'rgba(79, 209, 165, 0.16)',
+        border: 'rgba(79, 209, 165, 0.45)',
       }
     case 'kinesthetic':
       return {
         icon: Hand,
-        color: '#38BDF8',
-        bg: 'rgba(56, 189, 248, 0.14)',
-        border: 'rgba(56, 189, 248, 0.42)',
+        color: '#B8D7FF',
+        bg: 'rgba(58, 125, 216, 0.24)',
+        border: '#3A7DD8',
       }
     default:
       return {
         icon: Sparkles,
-        color: '#D4AF37',
-        bg: 'rgba(212, 175, 55, 0.14)',
-        border: 'rgba(212, 175, 55, 0.42)',
+        color: '#E5C158',
+        bg: 'rgba(229, 193, 88, 0.16)',
+        border: 'rgba(229, 193, 88, 0.46)',
       }
   }
 }
@@ -79,7 +79,7 @@ export const HifzSmartProfileCard: React.FC<HifzSmartProfileCardProps> = ({
             className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
             style={{
               backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
               border: '1px solid var(--border-strong)',
             }}
           >
@@ -90,7 +90,10 @@ export const HifzSmartProfileCard: React.FC<HifzSmartProfileCardProps> = ({
               <span className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
                 بصمتك في الحفظ · تحليل محلي
               </span>
-              <span className="text-[10.5px] font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+              <span
+                className="text-[10.5px] font-bold tabular-nums"
+                style={{ color: 'var(--gold-text)' }}
+              >
                 ({toArabicDigits(done)}/{toArabicDigits(2)})
               </span>
             </div>
@@ -102,7 +105,7 @@ export const HifzSmartProfileCard: React.FC<HifzSmartProfileCardProps> = ({
                 className="h-full rounded-full transition-all duration-500"
                 style={{
                   width: `${pct}%`,
-                  background: 'linear-gradient(90deg, var(--accent-primary), var(--accent-secondary))',
+                  background: 'linear-gradient(90deg, #3A7DD8 0%, #B8D7FF 100%)',
                 }}
               />
             </div>
@@ -115,9 +118,9 @@ export const HifzSmartProfileCard: React.FC<HifzSmartProfileCardProps> = ({
             onClick={() => onStartAdaptive(profile.adaptivePlan!)}
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-all hover:brightness-110 active:scale-95"
             style={{
-              background: 'linear-gradient(135deg, #F5D76E 0%, #D4AF37 60%, #B88B1F 100%)',
-              color: '#171104',
-              boxShadow: '0 8px 20px -10px rgba(212, 175, 55, 0.72)',
+              background: 'linear-gradient(135deg, #E5C158 0%, #C89B3C 100%)',
+              color: '#0B122B',
+              boxShadow: '0 8px 20px -10px rgba(229, 193, 88, 0.72)',
             }}
           >
             <Zap className="w-4 h-4 fill-current" />
@@ -182,9 +185,9 @@ export const HifzSmartProfileCard: React.FC<HifzSmartProfileCardProps> = ({
             onClick={() => onStartAdaptive(profile.adaptivePlan!)}
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-all hover:brightness-110 active:scale-95"
             style={{
-              background: 'linear-gradient(135deg, #F5D76E 0%, #D4AF37 60%, #B88B1F 100%)',
-              color: '#171104',
-              boxShadow: '0 8px 20px -10px rgba(212, 175, 55, 0.72)',
+              background: 'linear-gradient(135deg, #E5C158 0%, #C89B3C 100%)',
+              color: '#0B122B',
+              boxShadow: '0 8px 20px -10px rgba(229, 193, 88, 0.72)',
             }}
           >
             <Zap className="w-4 h-4 fill-current" />
@@ -202,9 +205,9 @@ export const HifzSmartProfileCard: React.FC<HifzSmartProfileCardProps> = ({
         >
           {(
             [
-              { label: 'بصري', score: profile.styleScores.visual, color: '#A78BFA' },
-              { label: 'سمعي', score: profile.styleScores.auditory, color: '#3BA385' },
-              { label: 'تفاعلي / تركيبي', score: profile.styleScores.kinesthetic, color: '#38BDF8' },
+              { label: 'بصري', score: profile.styleScores.visual, color: '#B8D7FF' },
+              { label: 'سمعي', score: profile.styleScores.auditory, color: '#4FD1A5' },
+              { label: 'تفاعلي / تركيبي', score: profile.styleScores.kinesthetic, color: '#E5C158' },
             ] as const
           ).map((bar) => (
             <div key={bar.label} className="flex items-center gap-2 text-[11px]">
@@ -239,12 +242,12 @@ export const HifzSmartProfileCard: React.FC<HifzSmartProfileCardProps> = ({
             </span>
           </div>
           <p className="text-[11px] leading-relaxed flex items-start gap-1.5" style={{ color: 'var(--text-secondary)' }}>
-            <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--accent-primary)' }} />
+            <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--accent-primary-text)' }} />
             <span>{profile.personalizedTip}</span>
           </p>
           {profile.adaptivePlan && (
             <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-              الجلسة المخصصة الآن: <strong style={{ color: 'var(--accent-primary)' }}>مزيج ذكي من الأوضاع الخمسة</strong>
+              الجلسة المخصصة الآن: <strong style={{ color: 'var(--accent-primary-text)' }}>مزيج ذكي من الأوضاع الخمسة</strong>
               {' · '}
               {profile.adaptivePlan.surahName} ({toArabicDigits(profile.adaptivePlan.fromAyah)}–{toArabicDigits(profile.adaptivePlan.toAyah)})
               {profile.adaptivePlan.weakAyahNumbers.length > 0 && (

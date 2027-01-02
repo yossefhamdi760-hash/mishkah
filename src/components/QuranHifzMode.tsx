@@ -92,9 +92,9 @@ const MODE_CARDS: ModeCardDef[] = [
     title: 'أكمل الآية',
     subtitle: 'اختر الآية التالية أو تكملة النصف الثاني من 4 خيارات ذكية',
     badge: 'اختيار من متعدد',
-    accent: '#D4AF37',
-    softBg: 'rgba(212, 175, 55, 0.14)',
-    border: 'rgba(212, 175, 55, 0.42)',
+    accent: '#E5C158',
+    softBg: 'rgba(229, 193, 88, 0.16)',
+    border: 'rgba(229, 193, 88, 0.45)',
     icon: ListChecks,
   },
   {
@@ -102,9 +102,9 @@ const MODE_CARDS: ModeCardDef[] = [
     title: 'رتّب الآية',
     subtitle: 'رتّب بطاقات الكلمات المبعثرة مع زر تراجع وتلميح للكلمة التالية',
     badge: 'تفاعلي ممتع',
-    accent: '#38BDF8',
-    softBg: 'rgba(56, 189, 248, 0.14)',
-    border: 'rgba(56, 189, 248, 0.42)',
+    accent: '#B8D7FF',
+    softBg: 'rgba(58, 125, 216, 0.22)',
+    border: '#295A96',
     icon: Puzzle,
   },
   {
@@ -112,9 +112,9 @@ const MODE_CARDS: ModeCardDef[] = [
     title: 'الكلمة المفقودة',
     subtitle: 'املأ الفراغ بالكلمة المحورية الصحيحة من 4 خيارات دقيقة',
     badge: 'تثبيت الحفظ',
-    accent: '#F59E0B',
-    softBg: 'rgba(245, 158, 11, 0.14)',
-    border: 'rgba(245, 158, 11, 0.42)',
+    accent: '#E5C158',
+    softBg: 'rgba(229, 193, 88, 0.14)',
+    border: 'rgba(229, 193, 88, 0.4)',
     icon: HelpCircle,
   },
   {
@@ -122,9 +122,9 @@ const MODE_CARDS: ModeCardDef[] = [
     title: 'المصحف المموّه الذكي',
     subtitle: 'تمويه CSS ناعم (25% / 50% / أول كلمة / كامل) مع كشف باللمس',
     badge: 'قراءة غيباً',
-    accent: '#A78BFA',
-    softBg: 'rgba(167, 139, 250, 0.14)',
-    border: 'rgba(167, 139, 250, 0.42)',
+    accent: '#B8D7FF',
+    softBg: 'rgba(58, 125, 216, 0.2)',
+    border: '#295A96',
     icon: EyeOff,
   },
   {
@@ -132,9 +132,9 @@ const MODE_CARDS: ModeCardDef[] = [
     title: 'التكرار والربط الصوتي',
     subtitle: 'تكرار ذكي (1/3/5/7) مع ربط المقطع وتظليل الآية المقروءة',
     badge: 'صوت متقن',
-    accent: '#3BA385',
-    softBg: 'rgba(59, 163, 133, 0.15)',
-    border: 'rgba(59, 163, 133, 0.45)',
+    accent: '#4FD1A5',
+    softBg: 'rgba(79, 209, 165, 0.15)',
+    border: 'rgba(79, 209, 165, 0.45)',
     icon: Repeat1,
   },
 ]
@@ -614,11 +614,11 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
             type="button"
             onClick={() => setPickerOpen(true)}
             aria-label="تغيير السورة"
-            className="inline-flex items-center gap-2 px-3 h-9 rounded-full text-xs font-bold cursor-pointer transition-all hover:brightness-110 min-w-0 max-w-[58vw]"
+            className="inline-flex items-center gap-2 px-3.5 h-10 py-1 rounded-full text-xs font-bold cursor-pointer transition-all hover:brightness-110 min-w-0 max-w-[58vw]"
             style={{
-              backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
-              border: '1px solid var(--border-strong)',
+              backgroundColor: 'var(--gold-soft)',
+              color: 'var(--gold-text)',
+              border: '1px solid var(--gold-border)',
             }}
           >
             {loadingSurahSwitch ? (
@@ -628,7 +628,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
                 {toArabicDigits(activeSurah.surahNumber)}
               </span>
             )}
-            <span className="font-quran text-lg font-normal truncate leading-none" style={{ color: 'var(--text-primary)' }}>
+            <span className="font-quran text-base sm:text-lg font-normal truncate leading-normal py-0.5" style={{ color: 'var(--text-primary)' }}>
               {activeSurah.meta.name}
             </span>
             <ChevronDown className="w-3.5 h-3.5 shrink-0" />
@@ -647,7 +647,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
               border: '1px solid var(--border-subtle)',
             }}
           >
-            <Settings2 className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+            <Settings2 className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
             <span className="hidden sm:inline">الإعدادات</span>
           </button>
         </header>
@@ -667,7 +667,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
           style={{ border: '1px solid var(--border-subtle)' }}
         >
           <div className="flex items-center justify-between text-[11px] font-bold">
-            <span className="inline-flex items-center gap-1.5" style={{ color: activeModeDef?.accent ?? 'var(--accent-primary)' }}>
+            <span className="inline-flex items-center gap-1.5" style={{ color: activeModeDef?.accent ?? 'var(--accent-primary-text)' }}>
               {activeModeDef && <activeModeDef.icon className="w-3.5 h-3.5" />}
               <span>{activeModeDef?.title} · الآيات {toArabicDigits(fromAyah)}–{toArabicDigits(toAyah)}</span>
             </span>
@@ -681,7 +681,8 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
               className="h-full rounded-full transition-all duration-300"
               style={{
                 width: `${liveProgressPct}%`,
-                background: `linear-gradient(90deg, ${activeModeDef?.accent ?? 'var(--accent-primary)'}, var(--accent-secondary))`,
+                background: 'linear-gradient(90deg, #3A7DD8 0%, #B8D7FF 100%)',
+                boxShadow: '0 0 12px -2px rgba(184, 215, 255, 0.55)',
               }}
             />
           </div>
@@ -778,7 +779,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
               <span className="inline-flex items-center gap-2 truncate">
                 <span
                   className="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums shrink-0"
-                  style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+                  style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)' }}
                 >
                   {toArabicDigits(activeSurah.surahNumber)}
                 </span>
@@ -786,7 +787,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
                   {activeSurah.meta.name}
                 </span>
               </span>
-              <span className="inline-flex items-center gap-1 shrink-0 text-[10.5px]" style={{ color: 'var(--accent-primary)' }}>
+              <span className="inline-flex items-center gap-1 shrink-0 text-[10.5px]" style={{ color: 'var(--accent-primary-text)' }}>
                 <span>تغيير</span>
                 <ChevronDown className="w-3.5 h-3.5" />
               </span>
@@ -837,7 +838,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
               className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer"
               style={{
                 backgroundColor: fromAyah === 1 && toAyah === maxAyah ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
-                color: fromAyah === 1 && toAyah === maxAyah ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                color: fromAyah === 1 && toAyah === maxAyah ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                 border: '1px solid var(--border-subtle)',
               }}
             >
@@ -870,7 +871,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
         {activeMode && !roundResult && isQuizMode && (
           <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between text-[11px] font-bold">
-              <span className="inline-flex items-center gap-1.5" style={{ color: activeModeDef?.accent ?? 'var(--accent-primary)' }}>
+              <span className="inline-flex items-center gap-1.5" style={{ color: activeModeDef?.accent ?? 'var(--accent-primary-text)' }}>
                 {activeModeDef && <activeModeDef.icon className="w-3.5 h-3.5" />}
                 <span>{activeModeDef?.title} · الآيات {toArabicDigits(fromAyah)}–{toArabicDigits(toAyah)}</span>
               </span>
@@ -884,7 +885,8 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
                 className="h-full rounded-full transition-all duration-300"
                 style={{
                   width: `${liveProgressPct}%`,
-                  background: `linear-gradient(90deg, ${activeModeDef?.accent ?? 'var(--accent-primary)'}, var(--accent-secondary))`,
+                  background: 'linear-gradient(90deg, #3A7DD8 0%, #B8D7FF 100%)',
+                  boxShadow: '0 0 12px -2px rgba(184, 215, 255, 0.55)',
                 }}
               />
             </div>
@@ -906,7 +908,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
               className="px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums cursor-pointer hover:brightness-110"
               style={{
                 backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--accent-primary)',
+                color: 'var(--accent-primary-text)',
                 border: '1px solid var(--border-strong)',
               }}
             >
@@ -938,7 +940,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
           >
             <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
               <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                <Settings2 className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+                <Settings2 className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
                 <span>إعدادات جلسة الحفظ · {activeSurah.meta.name}</span>
               </h3>
               <button
@@ -984,7 +986,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
                   type="button"
                   onClick={() => handleRangeChange(1, maxAyah)}
                   className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
-                  style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--accent-primary)', border: '1px solid var(--border-subtle)' }}
+                  style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--accent-primary-text)', border: '1px solid var(--border-subtle)' }}
                 >
                   كامل السورة ({toArabicDigits(maxAyah)})
                 </button>
@@ -1015,7 +1017,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span style={{ color: 'var(--text-secondary)' }}>حجم الخط القرآني</span>
-                <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>{effectiveFontSize}px</span>
+                <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>{effectiveFontSize}px</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -1150,7 +1152,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
                       className="px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-all hover:brightness-110"
                       style={{
                         backgroundColor: active ? 'var(--accent-primary)' : 'var(--accent-primary-soft)',
-                        color: active ? 'var(--accent-primary-ink)' : 'var(--accent-primary)',
+                        color: active ? 'var(--accent-primary-ink)' : 'var(--accent-primary-text)',
                       }}
                     >
                       {s.name.replace('سورة ', '')}
@@ -1185,7 +1187,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
                           className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold tabular-nums shrink-0"
                           style={{
                             backgroundColor: isActive ? 'var(--accent-primary)' : 'var(--bg-elevated)',
-                            color: isActive ? 'var(--accent-primary-ink)' : 'var(--accent-primary)',
+                            color: isActive ? 'var(--accent-primary-ink)' : 'var(--accent-primary-text)',
                           }}
                         >
                           {toArabicDigits(s.number)}
@@ -1206,7 +1208,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
                             className="w-2 h-2 rounded-full bg-[#3BA385]"
                           />
                         )}
-                        {isActive && <Check className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />}
+                        {isActive && <Check className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />}
                       </div>
                     </button>
                   )
@@ -1222,7 +1224,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
          ========================================================= */}
       {loadingSurahSwitch ? (
         <div className="surface-card rounded-[26px] p-14 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-8 h-8 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+          <Loader2 className="w-8 h-8 animate-spin" style={{ color: 'var(--accent-primary-text)' }} />
           <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
             جارٍ تجهيز آيات السورة المختارة وتحديث التمارين...
           </span>
@@ -1336,7 +1338,7 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-md mx-auto">
             <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}>
               <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>الدقة</div>
-              <div className="text-2xl font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+              <div className="text-2xl font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
                 {toArabicDigits(totalAccuracyPct)}%
               </div>
             </div>
@@ -1356,14 +1358,14 @@ export const QuranHifzMode: React.FC<QuranHifzModeProps> = ({
 
           <div className="space-y-3 pt-2 border-t max-w-lg mx-auto" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="text-xs font-bold flex items-center justify-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
-              <Award className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+              <Award className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
               <span>{ratingSaved ? 'تم جدولة المراجعة المتباعدة بنجاح!' : 'قيّم مستوى إتقانك لحفظه في «مراجعة اليوم»:'}</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
                   { id: 'mastered', label: 'متقن', color: 'var(--accent-secondary)', bg: 'var(--accent-secondary-soft)' },
-                  { id: 'review', label: 'يحتاج مراجعة', color: 'var(--accent-primary)', bg: 'var(--accent-primary-soft)' },
+                  { id: 'review', label: 'يحتاج مراجعة', color: 'var(--accent-primary-text)', bg: 'var(--accent-primary-soft)' },
                   { id: 'hard', label: 'صعب', color: 'var(--badge-danger-ink)', bg: 'var(--badge-danger-bg)' },
                 ] as const
               ).map((r) => {

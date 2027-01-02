@@ -286,7 +286,7 @@ export const EarthMoonObservatory: React.FC<EarthMoonObservatoryProps> = ({
     renderer.setSize(width, height)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.08
-    renderer.setClearColor(0x03050a, 1)
+    renderer.setClearColor(0x0b122b, 1)
     container.innerHTML = ''
     container.appendChild(renderer.domElement)
 
@@ -932,7 +932,7 @@ export const EarthMoonObservatory: React.FC<EarthMoonObservatoryProps> = ({
       data-observatory-root
       className={
         isExpanded
-          ? 'fixed inset-0 z-[80] w-screen h-dvh bg-[#03050A] flex flex-col overflow-hidden'
+          ? 'fixed inset-0 z-[80] w-screen h-dvh bg-[#0B122B] flex flex-col overflow-hidden'
           : 'relative w-full'
       }
       onClick={() => {
@@ -946,48 +946,48 @@ export const EarthMoonObservatory: React.FC<EarthMoonObservatoryProps> = ({
             : 'relative w-full h-[330px] sm:h-[440px] lg:h-[500px] rounded-[24px] sm:rounded-[28px] overflow-hidden'
         }
         style={{
-          backgroundColor: '#03050A',
-          border: isExpanded ? 'none' : '1px solid var(--border-subtle)',
+          backgroundColor: '#0B122B',
+          border: isExpanded ? 'none' : '1px solid rgba(41, 90, 150, 0.55)',
           boxShadow: isExpanded
             ? 'none'
-            : '0 26px 70px -28px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(255,255,255,0.08)',
+            : '0 22px 60px -28px rgba(3, 8, 22, 0.8), inset 0 1px 0 rgba(184, 215, 255, 0.12)',
         }}
       >
         {/* WebGL Canvas Host (explicitly z-0 so overlays & cards stay clickable) */}
         <div ref={containerRef} className="relative z-0 w-full h-full touch-none" />
 
         {webglError && (
-          <div className="absolute z-10 inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#07090D]">
-            <Sparkles className="w-8 h-8 mb-3 text-[#D4AF37]" />
-            <p className="text-sm font-semibold text-[#F2ECE1]">متصفحك لا يدعم تسريع WebGL ثلاثي الأبعاد</p>
-            <p className="text-xs mt-1 text-[#7C7870]">يمكنك التبديل إلى الوضع الفني الخفيف أو استخدام شريط الأيام بالأسفل.</p>
+          <div className="absolute z-10 inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#0B122B]">
+            <Sparkles className="w-8 h-8 mb-3 text-[#E5C158]" />
+            <p className="text-sm font-semibold text-[#FFF9EC]">متصفحك لا يدعم تسريع WebGL ثلاثي الأبعاد</p>
+            <p className="text-xs mt-1 text-[#B8D7FF]">يمكنك التبديل إلى الوضع الفني الخفيف أو استخدام شريط الأيام بالأسفل.</p>
           </div>
         )}
 
-        {/* Subtle cinematic vignette */}
+        {/* Seamless night-sky edge feathering into #0B122B */}
         <div
           className="pointer-events-none z-10 absolute inset-0"
           style={{
-            background: 'radial-gradient(circle at 50% 50%, transparent 56%, rgba(3, 5, 10, 0.7) 100%)',
+            background: 'radial-gradient(circle at 50% 50%, transparent 50%, rgba(11, 18, 43, 0.82) 100%)',
           }}
         />
 
         {/* Top-Right Astronomical Date Overlay */}
-        <div className="pointer-events-none z-20 absolute top-3 right-3 sm:top-4 sm:right-6 max-w-[48%] sm:max-w-[56%]">
+        <div className="pointer-events-none z-20 absolute top-3 right-3 sm:top-4 sm:right-6 max-w-[54%] sm:max-w-[58%]">
           <div
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[10.5px] font-medium mb-1"
             style={{
-              backgroundColor: 'rgba(10, 14, 22, 0.92)',
-              border: '1px solid rgba(212, 175, 55, 0.34)',
-              color: '#E5C663',
+              backgroundColor: 'rgba(28, 59, 112, 0.78)',
+              border: '1px solid rgba(229, 193, 88, 0.48)',
+              color: '#E5C158',
             }}
           >
             <Compass className="w-3 h-3" />
             <span>المرصد 3D المخفّف · 30fps {hdLoaded ? '· HD' : ''}</span>
           </div>
           <h1
-            className="font-reading text-lg sm:text-2xl lg:text-[28px] font-bold leading-tight drop-shadow"
-            style={{ color: '#F5EFE4' }}
+            className="font-reading text-[15px] sm:text-2xl lg:text-[28px] font-bold leading-snug drop-shadow text-balance"
+            style={{ color: '#FFF9EC' }}
           >
             {hijriDateLabel}
           </h1>
@@ -1134,7 +1134,7 @@ export const EarthMoonObservatory: React.FC<EarthMoonObservatoryProps> = ({
       </div>
 
       {/* Interactive Bottom Daily Strip + Unclipped Floating Hadith Card */}
-      <div className={isExpanded ? 'px-3 sm:px-6 pb-3 pt-1 bg-[#03050A] border-t border-white/10 shrink-0' : ''}>
+      <div className={isExpanded ? 'px-3 sm:px-6 pb-3 pt-1 bg-[#0B122B] border-t border-[#295A96]/60 shrink-0' : ''}>
         <ObservatoryDayStrip
           monthDays={monthDays}
           activeHijriDay={activeHijriDay}

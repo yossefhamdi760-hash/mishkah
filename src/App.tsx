@@ -45,7 +45,7 @@ const WirdView = lazy(() => import('./components/WirdView').then((m) => ({ defau
 function SectionFallback() {
   return (
     <div className="surface-card rounded-3xl py-20 px-6 flex flex-col items-center justify-center gap-3 animate-fade-in-up">
-      <Loader2 className="w-7 h-7 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+      <Loader2 className="w-7 h-7 animate-spin" style={{ color: 'var(--accent-primary-text)' }} />
       <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
         جارٍ تجهيز القسم...
       </span>
@@ -86,9 +86,9 @@ import { getHijriParts } from './utils/hijriCalendar'
 import type { ParsedBookResult } from './utils/parsers'
 
 const THEME_META_COLOR: Record<ReaderSettings['theme'], string> = {
-  obsidian: '#07090D',
-  sepia: '#F1E7D4',
-  ivory: '#FAF8F3',
+  obsidian: '#0B122B',
+  sepia: '#F3EAD6',
+  ivory: '#FFF9EC',
 }
 
 interface ActiveReaderState {
@@ -245,7 +245,7 @@ export function App() {
     document.documentElement.setAttribute('data-theme', settings.theme)
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) {
-      meta.setAttribute('content', welcomeOpen ? '#07090C' : THEME_META_COLOR[settings.theme])
+      meta.setAttribute('content', welcomeOpen ? '#0B122B' : THEME_META_COLOR[settings.theme])
     }
   }, [settings.theme, welcomeOpen])
 
@@ -453,9 +453,10 @@ export function App() {
       onChange={(numeralSystem) => handleUpdateSettings({ numeralSystem })}
     >
     <QuranAudioProvider onNotify={notify}>
-    <div className="min-h-dvh relative">
-      {/* Ambient Aura & Tactile Grain */}
+    <div className="min-h-dvh relative w-full max-w-[100vw] overflow-x-clip">
+      {/* Ambient Aura, Subtle Islamic Geometric Pattern & Tactile Grain */}
       <div className="mishkah-ambient" />
+      <div className="mishkah-pattern" />
       <div className="mishkah-grain" />
 
       {loading ? (
@@ -463,7 +464,7 @@ export function App() {
           <div className="flex flex-col items-center gap-4 animate-fade-in-up">
             <BrandLogo />
             <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+              <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: 'var(--accent-primary-text)' }} />
               <span>نُهيّئ منصة مِشكاة...</span>
             </div>
           </div>
@@ -481,10 +482,13 @@ export function App() {
               baseFontSize={28}
               lineHeight={2.4}
               mushafTheme={{
-                bg: 'var(--mushaf-bg)',
-                ink: 'var(--text-primary)',
-                border: 'var(--border-strong)',
-                accent: 'var(--accent-primary)',
+                bg:
+                  settings.theme === 'obsidian'
+                    ? 'linear-gradient(160deg, rgba(28, 59, 112, 0.94), rgba(14, 28, 58, 0.96))'
+                    : 'var(--hifz-card-bg)',
+                ink: settings.theme === 'obsidian' ? '#FFF9EC' : 'var(--text-primary)',
+                border: settings.theme === 'obsidian' ? '#295A96' : 'var(--border-strong)',
+                accent: settings.theme === 'obsidian' ? '#E5C158' : 'var(--accent-primary-text)',
                 isDark: settings.theme === 'obsidian',
               }}
               onNotify={notify}
@@ -532,7 +536,7 @@ export function App() {
           />
           </Suspense>
         ) : (
-          <div className="min-h-dvh flex flex-col">
+          <div className="min-h-dvh flex flex-col w-full max-w-[100vw] overflow-x-clip">
             {/* Desktop Sleek Glass Top Navbar */}
             <TopNavbar
               activeSection={activeSection}
@@ -550,23 +554,23 @@ export function App() {
             />
 
             {/* Mobile Sticky Top Header + Compact Horizontal Nav Strip (No Bottom Bar!) */}
-            <div className="sticky top-0 z-30 md:hidden">
+            <div className="sticky top-0 z-30 md:hidden w-full max-w-[100vw] overflow-x-clip">
             <header
-              className="transition-colors duration-300"
+              className="w-full overflow-hidden transition-colors duration-300"
               style={{
                 backgroundColor:
                   activeSection === 'isnad'
-                    ? 'rgba(5, 8, 17, 0.84)'
-                    : 'color-mix(in srgb, var(--bg-canvas) 88%, transparent)',
+                    ? 'rgba(11, 18, 43, 0.9)'
+                    : 'color-mix(in srgb, var(--bg-canvas) 90%, transparent)',
                 backdropFilter: 'blur(16px)',
                 WebkitBackdropFilter: 'blur(16px)',
                 borderBottom:
                   activeSection === 'isnad'
-                    ? '1px solid rgba(148, 163, 184, 0.14)'
+                    ? '1px solid #295A96'
                     : '1px solid var(--border-subtle)',
               }}
             >
-              <div className="px-3 h-[58px] flex items-center gap-2.5">
+              <div className="w-full px-3 h-[58px] flex items-center gap-2 overflow-hidden">
                 <button
                   type="button"
                   onClick={() => switchSection('home')}
@@ -575,7 +579,7 @@ export function App() {
                 >
                   <BrandLogo />
                 </button>
-                <div className="flex-1 min-w-0 overflow-x-auto scrollbar-hide overscroll-x-contain touch-pan-x py-1">
+                <div className="flex-1 w-0 min-w-0 overflow-x-auto scrollbar-hide overscroll-x-contain touch-pan-x py-1">
                   <div className="flex items-center gap-1.5 w-max ms-auto">
                     <button
                       type="button"
@@ -584,9 +588,9 @@ export function App() {
                       aria-label="وضع الحفظ"
                       className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full text-[11px] font-bold cursor-pointer shrink-0 whitespace-nowrap active:scale-95"
                       style={{
-                        background: 'linear-gradient(135deg, rgba(245, 215, 110, 0.24), rgba(212, 175, 55, 0.14))',
-                        color: 'var(--accent-primary)',
-                        border: '1px solid rgba(212, 175, 55, 0.48)',
+                        background: 'linear-gradient(135deg, #E5C158 0%, #C89B3C 100%)',
+                        color: '#0B122B',
+                        border: '1px solid rgba(229, 193, 88, 0.6)',
                       }}
                     >
                       {loadingHifzStandalone ? (
@@ -614,7 +618,7 @@ export function App() {
                       className="inline-flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-bold cursor-pointer tabular-nums shrink-0"
                       style={{
                         backgroundColor: 'var(--bg-elevated)',
-                        color: 'var(--accent-primary)',
+                        color: 'var(--gold-text)',
                         border: '1px solid var(--border-subtle)',
                       }}
                     >
@@ -642,7 +646,7 @@ export function App() {
                       className="inline-flex items-center justify-center w-9 h-9 rounded-full cursor-pointer shrink-0"
                       style={{
                         backgroundColor: 'var(--bg-elevated)',
-                        color: 'var(--accent-primary)',
+                        color: 'var(--sky-accent)',
                         border: '1px solid var(--border-subtle)',
                       }}
                     >
@@ -659,9 +663,9 @@ export function App() {
                       aria-label="المُعين الذكي"
                       className="inline-flex items-center justify-center w-9 h-9 rounded-full cursor-pointer shrink-0"
                       style={{
-                        backgroundColor: 'var(--accent-primary-soft)',
-                        color: 'var(--accent-primary)',
-                        border: '1px solid var(--border-strong)',
+                        background: 'linear-gradient(135deg, var(--accent-primary-soft), var(--gold-soft))',
+                        color: 'var(--gold-text)',
+                        border: '1px solid var(--gold-border)',
                       }}
                     >
                       <Bot className="w-4 h-4" />
@@ -787,7 +791,7 @@ export function App() {
                           className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer"
                           style={{
                             backgroundColor: librarySubTab === 'shelf' ? 'var(--accent-primary-soft)' : 'transparent',
-                            color: librarySubTab === 'shelf' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                            color: librarySubTab === 'shelf' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                             boxShadow: librarySubTab === 'shelf' ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
                           }}
                         >
@@ -800,7 +804,7 @@ export function App() {
                           className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer"
                           style={{
                             backgroundColor: librarySubTab === 'vault' ? 'var(--accent-primary-soft)' : 'transparent',
-                            color: librarySubTab === 'vault' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                            color: librarySubTab === 'vault' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                             boxShadow: librarySubTab === 'vault' ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
                           }}
                         >

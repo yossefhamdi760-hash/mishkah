@@ -148,7 +148,7 @@ export const SmartBlurSession: React.FC<SmartBlurSessionProps> = ({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
-            <EyeOff className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+            <EyeOff className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
             <span>درجة التمويه الذكي (CSS Blur)</span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -196,7 +196,7 @@ export const SmartBlurSession: React.FC<SmartBlurSessionProps> = ({
                 className="px-2 py-2 rounded-xl text-[11px] font-bold cursor-pointer transition-all"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
-                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                   border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -470,7 +470,7 @@ export const AudioLoopSession: React.FC<AudioLoopSessionProps> = ({
               className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold outline-none cursor-pointer"
               style={{
                 backgroundColor: 'var(--bg-sunken)',
-                color: 'var(--accent-primary)',
+                color: 'var(--accent-primary-text)',
                 border: '1px solid var(--border-subtle)',
               }}
             >
@@ -546,7 +546,7 @@ export const AudioLoopSession: React.FC<AudioLoopSessionProps> = ({
 
           {/* Speed */}
           <div className="rounded-xl p-2 flex items-center justify-between gap-1" style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}>
-            <Gauge className="w-3.5 h-3.5 shrink-0 mr-1" style={{ color: 'var(--accent-primary)' }} />
+            <Gauge className="w-3.5 h-3.5 shrink-0 mr-1" style={{ color: 'var(--accent-primary-text)' }} />
             <div className="flex items-center gap-1">
               {PLAYBACK_RATES.map((rate) => (
                 <button
@@ -556,7 +556,7 @@ export const AudioLoopSession: React.FC<AudioLoopSessionProps> = ({
                   className="px-1.5 py-1 rounded-lg text-[10.5px] font-bold tabular-nums cursor-pointer"
                   style={{
                     backgroundColor: playbackRate === rate ? 'var(--accent-primary-soft)' : 'transparent',
-                    color: playbackRate === rate ? 'var(--accent-primary)' : 'var(--text-muted)',
+                    color: playbackRate === rate ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                   }}
                 >
                   {rate}×
@@ -620,7 +620,7 @@ export const AudioLoopSession: React.FC<AudioLoopSessionProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold"
                 style={{
                   backgroundColor: hifzLoop.phase === 'link' ? 'var(--accent-secondary-soft)' : 'var(--accent-primary-soft)',
-                  color: hifzLoop.phase === 'link' ? 'var(--accent-secondary)' : 'var(--accent-primary)',
+                  color: hifzLoop.phase === 'link' ? 'var(--accent-secondary)' : 'var(--accent-primary-text)',
                   border: '1px solid var(--border-strong)',
                 }}
               >

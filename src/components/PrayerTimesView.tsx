@@ -307,7 +307,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
       {/* Location Header */}
       <section className="surface-card rounded-[26px] p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--accent-primary)' }}>
+          <div className="inline-flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--accent-primary-text)' }}>
             <Compass className="w-4 h-4" />
             <span>بوصلة المواقيت ومسار الشمس والليل · حساب فلكي محلي</span>
           </div>
@@ -378,7 +378,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
               </div>
               <div className="font-reading text-3xl sm:text-4xl font-bold mt-0.5" style={{ color: 'var(--text-primary)' }}>
                 {calc.nextLabel}
-                <span className="text-base sm:text-lg font-ui font-medium mr-2.5" style={{ color: 'var(--accent-primary)' }}>
+                <span className="text-base sm:text-lg font-ui font-medium mr-2.5" style={{ color: 'var(--accent-primary-text)' }}>
                   {fmtTime(calc.nextTime)}
                 </span>
               </div>
@@ -392,7 +392,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
               }}
             >
               <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>العدّاد التنازلي</div>
-              <div className="text-xl sm:text-2xl font-bold tabular-nums tracking-wider" style={{ color: 'var(--accent-primary)' }} dir="ltr">
+              <div className="text-xl sm:text-2xl font-bold tabular-nums tracking-wider" style={{ color: 'var(--accent-primary-text)' }} dir="ltr">
                 {fmtCountdown(calc.nextTime.getTime() - now.getTime())}
               </div>
             </div>
@@ -556,7 +556,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
           </div>
 
           <div className="w-full text-center pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+            <div className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
               {Math.round(calc.qiblaBearing)}° <span className="text-xs font-normal" style={{ color: 'var(--text-secondary)' }}>باتجاه {bearingDirectionAr(calc.qiblaBearing)}</span>
             </div>
           </div>
@@ -589,7 +589,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
                 className="w-4 h-4 mx-auto"
                 style={{ color: isNext ? '#D4AF37' : isCurrent ? '#3BA385' : 'var(--text-muted)' }}
               />
-              <div className="text-xs font-medium" style={{ color: isNext ? 'var(--accent-primary)' : 'var(--text-secondary)' }}>
+              <div className="text-xs font-medium" style={{ color: isNext ? 'var(--accent-primary-text)' : 'var(--text-secondary)' }}>
                 {row.label}
               </div>
               <div className="text-base sm:text-lg font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
@@ -669,7 +669,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
                     })
                   }
                   className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold cursor-pointer hover:brightness-110"
-                  style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)', border: '1px solid var(--border-strong)' }}
+                  style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)', border: '1px solid var(--border-strong)' }}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>بطاقة</span>

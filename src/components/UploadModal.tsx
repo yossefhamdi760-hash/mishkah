@@ -101,7 +101,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({ open, onClose, onBookI
             className="w-14 h-14 rounded-2xl mx-auto mb-4 flex items-center justify-center"
             style={{
               backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
               border: '1px solid var(--border-strong)',
             }}
           >
@@ -136,7 +136,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({ open, onClose, onBookI
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    <FileText className="w-3 h-3" style={{ color: 'var(--accent-primary)' }} />
+                    <FileText className="w-3 h-3" style={{ color: 'var(--accent-primary-text)' }} />
                     {fmt}
                   </span>
                 ))}
@@ -166,7 +166,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({ open, onClose, onBookI
             onChange={(e) => setOpenNow(e.target.checked)}
             className="w-4 h-4 rounded accent-[#D4AF37] cursor-pointer"
           />
-          <BookMarked className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+          <BookMarked className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
           <span>فتح الكتاب مباشرة في غرفة القراءة بعد الاستيراد</span>
         </label>
       </div>

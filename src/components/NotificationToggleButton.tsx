@@ -151,7 +151,7 @@ export const NotificationToggleButton: React.FC<NotificationToggleButtonProps> =
                   className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
                   style={{
                     backgroundColor: isActive ? 'var(--accent-secondary-soft)' : 'var(--accent-primary-soft)',
-                    color: isActive ? 'var(--accent-secondary)' : 'var(--accent-primary)',
+                    color: isActive ? 'var(--accent-secondary)' : 'var(--accent-primary-text)',
                     border: '1px solid var(--border-strong)',
                   }}
                 >
@@ -227,7 +227,7 @@ export const NotificationToggleButton: React.FC<NotificationToggleButtonProps> =
                         }}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <Icon className="w-4 h-4 shrink-0" style={{ color: checked ? 'var(--accent-primary)' : 'var(--text-muted)' }} />
+                          <Icon className="w-4 h-4 shrink-0" style={{ color: checked ? 'var(--accent-primary-text)' : 'var(--text-muted)' }} />
                           <div className="min-w-0">
                             <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
                               {item.label}
@@ -275,7 +275,7 @@ export const NotificationToggleButton: React.FC<NotificationToggleButtonProps> =
                       className="inline-flex items-center gap-1.5 py-3 px-3.5 rounded-2xl text-xs font-semibold cursor-pointer transition-all hover:brightness-110"
                       style={{
                         backgroundColor: 'var(--accent-primary-soft)',
-                        color: 'var(--accent-primary)',
+                        color: 'var(--accent-primary-text)',
                         border: '1px solid var(--border-strong)',
                       }}
                     >

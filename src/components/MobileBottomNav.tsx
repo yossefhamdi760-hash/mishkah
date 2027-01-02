@@ -68,12 +68,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         className="md:hidden w-full overflow-x-auto scrollbar-hide overscroll-x-contain touch-pan-x"
         style={{
           backgroundColor: isCosmicMode
-            ? 'rgba(5, 8, 17, 0.82)'
-            : 'color-mix(in srgb, var(--bg-canvas) 88%, transparent)',
+            ? 'rgba(11, 18, 43, 0.88)'
+            : 'color-mix(in srgb, var(--bg-canvas) 90%, transparent)',
           backdropFilter: 'blur(14px)',
           WebkitBackdropFilter: 'blur(14px)',
           borderBottom: isCosmicMode
-            ? '1px solid rgba(148, 163, 184, 0.14)'
+            ? '1px solid #295A96'
             : '1px solid var(--border-subtle)',
         }}
       >
@@ -94,29 +94,25 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 style={{
                   background: active
                     ? featured
-                      ? 'linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(56, 189, 248, 0.14))'
-                      : 'var(--accent-primary-soft)'
+                      ? 'linear-gradient(135deg, rgba(229, 193, 88, 0.28), rgba(58, 125, 216, 0.36))'
+                      : 'var(--accent-primary)'
                     : featured
-                      ? 'rgba(212, 175, 55, 0.08)'
-                      : 'transparent',
+                      ? 'rgba(229, 193, 88, 0.12)'
+                      : 'rgba(28, 59, 112, 0.28)',
                   color: active
-                    ? featured
-                      ? '#F7DC88'
-                      : isCosmicMode
-                        ? '#F8FAFC'
-                        : 'var(--accent-primary)'
+                    ? '#FFF9EC'
                     : featured
-                      ? isCosmicMode
-                        ? '#E5C663'
-                        : 'var(--accent-primary)'
+                      ? 'var(--gold-start)'
                       : isCosmicMode
-                        ? 'rgba(226, 232, 240, 0.78)'
-                        : 'var(--text-secondary)',
+                        ? '#B8D7FF'
+                        : 'var(--text-primary)',
                   boxShadow: active
-                    ? 'inset 0 0 0 1px var(--border-strong)'
+                    ? featured
+                      ? 'inset 0 0 0 1px rgba(229, 193, 88, 0.6)'
+                      : '0 3px 10px -3px var(--accent-primary-glow)'
                     : featured
-                      ? 'inset 0 0 0 1px rgba(212, 175, 55, 0.22)'
-                      : 'none',
+                      ? 'inset 0 0 0 1px rgba(229, 193, 88, 0.34)'
+                      : 'inset 0 0 0 1px var(--border-subtle)',
                 }}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -130,13 +126,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             onClick={() => setMoreOpen((v) => !v)}
             className="inline-flex items-center justify-center gap-1 px-2.5 h-[32px] rounded-xl text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer active:scale-95"
             style={{
-              backgroundColor: isMoreActive || moreOpen ? 'var(--accent-primary-soft)' : 'transparent',
+              backgroundColor: isMoreActive || moreOpen ? 'var(--accent-primary)' : 'rgba(28, 59, 112, 0.28)',
               color: isMoreActive || moreOpen
-                ? 'var(--accent-primary)'
+                ? '#FFF9EC'
                 : isCosmicMode
-                  ? 'rgba(226, 232, 240, 0.78)'
-                  : 'var(--text-secondary)',
-              boxShadow: isMoreActive || moreOpen ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
+                  ? '#B8D7FF'
+                  : 'var(--text-primary)',
+              boxShadow: isMoreActive || moreOpen ? '0 3px 10px -3px var(--accent-primary-glow)' : 'inset 0 0 0 1px var(--border-subtle)',
             }}
           >
             <Grid2x2 className="w-3.5 h-3.5 shrink-0" />
@@ -187,15 +183,15 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                     }}
                     className="flex items-center gap-2 p-2.5 min-h-[56px] rounded-2xl text-right cursor-pointer transition-all active:scale-[0.98]"
                     style={{
-                      backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-sunken)',
+                      backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-sunken)',
                       border: active ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
-                      color: active ? 'var(--accent-primary)' : 'var(--text-primary)',
+                      color: active ? 'var(--accent-primary-ink)' : 'var(--text-primary)',
                     }}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
                     <div className="min-w-0">
                       <div className="text-[11.5px] font-semibold truncate">{item.label}</div>
-                      <div className="text-[9.5px] truncate" style={{ color: 'var(--text-muted)' }}>
+                      <div className="text-[9.5px] truncate" style={{ color: active ? 'rgba(255,249,236,0.82)' : 'var(--text-muted)' }}>
                         {item.sublabel}
                       </div>
                     </div>

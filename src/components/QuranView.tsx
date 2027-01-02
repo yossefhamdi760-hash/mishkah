@@ -160,12 +160,12 @@ const MUSHAF_BG_THEMES: Array<{
 }> = [
   {
     id: 'default',
-    label: 'افتراضي السمة',
+    label: 'عاجي كلاسيكي',
     bg: 'var(--mushaf-bg)',
-    ink: 'var(--text-primary)',
-    border: 'var(--border-strong)',
-    accent: 'var(--accent-primary)',
-    swatch: 'linear-gradient(135deg, var(--bg-elevated), var(--bg-sunken))',
+    ink: 'var(--mushaf-ink)',
+    border: 'var(--mushaf-border)',
+    accent: 'var(--mushaf-accent)',
+    swatch: 'linear-gradient(135deg, #FFF9EC, #F3E7CC)',
     isDark: false,
   },
   {
@@ -194,28 +194,28 @@ const MUSHAF_BG_THEMES: Array<{
     bg: '#FFFFFF',
     ink: '#181A1F',
     border: 'rgba(24, 26, 31, 0.14)',
-    accent: '#1F6E58',
+    accent: '#1C3B70',
     swatch: '#FFFFFF',
     isDark: false,
   },
   {
     id: 'gray',
-    label: 'رمادي هادئ',
-    bg: 'linear-gradient(180deg, #2B3038, #22262D)',
-    ink: '#EAECEF',
-    border: 'rgba(255, 255, 255, 0.14)',
-    accent: '#E2C46D',
-    swatch: 'linear-gradient(135deg, #323842, #22262D)',
+    label: 'أزرق ملكي هادئ',
+    bg: 'linear-gradient(180deg, #1C3B70, #132852)',
+    ink: '#FFF9EC',
+    border: '#295A96',
+    accent: '#E5C158',
+    swatch: 'linear-gradient(135deg, #1C3B70, #132852)',
     isDark: true,
   },
   {
     id: 'black',
-    label: 'أسود عميق',
-    bg: '#050608',
-    ink: '#EFE8D8',
-    border: 'rgba(212, 175, 55, 0.25)',
-    accent: '#D4AF37',
-    swatch: '#050608',
+    label: 'ليلي سماوي',
+    bg: '#0B122B',
+    ink: '#FFF9EC',
+    border: '#295A96',
+    accent: '#E5C158',
+    swatch: 'linear-gradient(135deg, #0B122B, #1C3B70)',
     isDark: true,
   },
 ]
@@ -812,7 +812,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
           <section className="hero-ambient-glow">
             <div className="surface-card rounded-[26px] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
               <div className="space-y-2">
-                <div className="inline-flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--accent-primary)' }}>
+                <div className="inline-flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--accent-primary-text)' }}>
                   <BookOpen className="w-4 h-4" />
                   <span>المصحف الشريف · بالرسم العثماني الأصيل</span>
                 </div>
@@ -876,7 +876,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                   style={{
                     backgroundColor: 'var(--accent-primary-soft)',
-                    color: 'var(--accent-primary)',
+                    color: 'var(--accent-primary-text)',
                     border: '1px solid var(--border-strong)',
                   }}
                 >
@@ -943,7 +943,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]" style={{ color: 'var(--text-muted)' }}>
                   <span>التقدم الإجمالي في الختمة</span>
-                  <span className="tabular-nums font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                  <span className="tabular-nums font-semibold" style={{ color: 'var(--accent-primary-text)' }}>
                     {khatmahPlan.totalPagesCompleted} / 604 صفحة ({khatmahPct}%)
                   </span>
                 </div>
@@ -973,7 +973,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all"
                       style={{
                         backgroundColor: khatmahDaysInput === d ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
-                        color: khatmahDaysInput === d ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                        color: khatmahDaysInput === d ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                         border: khatmahDaysInput === d ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
                       }}
                     >
@@ -997,7 +997,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    الورد: <strong style={{ color: 'var(--accent-primary)' }}>{Math.ceil(604 / khatmahDaysInput)}</strong> صفحة / يوم (~{Math.ceil(6236 / khatmahDaysInput)} آية)
+                    الورد: <strong style={{ color: 'var(--accent-primary-text)' }}>{Math.ceil(604 / khatmahDaysInput)}</strong> صفحة / يوم (~{Math.ceil(6236 / khatmahDaysInput)} آية)
                   </span>
                   <button
                     type="button"
@@ -1046,7 +1046,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     className="px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums"
                     style={{
                       backgroundColor: 'var(--accent-primary-soft)',
-                      color: 'var(--accent-primary)',
+                      color: 'var(--accent-primary-text)',
                     }}
                   >
                     {toArabicDigits(dueOrWeak.length > 0 ? dueOrWeak.length : hifzReviews.length)} مقطع
@@ -1060,7 +1060,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     const badgeStyle = isHard
                       ? { bg: 'var(--badge-danger-bg)', color: 'var(--badge-danger-ink)', border: 'var(--badge-danger-border)', label: 'صعب' }
                       : isReview
-                        ? { bg: 'var(--accent-primary-soft)', color: 'var(--accent-primary)', border: 'var(--border-strong)', label: 'يحتاج مراجعة' }
+                        ? { bg: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)', border: 'var(--border-strong)', label: 'يحتاج مراجعة' }
                         : { bg: 'var(--accent-secondary-soft)', color: 'var(--accent-secondary)', border: 'color-mix(in srgb, var(--accent-secondary) 40%, transparent)', label: 'متقن' }
                     return (
                       <div
@@ -1134,7 +1134,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all"
                   style={{
                     backgroundColor: tab === 'surahs' ? 'var(--accent-primary-soft)' : 'transparent',
-                    color: tab === 'surahs' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                    color: tab === 'surahs' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                   }}
                 >
                   فهرس السور (114)
@@ -1145,7 +1145,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all"
                   style={{
                     backgroundColor: tab === 'bookmarks' ? 'var(--accent-primary-soft)' : 'transparent',
-                    color: tab === 'bookmarks' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                    color: tab === 'bookmarks' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                   }}
                 >
                   علامات الختمة ({bookmarks.length})
@@ -1241,7 +1241,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
           {/* Loading / Error / Content */}
           {loadingIndex ? (
             <div className="surface-card rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
-              <Loader2 className="w-7 h-7 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+              <Loader2 className="w-7 h-7 animate-spin" style={{ color: 'var(--accent-primary-text)' }} />
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>جارٍ تجهيز فهرس المصحف الشريف...</p>
             </div>
           ) : indexError ? (
@@ -1259,7 +1259,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
           ) : tab === 'bookmarks' ? (
             bookmarks.length === 0 ? (
               <div className="surface-card rounded-2xl p-12 text-center space-y-2">
-                <Bookmark className="w-8 h-8 mx-auto opacity-40" style={{ color: 'var(--accent-primary)' }} />
+                <Bookmark className="w-8 h-8 mx-auto opacity-40" style={{ color: 'var(--accent-primary-text)' }} />
                 <p className="text-sm font-semibold">لا توجد علامات مرجعية بعد</p>
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>افتح أي سورة واضغط على الآية لحفظ علامة متابعة الختمة.</p>
               </div>
@@ -1275,7 +1275,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       onClick={() => void openSurah(bm.surahNumber, bm.ayahNumberInSurah)}
                       className="text-right flex-1 min-w-0 cursor-pointer space-y-1.5"
                     >
-                      <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                      <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--accent-primary-text)' }}>
                         <span>{bm.surahName}</span>
                         <span className="opacity-40">·</span>
                         <span>آية {toArabicDigits(bm.ayahNumberInSurah)}</span>
@@ -1307,7 +1307,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
             <div className="space-y-3">
               {searchingVerses ? (
                 <div className="surface-card rounded-2xl p-10 flex items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+                  <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--accent-primary-text)' }} />
                   <span>جارٍ البحث في آيات القرآن الكريم...</span>
                 </div>
               ) : verseHits.length === 0 ? (
@@ -1326,7 +1326,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       onClick={() => void openSurah(hit.surahNumber, hit.ayahNumberInSurah)}
                       className="surface-card rounded-2xl p-4 text-right cursor-pointer transition-all hover:border-[var(--border-strong)] space-y-2"
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold" style={{ color: 'var(--accent-primary-text)' }}>
                         <span>{hit.surahName}</span>
                         <span>الآية {toArabicDigits(hit.ayahNumberInSurah)}</span>
                       </div>
@@ -1354,7 +1354,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       style={{
                         background: 'radial-gradient(circle, rgba(212,175,55,0.16), rgba(212,175,55,0.03))',
                         border: '1px solid rgba(212,175,55,0.34)',
-                        color: 'var(--accent-primary)',
+                        color: 'var(--accent-primary-text)',
                       }}
                     >
                       {s.number}
@@ -1396,7 +1396,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
               onClick={() => setImmersiveMode(false)}
               className="fixed top-3 left-3 z-40 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[11px] font-semibold cursor-pointer surface-glass animate-fade-in-up"
               style={{
-                color: 'var(--accent-primary)',
+                color: 'var(--accent-primary-text)',
                 border: '1px solid var(--border-strong)',
                 boxShadow: 'var(--shadow-float)',
               }}
@@ -1655,6 +1655,21 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 </button>
               </div>
 
+              {/* Quick Ivory / Celestial Night Reading Toggle */}
+              <button
+                type="button"
+                onClick={() => updateMushafPrefs({ bgId: activeMushafTheme.isDark ? 'default' : 'black' })}
+                title={activeMushafTheme.isDark ? 'التبديل لصفحة المصحف العاجية (#FFF9EC)' : 'التبديل للقراءة الليلية (#0B122B)'}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10.5px] font-semibold cursor-pointer hover:brightness-110 transition-all"
+                style={{
+                  backgroundColor: activeMushafTheme.isDark ? 'rgba(229, 193, 88, 0.18)' : 'rgba(28, 59, 112, 0.85)',
+                  color: activeMushafTheme.isDark ? '#E5C158' : '#FFF9EC',
+                  border: activeMushafTheme.isDark ? '1px solid rgba(229, 193, 88, 0.45)' : '1px solid #295A96',
+                }}
+              >
+                <span>{activeMushafTheme.isDark ? 'عاجي' : 'ليلي'}</span>
+              </button>
+
               {/* Immersive Reading Mode Toggle */}
               <button
                 type="button"
@@ -1681,7 +1696,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer transition-all"
                 style={{
                   backgroundColor: customizeOpen ? 'var(--accent-primary-soft)' : 'var(--bg-elevated-2)',
-                  color: customizeOpen ? 'var(--accent-primary)' : 'var(--text-primary)',
+                  color: customizeOpen ? 'var(--accent-primary-text)' : 'var(--text-primary)',
                   border: customizeOpen ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
                 }}
               >
@@ -1700,7 +1715,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
             >
               <div className="flex items-center justify-between gap-3 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                 <div className="flex items-center gap-2">
-                  <Palette className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+                  <Palette className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
                   <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
                     تخصيص قراءة المصحف الشريف
                   </h3>
@@ -1739,7 +1754,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                           className="w-full h-7 rounded-lg border"
                           style={{ background: t.swatch, borderColor: 'rgba(128,128,128,0.28)' }}
                         />
-                        <span className="text-[10.5px] font-medium truncate" style={{ color: active ? 'var(--accent-primary)' : 'var(--text-secondary)' }}>
+                        <span className="text-[10.5px] font-medium truncate" style={{ color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)' }}>
                           {t.label}
                         </span>
                       </button>
@@ -1869,7 +1884,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px]">
                     <span style={{ color: 'var(--text-secondary)' }}>حجم الخط</span>
-                    <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>{fontSize}px</span>
+                    <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>{fontSize}px</span>
                   </div>
                   <input
                     type="range"
@@ -1889,7 +1904,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px]">
                     <span style={{ color: 'var(--text-secondary)' }}>تباعد الأسطر</span>
-                    <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>{mushafPrefs.lineHeight.toFixed(2)}</span>
+                    <span className="font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>{mushafPrefs.lineHeight.toFixed(2)}</span>
                   </div>
                   <input
                     type="range"
@@ -1909,7 +1924,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     className="py-1.5 rounded-lg text-[10.5px] font-semibold cursor-pointer"
                     style={{
                       backgroundColor: readingLayout === 'book' ? 'var(--accent-primary-soft)' : 'transparent',
-                      color: readingLayout === 'book' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                      color: readingLayout === 'book' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                     }}
                   >
                     صفحات
@@ -1920,7 +1935,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     className="py-1.5 rounded-lg text-[10.5px] font-semibold cursor-pointer"
                     style={{
                       backgroundColor: readingLayout === 'mushaf' ? 'var(--accent-primary-soft)' : 'transparent',
-                      color: readingLayout === 'mushaf' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                      color: readingLayout === 'mushaf' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                     }}
                   >
                     متصلة
@@ -1931,7 +1946,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     className="py-1.5 rounded-lg text-[10.5px] font-semibold cursor-pointer"
                     style={{
                       backgroundColor: readingLayout === 'list' ? 'var(--accent-primary-soft)' : 'transparent',
-                      color: readingLayout === 'list' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                      color: readingLayout === 'list' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                     }}
                   >
                     بطاقات
@@ -1972,7 +1987,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
           {loadingSurah ? (
             <div className="surface-card rounded-3xl p-16 flex flex-col items-center justify-center gap-3">
-              <Loader2 className="w-8 h-8 animate-spin" style={{ color: 'var(--accent-primary)' }} />
+              <Loader2 className="w-8 h-8 animate-spin" style={{ color: 'var(--accent-primary-text)' }} />
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>جارٍ تحميل آيات السورة وحفظها للقراءة دون إنترنت...</p>
             </div>
           ) : readingLayout === 'hifz' ? (
@@ -1982,7 +1997,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
               initialToAyah={hifzRange?.to}
               baseFontSize={fontSize}
               lineHeight={mushafPrefs.lineHeight}
-              mushafTheme={activeMushafTheme}
+              mushafTheme={{
+                bg: 'var(--hifz-card-bg)',
+                ink: 'var(--text-primary)',
+                border: 'var(--border-subtle)',
+                accent: 'var(--gold-start)',
+                isDark: true,
+              }}
               onNotify={onNotify}
               onDownloaded={(num) => setCachedSet((prev) => new Set(prev).add(num))}
               onSurahLoaded={(data, fromCache) => {
@@ -2014,7 +2035,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     aria-label="الصفحة السابقة"
                     title="الصفحة السابقة"
                     className="w-11 h-24 rounded-2xl flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:scale-[1.04] hover:brightness-110 disabled:opacity-20 disabled:cursor-not-allowed surface-glass"
-                    style={{ color: 'var(--accent-primary)', border: '1px solid var(--border-strong)' }}
+                    style={{ color: 'var(--accent-primary-text)', border: '1px solid var(--border-strong)' }}
                   >
                     <ChevronRight className="w-5 h-5" />
                     <span className="text-[9.5px] font-semibold">السابقة</span>
@@ -2040,14 +2061,20 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       else goToPrevBookPage()
                     }
                   }}
-                  className={`relative flex-1 min-w-0 max-w-3xl rounded-[22px] sm:rounded-[28px] p-2 sm:p-3.5 transition-colors duration-300 ${
+                  className={`mushaf-page-frame relative flex-1 min-w-0 max-w-3xl rounded-[22px] sm:rounded-[28px] p-2 sm:p-3.5 transition-colors duration-300 ${
                     pageTurnDir === 'next' ? 'page-turn-next' : 'page-turn-prev'
                   }`}
                   style={{
                     background: activeMushafTheme.bg,
                     border: `1.5px solid ${activeMushafTheme.border}`,
-                    boxShadow:
-                      '0 22px 48px -24px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(212, 175, 55, 0.14)',
+                    ['--mushaf-marker-color' as string]: activeMushafTheme.accent,
+                    ['--mushaf-marker-bg' as string]: activeMushafTheme.isDark
+                      ? 'rgba(229, 193, 88, 0.16)'
+                      : 'rgba(154, 109, 27, 0.12)',
+                    ['--mushaf-marker-border' as string]: activeMushafTheme.border,
+                    boxShadow: activeMushafTheme.isDark
+                      ? '0 22px 48px -24px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(184, 215, 255, 0.08)'
+                      : '0 24px 52px -20px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(229, 193, 88, 0.25)',
                   }}
                 >
                   {/* Visual Colored Silk Ribbon Bookmark hanging from top border */}
@@ -2236,7 +2263,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     aria-label="الصفحة التالية"
                     title="الصفحة التالية"
                     className="w-11 h-24 rounded-2xl flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:scale-[1.04] hover:brightness-110 disabled:opacity-20 disabled:cursor-not-allowed surface-glass"
-                    style={{ color: 'var(--accent-primary)', border: '1px solid var(--border-strong)' }}
+                    style={{ color: 'var(--accent-primary-text)', border: '1px solid var(--border-strong)' }}
                   >
                     <ChevronLeft className="w-5 h-5" />
                     <span className="text-[9.5px] font-semibold">التالية</span>
@@ -2296,7 +2323,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     border: '1px solid var(--border-subtle)',
                   }}
                 >
-                  <ChevronRight className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+                  <ChevronRight className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
                   <span>السابقة</span>
                 </button>
 
@@ -2304,7 +2331,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   className="px-3 py-1.5 rounded-xl text-[11.5px] font-bold tabular-nums shrink-0"
                   style={{
                     backgroundColor: 'var(--accent-primary-soft)',
-                    color: 'var(--accent-primary)',
+                    color: 'var(--accent-primary-text)',
                     border: '1px solid var(--border-strong)',
                   }}
                 >
@@ -2324,16 +2351,21 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   }}
                 >
                   <span>التالية</span>
-                  <ChevronLeft className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+                  <ChevronLeft className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
                 </button>
               </div>
             </div>
           ) : (
             <article
-              className="surface-card rounded-[28px] px-5 sm:px-9 lg:px-14 py-8 sm:py-11 max-w-4xl mx-auto transition-colors duration-300"
+              className="mushaf-page-frame surface-card rounded-[28px] px-5 sm:px-9 lg:px-14 py-8 sm:py-11 max-w-4xl mx-auto transition-colors duration-300"
               style={{
                 background: activeMushafTheme.bg,
-                border: `1px solid ${activeMushafTheme.border}`,
+                border: `1.5px solid ${activeMushafTheme.border}`,
+                ['--mushaf-marker-color' as string]: activeMushafTheme.accent,
+                ['--mushaf-marker-bg' as string]: activeMushafTheme.isDark
+                  ? 'rgba(229, 193, 88, 0.16)'
+                  : 'rgba(154, 109, 27, 0.12)',
+                ['--mushaf-marker-border' as string]: activeMushafTheme.border,
               }}
             >
               {/* Ornate Surah Header */}
@@ -2527,7 +2559,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
           }}
         >
           <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-            <span className="text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>
+            <span className="text-xs font-semibold" style={{ color: 'var(--accent-primary-text)' }}>
               {activeSurah.meta.name} · الآية {toArabicDigits(selectedAyah.numberInSurah)} (ص {selectedAyah.page})
             </span>
             <button
@@ -2544,7 +2576,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
               type="button"
               onClick={() => void openTafsirForAyah(selectedAyah)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer hover:brightness-110"
-              style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)', border: '1px solid var(--border-strong)' }}
+              style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)', border: '1px solid var(--border-strong)' }}
             >
               <BookOpen className="w-3.5 h-3.5" />
               <span>التفسير الميسّر</span>
@@ -2705,7 +2737,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                <div className="text-[11px] font-semibold" style={{ color: 'var(--accent-primary-text)' }}>
                   التفسير الميسّر · {activeSurah.meta.name} (آية {toArabicDigits(selectedAyah.numberInSurah)})
                 </div>
                 <h3 className="font-quran text-2xl leading-[2.0] mt-2" style={{ color: 'var(--text-primary)' }}>

@@ -160,7 +160,7 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNavigateToIsna
                 border: '1px solid var(--border-subtle)',
               }}
             >
-              <Plus className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+              <Plus className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
               <span>سجّل صفحة قرآن</span>
             </button>
           </div>
@@ -185,7 +185,7 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNavigateToIsna
               className="px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition-all"
               style={{
                 backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-elevated)',
-                color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                color: active ? 'var(--accent-primary-text)' : 'var(--text-secondary)',
                 border: active ? '1px solid var(--border-strong)' : '1px solid var(--border-subtle)',
               }}
             >
@@ -208,9 +208,9 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNavigateToIsna
         <div className="surface-card rounded-2xl p-4 sm:p-5 space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>سلسلة المداومة</span>
-            <Flame className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+            <Flame className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
           </div>
-          <div className="text-2xl sm:text-3xl font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+          <div className="text-2xl sm:text-3xl font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
             {fmt(stats.currentStreak)} <span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>يوم</span>
           </div>
           <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
@@ -248,7 +248,7 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNavigateToIsna
         <div className="surface-card rounded-2xl p-4 sm:p-5 space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>أيام الصيام</span>
-            <Moon className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+            <Moon className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
           </div>
           <div className="text-2xl sm:text-3xl font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
             {fmt(stats.totalFastingDays)}
@@ -354,7 +354,7 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNavigateToIsna
       <section className="space-y-3.5">
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
-            <Award className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
+            <Award className="w-4 h-4" style={{ color: 'var(--accent-primary-text)' }} />
             <h2 className="font-reading text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
               أوسمة المداومة الهادئة
             </h2>
@@ -453,7 +453,7 @@ export const WirdView: React.FC<WirdViewProps> = ({ onNavigate, onNavigateToIsna
                 : 'اختر مدة ختمتك وسيحسب لك الموقع وردك اليومي'}
             </div>
           </div>
-          <BookOpen className="w-5 h-5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+          <BookOpen className="w-5 h-5 shrink-0" style={{ color: 'var(--accent-primary-text)' }} />
         </button>
 
         <button

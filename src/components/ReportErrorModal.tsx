@@ -202,7 +202,7 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-bold" style={{ color: 'var(--accent-primary)' }}>
+            <span className="font-bold" style={{ color: 'var(--accent-primary-text)' }}>
               {target.kind === 'hadith' ? 'بطاقة حديث' : 'بطاقة راوٍ'}
             </span>
             {target.source && (
@@ -272,7 +272,7 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({
                 type="button"
                 onClick={() => setShowHistory(false)}
                 className="text-[11px] font-semibold cursor-pointer"
-                style={{ color: 'var(--accent-primary)' }}
+                style={{ color: 'var(--accent-primary-text)' }}
               >
                 العودة للنموذج
               </button>
@@ -299,7 +299,7 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({
                           type="button"
                           onClick={() => handleCopy(rep)}
                           className="p-1 rounded-lg cursor-pointer hover:brightness-110"
-                          style={{ color: 'var(--accent-primary)' }}
+                          style={{ color: 'var(--accent-primary-text)' }}
                           title="نسخ"
                         >
                           <Copy className="w-3.5 h-3.5" />

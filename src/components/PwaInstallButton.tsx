@@ -63,7 +63,7 @@ export const PwaInstallButton: React.FC<PwaInstallButtonProps> = ({ compact = fa
         }
         style={{
           backgroundColor: 'var(--accent-primary-soft)',
-          color: 'var(--accent-primary)',
+          color: 'var(--accent-primary-text)',
           border: '1px solid var(--border-strong)',
         }}
       >
@@ -98,7 +98,7 @@ export const PwaInstallButton: React.FC<PwaInstallButtonProps> = ({ compact = fa
                     className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
                     style={{
                       backgroundColor: 'var(--accent-primary-soft)',
-                      color: 'var(--accent-primary)',
+                      color: 'var(--accent-primary-text)',
                       border: '1px solid var(--border-strong)',
                     }}
                   >
@@ -125,11 +125,11 @@ export const PwaInstallButton: React.FC<PwaInstallButtonProps> = ({ compact = fa
               {isIosSafari ? (
                 <ol className="space-y-2.5 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                   <li className="flex items-center gap-2.5 p-2.5 rounded-xl" style={{ backgroundColor: 'var(--bg-sunken)' }}>
-                    <Share className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                    <Share className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary-text)' }} />
                     <span>اضغط على أيقونة <strong>المشاركة (Share)</strong> أسفل متصفح Safari.</span>
                   </li>
                   <li className="flex items-center gap-2.5 p-2.5 rounded-xl" style={{ backgroundColor: 'var(--bg-sunken)' }}>
-                    <Download className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                    <Download className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary-text)' }} />
                     <span>اختر <strong>إضافة إلى الشاشة الرئيسية (Add to Home Screen)</strong>.</span>
                   </li>
                   <li className="flex items-center gap-2.5 p-2.5 rounded-xl" style={{ backgroundColor: 'var(--bg-sunken)' }}>

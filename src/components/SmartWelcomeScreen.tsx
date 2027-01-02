@@ -280,8 +280,8 @@ export const SmartWelcomeScreen: React.FC<SmartWelcomeScreenProps> = ({ onDismis
       dir="rtl"
       className="fixed inset-0 h-[100dvh] w-full z-50 overflow-hidden select-none touch-none flex flex-col items-center justify-between px-6"
       style={{
-        backgroundColor: '#07090C',
-        color: '#F2ECE1',
+        backgroundColor: '#0B122B',
+        color: '#FFF9EC',
         paddingTop: 'max(1.75rem, env(safe-area-inset-top))',
         paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))',
         opacity: overlayOpacity,
@@ -301,7 +301,7 @@ export const SmartWelcomeScreen: React.FC<SmartWelcomeScreenProps> = ({ onDismis
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            'radial-gradient(52% 38% at 50% 42%, rgba(59, 163, 133, 0.085), transparent 72%), radial-gradient(46% 32% at 50% 10%, rgba(212, 175, 55, 0.08), transparent 70%), radial-gradient(60% 40% at 50% 96%, rgba(212, 175, 55, 0.045), transparent 72%)',
+            'radial-gradient(52% 38% at 50% 42%, rgba(58, 125, 216, 0.16), transparent 72%), radial-gradient(46% 32% at 50% 10%, rgba(229, 193, 88, 0.11), transparent 70%), radial-gradient(60% 40% at 50% 96%, rgba(28, 59, 112, 0.25), transparent 72%)',
         }}
       />
 
@@ -391,9 +391,9 @@ export const SmartWelcomeScreen: React.FC<SmartWelcomeScreenProps> = ({ onDismis
           <svg viewBox="0 0 240 240" className="relative w-full h-full overflow-visible">
             <defs>
               <radialGradient id="welcomeDialBg" cx="50%" cy="42%" r="60%">
-                <stop offset="0%" stopColor="#141920" />
-                <stop offset="68%" stopColor="#0B0E13" />
-                <stop offset="100%" stopColor="#07090C" />
+                <stop offset="0%" stopColor="#1C3B70" />
+                <stop offset="68%" stopColor="#101D42" />
+                <stop offset="100%" stopColor="#0B122B" />
               </radialGradient>
               <linearGradient id="welcomeBezelStroke" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop
@@ -520,7 +520,7 @@ export const SmartWelcomeScreen: React.FC<SmartWelcomeScreenProps> = ({ onDismis
                 width="15"
                 height="15"
                 rx="2.6"
-                fill="#07090C"
+                fill="#0B122B"
                 stroke={isAligned ? '#6EE7B7' : '#F3DA86'}
                 strokeWidth="1.5"
               />

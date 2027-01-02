@@ -32,9 +32,9 @@ export const SmartReminderBar: React.FC<SmartReminderBarProps> = ({
         <span
           className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0"
           style={{
-            background: 'linear-gradient(135deg, #F5D76E 0%, #D4AF37 55%, #A67C1E 100%)',
-            color: '#1A1304',
-            boxShadow: '0 6px 18px -6px rgba(212, 175, 55, 0.7)',
+            background: 'linear-gradient(135deg, #E5C158 0%, #C89B3C 100%)',
+            color: '#0B122B',
+            boxShadow: '0 8px 20px -6px rgba(229, 193, 88, 0.65)',
           }}
         >
           <Brain className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
@@ -45,8 +45,8 @@ export const SmartReminderBar: React.FC<SmartReminderBarProps> = ({
             <span
               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold leading-none shrink-0"
               style={{
-                background: 'linear-gradient(135deg, #F5D76E, #D4AF37)',
-                color: '#1A1304',
+                background: 'linear-gradient(135deg, #E5C158, #C89B3C)',
+                color: '#0B122B',
               }}
             >
               <Sparkles className="w-2.5 h-2.5" />
@@ -73,9 +73,9 @@ export const SmartReminderBar: React.FC<SmartReminderBarProps> = ({
         onClick={handleLaunchHifz}
         className="relative z-10 inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-all hover:brightness-110 active:scale-95"
         style={{
-          background: 'linear-gradient(135deg, #F6DC7F 0%, #D4AF37 60%, #B88B1F 100%)',
-          color: '#171104',
-          boxShadow: '0 8px 20px -8px rgba(212, 175, 55, 0.72), inset 0 1px 0 rgba(255, 250, 224, 0.55)',
+          background: 'linear-gradient(135deg, #E5C158 0%, #C89B3C 100%)',
+          color: '#0B122B',
+          boxShadow: '0 8px 22px -8px rgba(229, 193, 88, 0.72), inset 0 1px 0 rgba(255, 250, 224, 0.5)',
         }}
       >
         <span>جرّب الحفظ الآن</span>

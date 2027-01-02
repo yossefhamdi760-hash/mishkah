@@ -80,11 +80,11 @@ export const ObservatoryDayStrip: React.FC<ObservatoryDayStripProps> = ({
           className="pointer-events-auto absolute z-40 bottom-full mb-3 w-[min(340px,100%)] rounded-2xl p-3.5 sm:p-4 text-right animate-fade-in-up"
           style={{
             left: `max(0px, min(calc(${cardLeftPct}% - 170px), max(0px, calc(100% - 340px))))`,
-            backgroundColor: 'rgba(10, 15, 28, 0.97)',
+            backgroundColor: 'rgba(16, 34, 70, 0.97)',
             border: floating.pinned
-              ? '1.5px solid rgba(246, 211, 101, 0.85)'
-              : '1px solid rgba(212, 175, 55, 0.5)',
-            boxShadow: '0 22px 54px -10px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(255,255,255,0.06) inset',
+              ? '1.5px solid #E5C158'
+              : '1px solid #295A96',
+            boxShadow: '0 22px 54px -10px rgba(3, 8, 22, 0.9), 0 0 0 1px rgba(184, 215, 255, 0.1) inset',
           }}
           onMouseEnter={onCancelClose}
           onMouseLeave={onScheduleClose}
@@ -256,7 +256,7 @@ export const ObservatoryDayStrip: React.FC<ObservatoryDayStripProps> = ({
           className="hidden sm:inline-flex items-center gap-1.5 text-[10.5px] font-semibold px-2.5 py-1 rounded-xl shrink-0"
           style={{
             backgroundColor: 'var(--accent-primary-soft)',
-            color: 'var(--accent-primary)',
+            color: 'var(--accent-primary-text)',
             border: '1px solid var(--border-strong)',
           }}
         >
@@ -307,7 +307,7 @@ export const ObservatoryDayStrip: React.FC<ObservatoryDayStripProps> = ({
                     : isToday
                       ? '1.5px solid var(--border-strong)'
                       : `1px solid ${isSpecial ? `${col}55` : 'var(--border-subtle)'}`,
-                  color: isToday || isActive ? 'var(--accent-primary)' : 'var(--text-primary)',
+                  color: isToday || isActive ? 'var(--accent-primary-text)' : 'var(--text-primary)',
                 }}
                 aria-label={`${day.hijri.day} ${day.hijri.monthName}${day.occasions[0] ? ` - ${day.occasions[0].badgeLabel}` : ''}`}
               >

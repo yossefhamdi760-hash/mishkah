@@ -311,7 +311,7 @@ export const HadithWirdSection: React.FC<HadithWirdSectionProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold"
             style={{
               backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
               border: '1px solid var(--border-strong)',
             }}
           >
@@ -332,7 +332,7 @@ export const HadithWirdSection: React.FC<HadithWirdSectionProps> = ({
             className="rounded-2xl px-3.5 py-2 text-center min-w-[92px]"
             style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}
           >
-            <div className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-primary)' }}>
+            <div className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-primary-text)' }}>
               {fmtNum(state.totalCompleted)}
             </div>
             <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>حديثاً أُنجز</div>
@@ -465,7 +465,7 @@ export const HadithWirdSection: React.FC<HadithWirdSectionProps> = ({
             <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
               التقدم في {bookSource.shortName} {usingFullBook ? '(الكامل)' : '(المختارات المحلية)'}
             </span>
-            <span className="tabular-nums font-bold" style={{ color: 'var(--accent-primary)' }}>
+            <span className="tabular-nums font-bold" style={{ color: 'var(--accent-primary-text)' }}>
               {fmt(bookProgress)}%
             </span>
           </div>
@@ -584,7 +584,7 @@ export const HadithWirdSection: React.FC<HadithWirdSectionProps> = ({
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer"
                   style={{
                     backgroundColor: 'var(--accent-primary-soft)',
-                    color: 'var(--accent-primary)',
+                    color: 'var(--accent-primary-text)',
                   }}
                 >
                   <GitBranch className="w-3.5 h-3.5" />

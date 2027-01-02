@@ -4,198 +4,259 @@
   --font-reading: 'Amiri', 'Traditional Arabic', Georgia, serif;
   --font-quran: 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
   --font-ui: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+
+  /* Official Mishkah "Celestial Night Spectra" Brand Tokens */
+  --color-celestial-night: #0B122B;
+  --color-celestial-card: #1C3B70;
+  --color-celestial-border: #295A96;
+  --color-celestial-primary: #3A7DD8;
+  --color-celestial-sky: #B8D7FF;
+  --color-celestial-ivory: #FFF9EC;
+  --color-mishkah-gold: #E5C158;
+  --color-mishkah-gold-deep: #C89B3C;
 }
 
 /* =========================================================
-   Mishkah Editorial Themes
-   Default: Deep Space Obsidian (#07090D / glass / #D4AF37)
+   Mishkah Visual Identity: «أطياف السماء والليل»
+   Default: Celestial Night (#0B122B / #1C3B70 / #3A7DD8 / #E5C158)
    ========================================================= */
 
 :root,
 [data-theme="obsidian"] {
   color-scheme: dark;
-  --bg-canvas: #07090D;
-  --bg-elevated: #0E1219;
-  --bg-elevated-2: #151B25;
-  --bg-glass: rgba(11, 15, 22, 0.92);
-  --bg-sunken: #05070A;
-  --text-primary: #F2ECE1;
-  --text-secondary: #B7B0A4;
-  --text-muted: #7C7870;
-  --accent-primary: #D4AF37;
-  --accent-primary-soft: rgba(212, 175, 55, 0.13);
-  --accent-primary-glow: rgba(212, 175, 55, 0.28);
-  --accent-primary-ink: #07090D;
-  --accent-secondary: #3BA385;
-  --accent-secondary-soft: rgba(59, 163, 133, 0.14);
-  --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-strong: rgba(212, 175, 55, 0.28);
-  --border-glass-top: rgba(255, 255, 255, 0.09);
-  --shadow-card: 0 12px 28px -18px rgba(0, 0, 0, 0.72), 0 1px 0 var(--border-glass-top) inset;
-  --shadow-float: 0 18px 40px -16px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --grain-opacity: 0.026;
-  --hl-gold: rgba(212, 175, 55, 0.28);
-  --hl-gold-border: rgba(212, 175, 55, 0.75);
-  --hl-emerald: rgba(59, 155, 126, 0.28);
-  --hl-emerald-border: rgba(76, 191, 156, 0.75);
-  --hl-amber: rgba(217, 130, 63, 0.27);
-  --hl-amber-border: rgba(235, 155, 92, 0.75);
-  --hl-rose: rgba(196, 102, 120, 0.28);
-  --hl-rose-border: rgba(224, 130, 148, 0.75);
-  --hl-slate: rgba(122, 152, 196, 0.26);
-  --hl-slate-border: rgba(148, 178, 222, 0.7);
-  --ambient-orb-1: rgba(212, 175, 55, 0.06);
-  --ambient-orb-2: rgba(59, 163, 133, 0.055);
-  --surface-hover: rgba(255, 255, 255, 0.06);
-  --track-subtle: rgba(255, 255, 255, 0.08);
-  --overlay-backdrop: rgba(4, 6, 10, 0.68);
-  --glass-tooltip-bg: rgba(10, 14, 21, 0.97);
-  --badge-white-bg: rgba(226, 232, 240, 0.16);
-  --badge-white-ink: #E8EEF8;
-  --badge-white-border: rgba(226, 232, 240, 0.4);
-  --badge-danger-bg: rgba(212, 85, 102, 0.15);
-  --badge-danger-ink: #EE8996;
-  --badge-danger-border: rgba(212, 85, 102, 0.38);
-  --badge-warn-bg: rgba(217, 130, 63, 0.14);
-  --badge-warn-ink: #EB9D64;
-  --badge-warn-border: rgba(217, 130, 63, 0.38);
-  --mushaf-bg: linear-gradient(180deg, rgba(14, 18, 25, 0.96), rgba(9, 12, 17, 0.98));
-  --arc-day-bg: radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.16), rgba(11, 15, 22, 0.96) 62%);
-  --arc-night-bg: radial-gradient(circle at 50% 0%, rgba(76, 120, 212, 0.16), rgba(7, 9, 13, 0.98) 65%);
-  --compass-bg-1: #161C28;
-  --compass-bg-2: #07090D;
-  --heat-0: rgba(255, 255, 255, 0.05);
-  --heat-1: rgba(59, 163, 133, 0.25);
-  --heat-2: rgba(59, 163, 133, 0.48);
-  --heat-3: rgba(59, 163, 133, 0.72);
-  --heat-4: #3BA385;
-  --done-card-bg: linear-gradient(145deg, rgba(59, 163, 133, 0.18), rgba(14, 22, 20, 0.92));
-  --done-ink: #6EE7B7;
-  --adhkar-virtue-ink: #D2CBBB;
-  --adhkar-source-ink: #B3AC9E;
+  --bg-canvas: #0B122B;
+  --bg-elevated: rgba(28, 59, 112, 0.86);
+  --bg-elevated-solid: #1C3B70;
+  --bg-elevated-2: rgba(36, 75, 138, 0.92);
+  --bg-glass: rgba(28, 59, 112, 0.62);
+  --bg-sunken: #0E1938;
+  --text-primary: #FFF9EC;
+  --text-secondary: #D4E6FF;
+  --text-muted: #B8D7FF;
+  --accent-primary: #3A7DD8;
+  --accent-primary-text: #B8D7FF;
+  --accent-primary-soft: rgba(58, 125, 216, 0.24);
+  --accent-primary-glow: rgba(58, 125, 216, 0.42);
+  --accent-primary-ink: #FFF9EC;
+  --accent-secondary: #4FD1A5;
+  --accent-secondary-soft: rgba(79, 209, 165, 0.16);
+  --gold-start: #E5C158;
+  --gold-end: #C89B3C;
+  --gold-text: #E5C158;
+  --gold-gradient: linear-gradient(135deg, #E5C158 0%, #C89B3C 100%);
+  --gold-soft: rgba(229, 193, 88, 0.16);
+  --gold-border: rgba(229, 193, 88, 0.46);
+  --gold-ink: #0B122B;
+  --sky-accent: #B8D7FF;
+  --border-subtle: rgba(41, 90, 150, 0.78);
+  --border-strong: rgba(58, 125, 216, 0.72);
+  --border-glass-top: rgba(184, 215, 255, 0.18);
+  --shadow-card: 0 14px 32px -18px rgba(3, 8, 22, 0.82), 0 1px 0 var(--border-glass-top) inset;
+  --shadow-float: 0 22px 48px -18px rgba(2, 6, 20, 0.9), 0 0 0 1px rgba(41, 90, 150, 0.75);
+  --grain-opacity: 0.02;
+  --pattern-opacity: 0.05;
+  --pattern-color: %23B8D7FF;
+  --hl-gold: rgba(229, 193, 88, 0.28);
+  --hl-gold-border: rgba(229, 193, 88, 0.8);
+  --hl-emerald: rgba(79, 209, 165, 0.26);
+  --hl-emerald-border: rgba(79, 209, 165, 0.78);
+  --hl-amber: rgba(235, 164, 92, 0.28);
+  --hl-amber-border: rgba(242, 180, 110, 0.78);
+  --hl-rose: rgba(224, 122, 142, 0.28);
+  --hl-rose-border: rgba(240, 148, 166, 0.78);
+  --hl-slate: rgba(58, 125, 216, 0.28);
+  --hl-slate-border: rgba(184, 215, 255, 0.72);
+  --ambient-orb-1: rgba(58, 125, 216, 0.18);
+  --ambient-orb-2: rgba(28, 59, 112, 0.28);
+  --ambient-orb-top: rgba(184, 215, 255, 0.11);
+  --surface-hover: rgba(184, 215, 255, 0.1);
+  --track-subtle: rgba(184, 215, 255, 0.16);
+  --overlay-backdrop: rgba(6, 11, 28, 0.74);
+  --glass-tooltip-bg: rgba(16, 32, 66, 0.97);
+  --badge-white-bg: rgba(184, 215, 255, 0.18);
+  --badge-white-ink: #FFF9EC;
+  --badge-white-border: rgba(184, 215, 255, 0.48);
+  --badge-danger-bg: rgba(232, 93, 117, 0.2);
+  --badge-danger-ink: #FFB3C0;
+  --badge-danger-border: rgba(232, 93, 117, 0.5);
+  --badge-warn-bg: rgba(229, 193, 88, 0.18);
+  --badge-warn-ink: #F5DA82;
+  --badge-warn-border: rgba(229, 193, 88, 0.48);
+  --mushaf-bg: linear-gradient(180deg, #FFF9EC 0%, #F7EFE0 100%);
+  --mushaf-ink: #141B2D;
+  --mushaf-accent: #9A6D1B;
+  --mushaf-border: rgba(154, 109, 27, 0.36);
+  --hifz-card-bg: linear-gradient(160deg, rgba(28, 59, 112, 0.94), rgba(14, 28, 58, 0.96));
+  --arc-day-bg: radial-gradient(circle at 50% 0%, rgba(229, 193, 88, 0.2), rgba(28, 59, 112, 0.9) 64%);
+  --arc-night-bg: radial-gradient(circle at 50% 0%, rgba(58, 125, 216, 0.26), rgba(11, 18, 43, 0.98) 68%);
+  --compass-bg-1: #1C3B70;
+  --compass-bg-2: #0B122B;
+  --heat-0: rgba(184, 215, 255, 0.08);
+  --heat-1: rgba(58, 125, 216, 0.32);
+  --heat-2: rgba(58, 125, 216, 0.55);
+  --heat-3: rgba(110, 175, 245, 0.78);
+  --heat-4: #B8D7FF;
+  --done-card-bg: linear-gradient(145deg, rgba(79, 209, 165, 0.18), rgba(28, 59, 112, 0.9));
+  --done-ink: #7EF0C8;
+  --adhkar-virtue-ink: #D4E6FF;
+  --adhkar-source-ink: #B8D7FF;
 }
 
 [data-theme="sepia"] {
   color-scheme: light;
-  --bg-canvas: #F1E7D4;
-  --bg-elevated: #E8DBC3;
-  --bg-elevated-2: #DFCFB3;
-  --bg-glass: rgba(241, 231, 212, 0.96);
-  --bg-sunken: #E4D6BC;
-  --text-primary: #2B2118;
-  --text-secondary: #544436;
-  --text-muted: #7B6754;
-  --accent-primary: #996523;
-  --accent-primary-soft: rgba(153, 101, 35, 0.13);
-  --accent-primary-glow: rgba(153, 101, 35, 0.24);
-  --accent-primary-ink: #FDF8EE;
-  --accent-secondary: #2F6F5E;
-  --accent-secondary-soft: rgba(47, 111, 94, 0.12);
-  --border-subtle: rgba(65, 44, 24, 0.095);
-  --border-strong: rgba(153, 101, 35, 0.28);
-  --border-glass-top: rgba(255, 252, 245, 0.7);
-  --shadow-card: 0 10px 26px -18px rgba(72, 48, 20, 0.22), 0 1px 0 var(--border-glass-top) inset;
-  --shadow-float: 0 16px 34px -16px rgba(58, 38, 16, 0.28), 0 0 0 1px rgba(153, 101, 35, 0.16);
-  --grain-opacity: 0.075;
-  --hl-gold: rgba(204, 152, 42, 0.32);
-  --hl-gold-border: rgba(156, 104, 18, 0.72);
+  --bg-canvas: #F3EAD6;
+  --bg-elevated: #EAE0CA;
+  --bg-elevated-solid: #EAE0CA;
+  --bg-elevated-2: #E1D3B6;
+  --bg-glass: rgba(243, 234, 214, 0.92);
+  --bg-sunken: #E4D7BC;
+  --text-primary: #1C2338;
+  --text-secondary: #3D445A;
+  --text-muted: #5F5A4F;
+  --accent-primary: #9E6E1E;
+  --accent-primary-text: #855A14;
+  --accent-primary-soft: rgba(200, 155, 60, 0.16);
+  --accent-primary-glow: rgba(200, 155, 60, 0.28);
+  --accent-primary-ink: #FFF9EC;
+  --accent-secondary: #1C3B70;
+  --accent-secondary-soft: rgba(28, 59, 112, 0.12);
+  --gold-start: #C89B3C;
+  --gold-end: #9E6E1E;
+  --gold-text: #8A5D11;
+  --gold-gradient: linear-gradient(135deg, #E5C158 0%, #C89B3C 100%);
+  --gold-soft: rgba(200, 155, 60, 0.16);
+  --gold-border: rgba(158, 110, 30, 0.4);
+  --gold-ink: #1C1405;
+  --sky-accent: #295A96;
+  --border-subtle: rgba(41, 90, 150, 0.2);
+  --border-strong: rgba(158, 110, 30, 0.36);
+  --border-glass-top: rgba(255, 250, 238, 0.8);
+  --shadow-card: 0 10px 26px -18px rgba(28, 35, 56, 0.22), 0 1px 0 var(--border-glass-top) inset;
+  --shadow-float: 0 16px 34px -16px rgba(28, 35, 56, 0.28), 0 0 0 1px rgba(158, 110, 30, 0.2);
+  --grain-opacity: 0.06;
+  --pattern-opacity: 0.04;
+  --pattern-color: %239E6E1E;
+  --hl-gold: rgba(229, 193, 88, 0.34);
+  --hl-gold-border: rgba(158, 110, 30, 0.72);
   --hl-emerald: rgba(47, 130, 104, 0.24);
   --hl-emerald-border: rgba(34, 104, 82, 0.68);
   --hl-amber: rgba(196, 104, 44, 0.24);
   --hl-amber-border: rgba(162, 78, 28, 0.68);
   --hl-rose: rgba(168, 76, 94, 0.22);
   --hl-rose-border: rgba(142, 56, 74, 0.68);
-  --hl-slate: rgba(74, 106, 146, 0.22);
-  --hl-slate-border: rgba(58, 86, 124, 0.65);
-  --ambient-orb-1: rgba(176, 124, 48, 0.09);
-  --ambient-orb-2: rgba(47, 111, 94, 0.06);
-  --surface-hover: rgba(65, 44, 24, 0.07);
-  --track-subtle: rgba(65, 44, 24, 0.12);
-  --overlay-backdrop: rgba(43, 33, 24, 0.5);
-  --glass-tooltip-bg: rgba(244, 236, 220, 0.96);
-  --badge-white-bg: rgba(94, 110, 130, 0.14);
-  --badge-white-ink: #3E4D5F;
-  --badge-white-border: rgba(94, 110, 130, 0.34);
+  --hl-slate: rgba(58, 125, 216, 0.2);
+  --hl-slate-border: rgba(41, 90, 150, 0.65);
+  --ambient-orb-1: rgba(200, 155, 60, 0.1);
+  --ambient-orb-2: rgba(28, 59, 112, 0.06);
+  --ambient-orb-top: rgba(229, 193, 88, 0.08);
+  --surface-hover: rgba(28, 35, 56, 0.07);
+  --track-subtle: rgba(28, 35, 56, 0.12);
+  --overlay-backdrop: rgba(11, 18, 43, 0.55);
+  --glass-tooltip-bg: rgba(247, 240, 224, 0.96);
+  --badge-white-bg: rgba(41, 90, 150, 0.12);
+  --badge-white-ink: #1C3B70;
+  --badge-white-border: rgba(41, 90, 150, 0.34);
   --badge-danger-bg: rgba(168, 56, 74, 0.12);
   --badge-danger-ink: #8E2C3C;
   --badge-danger-border: rgba(168, 56, 74, 0.32);
   --badge-warn-bg: rgba(168, 88, 32, 0.13);
   --badge-warn-ink: #8A4414;
   --badge-warn-border: rgba(168, 88, 32, 0.32);
-  --mushaf-bg: linear-gradient(180deg, #F6EFE0, #ECE0C9);
-  --arc-day-bg: radial-gradient(circle at 50% 0%, rgba(153, 101, 35, 0.18), #EDE2CE 66%);
-  --arc-night-bg: radial-gradient(circle at 50% 0%, rgba(62, 86, 128, 0.16), #E5D9C4 68%);
+  --mushaf-bg: linear-gradient(180deg, #FFF9EC 0%, #EFE2C6 100%);
+  --mushaf-ink: #1B2133;
+  --mushaf-accent: #9A6D1B;
+  --mushaf-border: rgba(154, 109, 27, 0.35);
+  --hifz-card-bg: linear-gradient(160deg, #F6EFE0, #ECE0C9);
+  --arc-day-bg: radial-gradient(circle at 50% 0%, rgba(200, 155, 60, 0.2), #EDE2CE 66%);
+  --arc-night-bg: radial-gradient(circle at 50% 0%, rgba(41, 90, 150, 0.16), #E5D9C4 68%);
   --compass-bg-1: #EFE4CF;
   --compass-bg-2: #DFCFB2;
-  --heat-0: rgba(65, 44, 24, 0.08);
-  --heat-1: rgba(47, 111, 94, 0.24);
-  --heat-2: rgba(47, 111, 94, 0.45);
-  --heat-3: rgba(47, 111, 94, 0.72);
-  --heat-4: #2F6F5E;
-  --done-card-bg: linear-gradient(145deg, rgba(47, 111, 94, 0.14), #EAE1CF);
-  --done-ink: #1F5B4B;
+  --heat-0: rgba(28, 35, 56, 0.08);
+  --heat-1: rgba(58, 125, 216, 0.24);
+  --heat-2: rgba(41, 90, 150, 0.48);
+  --heat-3: rgba(28, 59, 112, 0.72);
+  --heat-4: #1C3B70;
+  --done-card-bg: linear-gradient(145deg, rgba(28, 59, 112, 0.12), #EAE1CF);
+  --done-ink: #1C3B70;
   --adhkar-virtue-ink: var(--text-secondary);
   --adhkar-source-ink: var(--text-muted);
 }
 
 [data-theme="ivory"] {
   color-scheme: light;
-  --bg-canvas: #FAF8F3;
-  --bg-elevated: #F2EEE5;
-  --bg-elevated-2: #E8E2D6;
-  --bg-glass: rgba(250, 248, 243, 0.96);
-  --bg-sunken: #ECE7DC;
-  --text-primary: #1D1F22;
-  --text-secondary: #4D4A44;
-  --text-muted: #78736A;
-  --accent-primary: #1F6E58;
-  --accent-primary-soft: rgba(31, 110, 88, 0.11);
-  --accent-primary-glow: rgba(31, 110, 88, 0.22);
-  --accent-primary-ink: #FAF8F3;
-  --accent-secondary: #A67C28;
-  --accent-secondary-soft: rgba(166, 124, 40, 0.12);
-  --border-subtle: rgba(29, 31, 34, 0.075);
-  --border-strong: rgba(31, 110, 88, 0.25);
-  --border-glass-top: rgba(255, 255, 255, 0.92);
-  --shadow-card: 0 10px 26px -18px rgba(24, 24, 20, 0.14), 0 1px 0 var(--border-glass-top) inset;
-  --shadow-float: 0 16px 34px -16px rgba(24, 24, 20, 0.18), 0 0 0 1px rgba(31, 110, 88, 0.14);
-  --grain-opacity: 0.032;
-  --hl-gold: rgba(212, 162, 42, 0.28);
-  --hl-gold-border: rgba(168, 122, 18, 0.65);
-  --hl-emerald: rgba(31, 110, 88, 0.2);
-  --hl-emerald-border: rgba(31, 110, 88, 0.68);
+  --bg-canvas: #FFF9EC;
+  --bg-elevated: #FFFFFF;
+  --bg-elevated-solid: #FFFFFF;
+  --bg-elevated-2: #EEF4FD;
+  --bg-glass: rgba(255, 249, 236, 0.92);
+  --bg-sunken: #F2F5FC;
+  --text-primary: #0B122B;
+  --text-secondary: #24365C;
+  --text-muted: #4A6087;
+  --accent-primary: #295A96;
+  --accent-primary-text: #1C3B70;
+  --accent-primary-soft: rgba(58, 125, 216, 0.12);
+  --accent-primary-glow: rgba(58, 125, 216, 0.26);
+  --accent-primary-ink: #FFF9EC;
+  --accent-secondary: #1F7A62;
+  --accent-secondary-soft: rgba(31, 122, 98, 0.12);
+  --gold-start: #C89B3C;
+  --gold-end: #9E6E1E;
+  --gold-text: #8A5D11;
+  --gold-gradient: linear-gradient(135deg, #E5C158 0%, #C89B3C 100%);
+  --gold-soft: rgba(200, 155, 60, 0.14);
+  --gold-border: rgba(200, 155, 60, 0.42);
+  --gold-ink: #0B122B;
+  --sky-accent: #3A7DD8;
+  --border-subtle: rgba(41, 90, 150, 0.18);
+  --border-strong: rgba(58, 125, 216, 0.42);
+  --border-glass-top: rgba(255, 255, 255, 0.96);
+  --shadow-card: 0 10px 26px -18px rgba(11, 18, 43, 0.16), 0 1px 0 var(--border-glass-top) inset;
+  --shadow-float: 0 16px 34px -16px rgba(11, 18, 43, 0.22), 0 0 0 1px rgba(41, 90, 150, 0.18);
+  --grain-opacity: 0.02;
+  --pattern-opacity: 0.04;
+  --pattern-color: %23295A96;
+  --hl-gold: rgba(229, 193, 88, 0.3);
+  --hl-gold-border: rgba(158, 110, 30, 0.65);
+  --hl-emerald: rgba(31, 122, 98, 0.2);
+  --hl-emerald-border: rgba(31, 122, 98, 0.68);
   --hl-amber: rgba(204, 114, 52, 0.22);
   --hl-amber-border: rgba(176, 88, 28, 0.65);
   --hl-rose: rgba(178, 84, 102, 0.21);
   --hl-rose-border: rgba(148, 58, 76, 0.65);
-  --hl-slate: rgba(74, 112, 158, 0.2);
-  --hl-slate-border: rgba(54, 88, 130, 0.65);
-  --ambient-orb-1: rgba(31, 110, 88, 0.065);
-  --ambient-orb-2: rgba(166, 124, 40, 0.065);
-  --surface-hover: rgba(29, 31, 34, 0.055);
-  --track-subtle: rgba(29, 31, 34, 0.1);
-  --overlay-backdrop: rgba(20, 24, 28, 0.46);
-  --glass-tooltip-bg: rgba(252, 250, 246, 0.96);
-  --badge-white-bg: rgba(71, 85, 105, 0.12);
-  --badge-white-ink: #334155;
-  --badge-white-border: rgba(71, 85, 105, 0.3);
+  --hl-slate: rgba(58, 125, 216, 0.2);
+  --hl-slate-border: rgba(41, 90, 150, 0.65);
+  --ambient-orb-1: rgba(58, 125, 216, 0.09);
+  --ambient-orb-2: rgba(229, 193, 88, 0.09);
+  --ambient-orb-top: rgba(184, 215, 255, 0.25);
+  --surface-hover: rgba(28, 59, 112, 0.06);
+  --track-subtle: rgba(28, 59, 112, 0.12);
+  --overlay-backdrop: rgba(11, 18, 43, 0.5);
+  --glass-tooltip-bg: rgba(255, 252, 245, 0.97);
+  --badge-white-bg: rgba(58, 125, 216, 0.12);
+  --badge-white-ink: #1C3B70;
+  --badge-white-border: rgba(41, 90, 150, 0.32);
   --badge-danger-bg: rgba(176, 52, 74, 0.1);
   --badge-danger-ink: #92283C;
   --badge-danger-border: rgba(176, 52, 74, 0.28);
   --badge-warn-bg: rgba(180, 92, 28, 0.11);
   --badge-warn-ink: #8E4410;
   --badge-warn-border: rgba(180, 92, 28, 0.28);
-  --mushaf-bg: linear-gradient(180deg, #FFFFFF, #F5F2EA);
-  --arc-day-bg: radial-gradient(circle at 50% 0%, rgba(166, 124, 40, 0.14), #F5F2EB 66%);
-  --arc-night-bg: radial-gradient(circle at 50% 0%, rgba(54, 88, 130, 0.14), #EDEAE2 68%);
+  --mushaf-bg: linear-gradient(180deg, #FFF9EC 0%, #F5ECDA 100%);
+  --mushaf-ink: #0B122B;
+  --mushaf-accent: #9A6D1B;
+  --mushaf-border: rgba(154, 109, 27, 0.32);
+  --hifz-card-bg: linear-gradient(160deg, #FFFFFF, #F2F5FC);
+  --arc-day-bg: radial-gradient(circle at 50% 0%, rgba(229, 193, 88, 0.18), #F5F2EB 66%);
+  --arc-night-bg: radial-gradient(circle at 50% 0%, rgba(58, 125, 216, 0.14), #EDF2FA 68%);
   --compass-bg-1: #FFFFFF;
-  --compass-bg-2: #EAE5D9;
-  --heat-0: rgba(29, 31, 34, 0.07);
-  --heat-1: rgba(31, 110, 88, 0.22);
-  --heat-2: rgba(31, 110, 88, 0.44);
-  --heat-3: rgba(31, 110, 88, 0.72);
-  --heat-4: #1F6E58;
-  --done-card-bg: linear-gradient(145deg, rgba(31, 110, 88, 0.11), #F3F0E8);
+  --compass-bg-2: #E6EDF8;
+  --heat-0: rgba(28, 59, 112, 0.08);
+  --heat-1: rgba(58, 125, 216, 0.24);
+  --heat-2: rgba(58, 125, 216, 0.48);
+  --heat-3: rgba(41, 90, 150, 0.72);
+  --heat-4: #1C3B70;
+  --done-card-bg: linear-gradient(145deg, rgba(31, 122, 98, 0.11), #F2F7F4);
   --done-ink: #165B48;
   --adhkar-virtue-ink: var(--text-secondary);
   --adhkar-source-ink: var(--text-muted);
@@ -239,14 +300,34 @@
   background-size: 220px 220px;
 }
 
+/* Subtle Islamic 8-point geometric lattice overlay (4%-6% opacity) */
+.mishkah-pattern {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--pattern-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg width='96' height='96' viewBox='0 0 96 96' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23B8D7FF' stroke-width='0.9'%3E%3Cpolygon points='48,6 60,36 90,48 60,60 48,90 36,60 6,48 36,36'/%3E%3Cpolygon points='48,18 69,27 78,48 69,69 48,78 27,69 18,48 27,27'/%3E%3Crect x='24' y='24' width='48' height='48' opacity='0.55'/%3E%3Crect x='24' y='24' width='48' height='48' transform='rotate(45 48 48)' opacity='0.55'/%3E%3Ccircle cx='48' cy='48' r='10' opacity='0.6'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
+}
+
+[data-theme="sepia"] .mishkah-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='96' height='96' viewBox='0 0 96 96' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%239E6E1E' stroke-width='0.9'%3E%3Cpolygon points='48,6 60,36 90,48 60,60 48,90 36,60 6,48 36,36'/%3E%3Cpolygon points='48,18 69,27 78,48 69,69 48,78 27,69 18,48 27,27'/%3E%3Crect x='24' y='24' width='48' height='48' opacity='0.55'/%3E%3Crect x='24' y='24' width='48' height='48' transform='rotate(45 48 48)' opacity='0.55'/%3E%3Ccircle cx='48' cy='48' r='10' opacity='0.6'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+[data-theme="ivory"] .mishkah-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='96' height='96' viewBox='0 0 96 96' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23295A96' stroke-width='0.9'%3E%3Cpolygon points='48,6 60,36 90,48 60,60 48,90 36,60 6,48 36,36'/%3E%3Cpolygon points='48,18 69,27 78,48 69,69 48,78 27,69 18,48 27,27'/%3E%3Crect x='24' y='24' width='48' height='48' opacity='0.55'/%3E%3Crect x='24' y='24' width='48' height='48' transform='rotate(45 48 48)' opacity='0.55'/%3E%3Ccircle cx='48' cy='48' r='10' opacity='0.6'/%3E%3C/g%3E%3C/svg%3E");
+}
+
 .mishkah-ambient {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(62rem 36rem at 85% -6%, var(--ambient-orb-1), transparent 62%),
-    radial-gradient(50rem 32rem at 12% 104%, var(--ambient-orb-2), transparent 60%);
+    radial-gradient(88rem 26rem at 50% -10%, var(--ambient-orb-top), transparent 68%),
+    radial-gradient(64rem 38rem at 85% -4%, var(--ambient-orb-1), transparent 62%),
+    radial-gradient(54rem 34rem at 12% 104%, var(--ambient-orb-2), transparent 60%);
 }
 
 /* Custom editorial scrollbar */
@@ -291,7 +372,7 @@
   font-size: 0.56em;
   font-weight: 600;
   line-height: 1;
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
   background: var(--accent-primary-soft);
   border: 1px solid var(--border-strong);
   vertical-align: middle;
@@ -653,17 +734,49 @@ input[type="range"].mishkah-slider::-moz-range-thumb {
   cursor: pointer;
 }
 
-/* Utility surfaces (Linear / Craft polished glass) */
+/* Utility surfaces (Celestial Glass & Elevated Royal Cards) */
 .surface-card {
   background-color: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .surface-glass {
   background-color: var(--bg-glass);
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 1px 0 var(--border-glass-top) inset, 0 8px 20px -16px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 1px 0 var(--border-glass-top) inset, 0 10px 24px -16px rgba(3, 8, 22, 0.56);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Luxury gold text helper for Mishkah logo & highlighted headings */
+.mishkah-gold-text {
+  background: linear-gradient(135deg, #F6DC84 0%, #E5C158 45%, #C89B3C 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-theme="sepia"] .mishkah-gold-text,
+[data-theme="ivory"] .mishkah-gold-text {
+  background: linear-gradient(135deg, #B88725 0%, #9E6E1E 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* High-contrast ayah marker inside ivory/light classic Mushaf pages */
+.mushaf-page-frame .ayah-marker {
+  color: var(--mushaf-marker-color, var(--accent-primary-text));
+  background: var(--mushaf-marker-bg, var(--accent-primary-soft));
+  border-color: var(--mushaf-marker-border, var(--border-strong));
+}
+
+/* Ensure crisp contrast inside royal blue cards for legacy var(--accent-primary) text */
+[data-theme="obsidian"] .text-accent-sky {
+  color: #B8D7FF;
 }
 
 /* Safe area support for bottom nav on mobile */
@@ -722,30 +835,29 @@ input[type="range"].mishkah-slider::-moz-range-thumb {
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    115deg,
-    rgba(212, 175, 55, 0.22) 0%,
-    rgba(245, 208, 97, 0.14) 38%,
-    rgba(166, 124, 28, 0.2) 72%,
-    rgba(212, 175, 55, 0.28) 100%
+    118deg,
+    rgba(229, 193, 88, 0.24) 0%,
+    rgba(28, 59, 112, 0.88) 42%,
+    rgba(200, 155, 60, 0.22) 100%
   );
-  border: 1px solid rgba(212, 175, 55, 0.48);
+  border: 1px solid rgba(229, 193, 88, 0.56);
   box-shadow:
-    0 12px 30px -18px rgba(212, 175, 55, 0.55),
-    inset 0 1px 0 rgba(255, 240, 186, 0.34);
+    0 14px 32px -18px rgba(200, 155, 60, 0.58),
+    inset 0 1px 0 rgba(255, 244, 200, 0.36);
 }
 
 [data-theme="sepia"] .hifz-gold-banner,
 [data-theme="ivory"] .hifz-gold-banner {
   background: linear-gradient(
     115deg,
-    rgba(184, 134, 32, 0.18) 0%,
-    rgba(232, 190, 84, 0.2) 45%,
-    rgba(153, 101, 35, 0.16) 100%
+    rgba(229, 193, 88, 0.24) 0%,
+    rgba(255, 249, 236, 0.92) 48%,
+    rgba(200, 155, 60, 0.2) 100%
   );
-  border-color: rgba(153, 101, 35, 0.45);
+  border-color: rgba(200, 155, 60, 0.52);
   box-shadow:
-    0 10px 24px -18px rgba(153, 101, 35, 0.45),
-    inset 0 1px 0 rgba(255, 250, 232, 0.72);
+    0 10px 24px -18px rgba(158, 110, 30, 0.45),
+    inset 0 1px 0 rgba(255, 250, 232, 0.85);
 }
 
 .hifz-gold-banner::after {

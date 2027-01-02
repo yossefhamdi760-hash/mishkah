@@ -131,7 +131,7 @@ export const NarratorTimelineView: React.FC<NarratorTimelineViewProps> = ({
               className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
               style={{
                 backgroundColor: 'var(--accent-primary-soft)',
-                color: 'var(--accent-primary)',
+                color: 'var(--accent-primary-text)',
                 border: '1px solid var(--border-strong)',
               }}
             >
@@ -150,7 +150,7 @@ export const NarratorTimelineView: React.FC<NarratorTimelineViewProps> = ({
             className="flex items-center rounded-xl px-3 h-10 w-full lg:w-72"
             style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border-subtle)' }}
           >
-            <Search className="w-4 h-4 ml-2 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+            <Search className="w-4 h-4 ml-2 shrink-0" style={{ color: 'var(--accent-primary-text)' }} />
             <input
               type="text"
               value={query}
@@ -204,7 +204,7 @@ export const NarratorTimelineView: React.FC<NarratorTimelineViewProps> = ({
               className="px-2.5 py-1 rounded-full text-[10.5px] font-semibold shrink-0 cursor-pointer"
               style={{
                 backgroundColor: gradeFilter === 'all' ? 'var(--accent-primary-soft)' : 'transparent',
-                color: gradeFilter === 'all' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                color: gradeFilter === 'all' ? 'var(--accent-primary-text)' : 'var(--text-muted)',
                 border: '1px solid var(--border-subtle)',
               }}
             >
@@ -286,7 +286,7 @@ export const NarratorTimelineView: React.FC<NarratorTimelineViewProps> = ({
                 </h3>
                 <span
                   className="text-[11px] font-bold px-2.5 py-0.5 rounded-full tabular-nums"
-                  style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+                  style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)' }}
                 >
                   {fmt(group.items.length)} راوٍ
                 </span>
@@ -324,7 +324,7 @@ export const NarratorTimelineView: React.FC<NarratorTimelineViewProps> = ({
                     </div>
                     <div className="flex items-center justify-between text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
                       <span className="truncate">{narrator.city || '—'}</span>
-                      <span className="tabular-nums font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                      <span className="tabular-nums font-semibold" style={{ color: 'var(--accent-primary-text)' }}>
                         {fmtNum(narrator.narrationCount)} مروية
                       </span>
                     </div>
@@ -388,7 +388,7 @@ export const NarratorTimelineView: React.FC<NarratorTimelineViewProps> = ({
             <div className="flex flex-wrap items-center gap-2 text-[11px]">
               <span
                 className="px-2.5 py-1 rounded-xl font-bold tabular-nums"
-                style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+                style={{ backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary-text)' }}
               >
                 {fmtNum(selected.narrationCount)} مروية
               </span>

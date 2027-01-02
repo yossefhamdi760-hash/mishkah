@@ -106,7 +106,7 @@ export const HadithInsightsSection: React.FC<HadithInsightsSectionProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold"
             style={{
               backgroundColor: 'var(--accent-primary-soft)',
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-primary-text)',
               border: '1px solid var(--border-strong)',
             }}
           >
@@ -178,7 +178,7 @@ export const HadithInsightsSection: React.FC<HadithInsightsSectionProps> = ({
                       {item.author.verified && (
                         <BadgeCheck
                           className="w-3.5 h-3.5 shrink-0"
-                          style={{ color: 'var(--accent-primary)' }}
+                          style={{ color: 'var(--accent-primary-text)' }}
                           aria-label="حساب علمي موثّق"
                         />
                       )}
@@ -274,7 +274,7 @@ export const HadithInsightsSection: React.FC<HadithInsightsSectionProps> = ({
                     className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-semibold cursor-pointer transition-all hover:brightness-110 active:scale-[0.98]"
                     style={{
                       backgroundColor: 'var(--accent-primary-soft)',
-                      color: 'var(--accent-primary)',
+                      color: 'var(--accent-primary-text)',
                       border: '1px solid var(--border-strong)',
                     }}
                   >
@@ -300,7 +300,7 @@ export const HadithInsightsSection: React.FC<HadithInsightsSectionProps> = ({
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary-text)' }} />
                     <span className="truncate">تصميم بطاقة</span>
                   </button>
                 </div>
@@ -323,7 +323,7 @@ export const HadithInsightsSection: React.FC<HadithInsightsSectionProps> = ({
                     type="button"
                     onClick={() => toggleSave(item)}
                     className="inline-flex items-center gap-1 cursor-pointer transition-colors hover:brightness-125"
-                    style={{ color: saved ? 'var(--accent-primary)' : 'var(--text-muted)' }}
+                    style={{ color: saved ? 'var(--accent-primary-text)' : 'var(--text-muted)' }}
                     aria-pressed={saved}
                   >
                     <Bookmark className={`w-3.5 h-3.5 ${saved ? 'fill-current' : ''}`} />
@@ -359,7 +359,7 @@ export const HadithInsightsSection: React.FC<HadithInsightsSectionProps> = ({
           className="px-5 py-2.5 rounded-full text-xs font-semibold cursor-pointer transition-all hover:brightness-110"
           style={{
             backgroundColor: 'var(--accent-primary-soft)',
-            color: 'var(--accent-primary)',
+            color: 'var(--accent-primary-text)',
             border: '1px solid var(--border-strong)',
           }}
         >

@@ -9,9 +9,9 @@ interface ThemeSwitcherProps {
 }
 
 const THEMES: Array<{ id: ThemeMode; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'obsidian', label: 'الوضع الليلي العميق', shortLabel: 'ليلي', icon: Moon },
+  { id: 'obsidian', label: 'أطياف السماء والليل', shortLabel: 'ليلي', icon: Moon },
   { id: 'sepia', label: 'الوضع الورقي الدافئ', shortLabel: 'ورقي', icon: ScrollText },
-  { id: 'ivory', label: 'الوضع النهاري الهادئ', shortLabel: 'نهاري', icon: Sun },
+  { id: 'ivory', label: 'الوضع الفاتح العاجي', shortLabel: 'فاتح', icon: Sun },
 ]
 
 export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({ theme, onChange, compact = false }) => {
@@ -39,9 +39,9 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({ theme, onChange, c
               compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-1.5 text-xs'
             }`}
             style={{
-              backgroundColor: active ? 'var(--accent-primary-soft)' : 'transparent',
-              color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
-              boxShadow: active ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
+              backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
+              color: active ? 'var(--accent-primary-ink)' : 'var(--text-secondary)',
+              boxShadow: active ? '0 2px 10px -2px var(--accent-primary-glow)' : 'none',
             }}
           >
             <Icon className="w-3.5 h-3.5 shrink-0" />
