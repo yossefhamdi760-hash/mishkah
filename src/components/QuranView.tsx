@@ -726,8 +726,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
     if (!initialOpenHifz) return
     onClearInitialHifz?.()
     if (activeSurah) {
-      const start = activeSurah.surahNumber === 1 ? 2 : 1
-      const end = Math.min(activeSurah.ayahs.length, start + (activeSurah.surahNumber === 1 ? 5 : 4))
+      const start = 1
+      const end = Math.min(activeSurah.ayahs.length, activeSurah.ayahs.length <= 10 ? activeSurah.ayahs.length : 5)
       setHifzRange({ from: start, to: end })
       setReadingLayout('hifz')
       setSelectedAyah(null)
@@ -737,9 +737,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
     void getSettingValue<number>(LAST_SURAH_KEY, 1).then((lastNum) => {
       const safeNum = lastNum >= 1 && lastNum <= 114 ? lastNum : 1
-      const start = safeNum === 1 ? 2 : 1
-      const end = safeNum === 1 ? 7 : 5
-      void openSurah(safeNum, undefined, { from: start, to: end })
+      void openSurah(safeNum, undefined, { from: 1, to: safeNum === 1 ? 7 : 5 })
     })
   }, [initialOpenHifz, onClearInitialHifz, activeSurah, openSurah])
 
@@ -1955,6 +1953,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
           ) : readingLayout === 'hifz' ? (
             <QuranHifzMode
               surah={activeSurah}
+              allSurahs={surahs}
+              onSwitchSurah={(num) => void openSurah(num, undefined, { from: 1, to: num === 1 ? 7 : 5 })}
               initialFromAyah={hifzRange?.from}
               initialToAyah={hifzRange?.to}
               baseFontSize={fontSize}

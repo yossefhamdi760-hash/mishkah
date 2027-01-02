@@ -762,3 +762,44 @@ input[type="range"].mishkah-slider::-moz-range-thumb {
   );
   animation: hifz-shimmer 5.5s ease-in-out infinite;
 }
+
+/* Tactile feedback animations for interactive Hifz games */
+@keyframes hifz-shake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-6px); }
+  45% { transform: translateX(6px); }
+  68% { transform: translateX(-4px); }
+  85% { transform: translateX(4px); }
+}
+
+@keyframes hifz-pop {
+  0% { transform: scale(0.96); }
+  55% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+.animate-hifz-shake {
+  animation: hifz-shake 0.38s ease-in-out;
+}
+
+.animate-hifz-pop {
+  animation: hifz-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hifz-blur-word {
+  filter: blur(7px);
+  opacity: 0.72;
+  transition: filter 0.28s ease, opacity 0.28s ease, background-color 0.25s ease, color 0.25s ease;
+  user-select: none;
+}
+
+.hifz-blur-word:hover {
+  filter: blur(4px);
+  opacity: 0.9;
+}
+
+.hifz-blur-revealed {
+  filter: blur(0px);
+  opacity: 1;
+  transition: filter 0.24s ease, opacity 0.24s ease, background-color 0.25s ease, color 0.25s ease;
+}

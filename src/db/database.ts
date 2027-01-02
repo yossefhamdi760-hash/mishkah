@@ -4,6 +4,8 @@ import type {
   Book,
   BookContent,
   CachedSurah,
+  HifzModeId,
+  HifzModeProgress,
   HifzRating,
   HifzReviewItem,
   Highlight,
@@ -65,6 +67,13 @@ interface MishkahDB extends DBSchema {
       'by-surah': number
     }
   }
+  hifzProgress: {
+    key: string
+    value: HifzModeProgress
+    indexes: {
+      'by-surah': number
+    }
+  }
   offlineSurahAudio: {
     key: string
     value: OfflineSurahMeta
@@ -90,7 +99,7 @@ export interface CachedHadithBook {
 }
 
 const DB_NAME = 'mishkah-db'
-const DB_VERSION = 5
+const DB_VERSION = 6
 const SETTINGS_KEY = 'reader-settings'
 const SEEDED_KEY = 'initial-seed-v1'
 const KHATMAH_KEY = 'quran-khatmah-plan'
@@ -149,6 +158,10 @@ function getDb(): Promise<IDBPDatabase<MishkahDB>> {
           const hr = db.createObjectStore('hifzReviews', { keyPath: 'id' })
           hr.createIndex('by-next-review', 'nextReviewAt')
           hr.createIndex('by-surah', 'surahNumber')
+        }
+        if (!db.objectStoreNames.contains('hifzProgress')) {
+          const hp = db.createObjectStore('hifzProgress', { keyPath: 'id' })
+          hp.createIndex('by-surah', 'surahNumber')
         }
         if (!db.objectStoreNames.contains('offlineSurahAudio')) {
           db.createObjectStore('offlineSurahAudio', { keyPath: 'key' })
@@ -655,6 +668,44 @@ export async function deleteHifzReview(id: string): Promise<void> {
   const db = await getDb()
   await db.delete('hifzReviews', id)
   window.dispatchEvent(new CustomEvent('mishkah:hifz-updated'))
+}
+
+export async function getHifzModeProgressForSurah(surahNumber: number): Promise<HifzModeProgress[]> {
+  const db = await getDb()
+  const idx = db.transaction('hifzProgress').store.index('by-surah')
+  return idx.getAll(IDBKeyRange.only(surahNumber))
+}
+
+export async function getAllHifzModeProgress(): Promise<HifzModeProgress[]> {
+  const db = await getDb()
+  return db.getAll('hifzProgress')
+}
+
+export async function recordHifzModeSession(params: {
+  surahNumber: number
+  mode: HifzModeId
+  correct: number
+  total: number
+}): Promise<HifzModeProgress> {
+  const db = await getDb()
+  const id = `${params.surahNumber}:${params.mode}`
+  const existing = await db.get('hifzProgress', id)
+  const safeTotal = Math.max(1, params.total)
+  const accuracy = Math.round(Math.max(0, Math.min(1, params.correct / safeTotal)) * 100)
+  const next: HifzModeProgress = {
+    id,
+    surahNumber: params.surahNumber,
+    mode: params.mode,
+    sessionsCompleted: (existing?.sessionsCompleted ?? 0) + 1,
+    bestAccuracy: Math.max(existing?.bestAccuracy ?? 0, accuracy),
+    lastAccuracy: accuracy,
+    totalCorrect: (existing?.totalCorrect ?? 0) + params.correct,
+    totalAttempts: (existing?.totalAttempts ?? 0) + safeTotal,
+    updatedAt: Date.now(),
+  }
+  await db.put('hifzProgress', next)
+  window.dispatchEvent(new CustomEvent('mishkah:hifz-updated'))
+  return next
 }
 
 /* =========================================================

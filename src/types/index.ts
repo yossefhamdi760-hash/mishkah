@@ -401,9 +401,24 @@ export interface KhatmahPlan {
 
 export type HifzMaskMode = 'none' | '25' | '50' | 'first-word' | 'all'
 
+export type HifzModeId = 'complete' | 'arrange' | 'missing' | 'blur' | 'audio'
+
 export type HifzLevelMode = 'simple' | 'advanced'
 
 export type HifzRating = 'mastered' | 'review' | 'hard'
+
+export interface HifzModeProgress {
+  /** `${surahNumber}:${mode}` */
+  id: string
+  surahNumber: number
+  mode: HifzModeId
+  sessionsCompleted: number
+  bestAccuracy: number
+  lastAccuracy: number
+  totalCorrect: number
+  totalAttempts: number
+  updatedAt: number
+}
 
 export interface HifzReviewItem {
   /** Deterministic key `${surahNumber}:${fromAyah}-${toAyah}` */
