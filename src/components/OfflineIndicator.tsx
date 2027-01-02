@@ -27,7 +27,7 @@ export const OfflineIndicator: React.FC = () => {
       role="status"
       aria-live="polite"
       dir="rtl"
-      className="fixed top-[66px] md:top-[70px] left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full inline-flex items-center gap-2 text-[11px] font-semibold animate-fade-in-up pointer-events-none"
+      className="fixed top-[108px] md:top-[70px] left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full inline-flex items-center gap-2 text-[11px] font-semibold animate-fade-in-up pointer-events-none"
       style={{
         backgroundColor: 'var(--badge-warn-bg)',
         color: 'var(--badge-warn-ink)',

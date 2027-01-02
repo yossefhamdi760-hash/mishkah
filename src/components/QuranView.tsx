@@ -82,6 +82,7 @@ interface QuranViewProps {
   onClearInitialTarget?: () => void
   initialOpenHifz?: boolean
   onClearInitialHifz?: () => void
+  onOpenStandaloneHifz?: (opts: { surahNumber: number; fromAyah?: number; toAyah?: number }) => void
 }
 
 const LAST_SURAH_KEY = 'quran-last-surah'
@@ -254,6 +255,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
   onClearInitialTarget,
   initialOpenHifz,
   onClearInitialHifz,
+  onOpenStandaloneHifz,
 }) => {
   const [surahs, setSurahs] = useState<SurahSummary[]>([])
   const [cachedSet, setCachedSet] = useState<Set<number>>(new Set())
@@ -798,8 +800,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
       className="space-y-6 md:pb-28 animate-fade-in-up"
       style={{
         paddingBottom: hasActiveTrack
-          ? 'calc(15.5rem + env(safe-area-inset-bottom, 0px))'
-          : 'calc(9.5rem + env(safe-area-inset-bottom, 0px))',
+          ? 'calc(8.5rem + env(safe-area-inset-bottom, 0px))'
+          : 'calc(2.5rem + env(safe-area-inset-bottom, 0px))',
       }}
     >
       {/* =========================================================
@@ -1071,7 +1073,17 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       >
                         <button
                           type="button"
-                          onClick={() => void openSurah(item.surahNumber, item.fromAyah, { from: item.fromAyah, to: item.toAyah })}
+                          onClick={() => {
+                            if (onOpenStandaloneHifz) {
+                              onOpenStandaloneHifz({
+                                surahNumber: item.surahNumber,
+                                fromAyah: item.fromAyah,
+                                toAyah: item.toAyah,
+                              })
+                            } else {
+                              void openSurah(item.surahNumber, item.fromAyah, { from: item.fromAyah, to: item.toAyah })
+                            }
+                          }}
                           className="flex-1 min-w-0 text-right cursor-pointer space-y-1"
                         >
                           <div className="flex items-center gap-2">
@@ -1397,7 +1409,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
           {/* Top Reader Control Strip (auto-hidden in immersive reading mode) */}
           {!immersiveMode && (
-          <div className="sticky top-2 z-20 surface-glass rounded-2xl px-3 sm:px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2" style={{ boxShadow: 'var(--shadow-float)' }}>
+          <div className="relative md:sticky md:top-[70px] z-20 surface-glass rounded-2xl px-3 sm:px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2" style={{ boxShadow: 'var(--shadow-float)' }}>
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
@@ -1567,11 +1579,24 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       key={mode.id}
                       type="button"
                       onClick={() => {
-                        if (isHifz && readingLayout === 'book' && currentBookPage && currentBookPage.ayahs.length > 0) {
-                          setHifzRange({
-                            from: currentBookPage.ayahs[0].numberInSurah,
-                            to: currentBookPage.ayahs[currentBookPage.ayahs.length - 1].numberInSurah,
-                          })
+                        if (isHifz) {
+                          const fromNum =
+                            readingLayout === 'book' && currentBookPage && currentBookPage.ayahs.length > 0
+                              ? currentBookPage.ayahs[0].numberInSurah
+                              : 1
+                          const toNum =
+                            readingLayout === 'book' && currentBookPage && currentBookPage.ayahs.length > 0
+                              ? currentBookPage.ayahs[currentBookPage.ayahs.length - 1].numberInSurah
+                              : Math.min(activeSurah.ayahs.length, activeSurah.ayahs.length <= 10 ? activeSurah.ayahs.length : 5)
+                          if (onOpenStandaloneHifz) {
+                            onOpenStandaloneHifz({
+                              surahNumber: activeSurah.surahNumber,
+                              fromAyah: fromNum,
+                              toAyah: toNum,
+                            })
+                            return
+                          }
+                          setHifzRange({ from: fromNum, to: toNum })
                         }
                         changeReadingLayout(mode.id)
                       }}
@@ -2251,10 +2276,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
               <div
                 className={`md:hidden fixed inset-x-3 z-30 flex items-center justify-between gap-2 px-2.5 py-2 rounded-2xl surface-glass transition-all duration-200 ${
                   hasActiveTrack
-                    ? 'bottom-[calc(12.35rem+env(safe-area-inset-bottom,0px))]'
-                    : immersiveMode
-                      ? 'bottom-4'
-                      : 'bottom-[calc(4.85rem+env(safe-area-inset-bottom,0px))]'
+                    ? 'bottom-[calc(7.6rem+env(safe-area-inset-bottom,0px))]'
+                    : 'bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))]'
                 }`}
                 style={{
                   border: '1px solid var(--border-strong)',
@@ -2495,8 +2518,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
         <div
           className={`fixed left-1/2 -translate-x-1/2 z-[46] w-[calc(100%-1.5rem)] max-w-2xl surface-glass rounded-2xl p-3 animate-slide-up transition-all ${
             hasActiveTrack
-              ? 'bottom-[calc(12.2rem+env(safe-area-inset-bottom,0px))] md:bottom-[5.75rem]'
-              : 'bottom-[calc(4.9rem+env(safe-area-inset-bottom,0px))] md:bottom-5'
+              ? 'bottom-[calc(7.6rem+env(safe-area-inset-bottom,0px))] md:bottom-[5.75rem]'
+              : 'bottom-[calc(0.85rem+env(safe-area-inset-bottom,0px))] md:bottom-5'
           }`}
           style={{
             boxShadow: 'var(--shadow-float)',

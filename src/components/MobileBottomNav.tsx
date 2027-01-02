@@ -48,24 +48,111 @@ const MORE_ITEMS: Array<{
   { id: 'assistant', label: 'المُعين الذكي', sublabel: 'مساعد AI للتدبر', icon: Bot },
 ]
 
+/**
+ * Compact horizontal top navigation strip displayed directly underneath the mobile header.
+ * Replaces the fixed bottom navigation bar so the full viewport height is available for content.
+ */
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeSection,
   onChange,
 }) => {
   const [moreOpen, setMoreOpen] = useState(false)
   const isMoreActive = MORE_ITEMS.some((m) => m.id === activeSection)
+  const isCosmicMode = activeSection === 'isnad'
 
   return (
     <>
-      {/* More Drawer Sheet */}
+      {/* Compact Horizontal Sub-Nav Strip */}
+      <nav
+        aria-label="التنقل الرئيسي للجوال"
+        className="md:hidden w-full overflow-x-auto scrollbar-hide overscroll-x-contain touch-pan-x"
+        style={{
+          backgroundColor: isCosmicMode
+            ? 'rgba(5, 8, 17, 0.82)'
+            : 'color-mix(in srgb, var(--bg-canvas) 88%, transparent)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          borderBottom: isCosmicMode
+            ? '1px solid rgba(148, 163, 184, 0.14)'
+            : '1px solid var(--border-subtle)',
+        }}
+      >
+        <div className="px-2.5 h-[44px] flex items-center gap-1.5 w-max min-w-full justify-between">
+          {PRIMARY_ITEMS.map((item) => {
+            const Icon = item.icon
+            const active = activeSection === item.id
+            const featured = Boolean(item.featured)
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false)
+                  onChange(item.id)
+                }}
+                className="relative inline-flex items-center justify-center gap-1.5 px-2.5 h-[32px] rounded-xl text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer active:scale-95"
+                style={{
+                  background: active
+                    ? featured
+                      ? 'linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(56, 189, 248, 0.14))'
+                      : 'var(--accent-primary-soft)'
+                    : featured
+                      ? 'rgba(212, 175, 55, 0.08)'
+                      : 'transparent',
+                  color: active
+                    ? featured
+                      ? '#F7DC88'
+                      : isCosmicMode
+                        ? '#F8FAFC'
+                        : 'var(--accent-primary)'
+                    : featured
+                      ? isCosmicMode
+                        ? '#E5C663'
+                        : 'var(--accent-primary)'
+                      : isCosmicMode
+                        ? 'rgba(226, 232, 240, 0.78)'
+                        : 'var(--text-secondary)',
+                  boxShadow: active
+                    ? 'inset 0 0 0 1px var(--border-strong)'
+                    : featured
+                      ? 'inset 0 0 0 1px rgba(212, 175, 55, 0.22)'
+                      : 'none',
+                }}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            )
+          })}
+
+          <button
+            type="button"
+            onClick={() => setMoreOpen((v) => !v)}
+            className="inline-flex items-center justify-center gap-1 px-2.5 h-[32px] rounded-xl text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer active:scale-95"
+            style={{
+              backgroundColor: isMoreActive || moreOpen ? 'var(--accent-primary-soft)' : 'transparent',
+              color: isMoreActive || moreOpen
+                ? 'var(--accent-primary)'
+                : isCosmicMode
+                  ? 'rgba(226, 232, 240, 0.78)'
+                  : 'var(--text-secondary)',
+              boxShadow: isMoreActive || moreOpen ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
+            }}
+          >
+            <Grid2x2 className="w-3.5 h-3.5 shrink-0" />
+            <span>المزيد</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* More Sections Drawer Sheet (opens cleanly below top header) */}
       {moreOpen && (
         <div
-          className="fixed inset-0 z-50 md:hidden bg-black/72 flex items-end p-3"
-          style={{ paddingBottom: 'calc(5.8rem + env(safe-area-inset-bottom, 0px))' }}
+          className="fixed inset-0 z-50 md:hidden bg-black/68 flex items-start justify-center p-3 pt-[108px]"
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="w-full max-w-md mx-auto surface-card rounded-3xl p-4 space-y-3 animate-slide-up"
+            className="w-full max-w-md mx-auto surface-card rounded-3xl p-4 space-y-3 animate-scale-in"
             style={{
               border: '1px solid var(--border-strong)',
               boxShadow: 'var(--shadow-float)',
@@ -119,77 +206,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           </div>
         </div>
       )}
-
-      {/* Bottom Floating Bar */}
-      <nav
-        aria-label="التنقل الرئيسي"
-        className="fixed bottom-0 inset-x-0 z-40 md:hidden px-2.5 pb-safe pt-2 pointer-events-none"
-      >
-        <div
-          className="surface-glass rounded-2xl px-1.5 py-1.5 flex items-center justify-around max-w-md mx-auto pointer-events-auto"
-          style={{ boxShadow: 'var(--shadow-float)' }}
-        >
-          {PRIMARY_ITEMS.map((item) => {
-            const Icon = item.icon
-            const active = activeSection === item.id
-            const featured = Boolean(item.featured)
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setMoreOpen(false)
-                  onChange(item.id)
-                }}
-                className="relative flex-1 flex flex-col items-center justify-center gap-1 py-2.5 min-h-[52px] px-1 rounded-xl transition-all duration-200 cursor-pointer active:scale-95"
-                style={{
-                  background: active
-                    ? featured
-                      ? 'linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(56, 189, 248, 0.14))'
-                      : 'var(--accent-primary-soft)'
-                    : featured
-                      ? 'rgba(212, 175, 55, 0.08)'
-                      : 'transparent',
-                  color: active
-                    ? 'var(--accent-primary)'
-                    : featured
-                      ? 'var(--accent-primary)'
-                      : 'var(--text-muted)',
-                  boxShadow: featured && !active ? 'inset 0 0 0 1px rgba(212, 175, 55, 0.22)' : 'none',
-                }}
-              >
-                <Icon className="w-[18px] h-[18px]" />
-                <span className="text-[10px] font-semibold leading-none">{item.label}</span>
-                {active && (
-                  <span
-                    className="absolute bottom-0.5 w-5 h-0.5 rounded-full"
-                    style={{ backgroundColor: 'var(--accent-primary)' }}
-                  />
-                )}
-              </button>
-            )
-          })}
-
-          <button
-            type="button"
-            onClick={() => setMoreOpen((v) => !v)}
-            className="relative flex-1 flex flex-col items-center justify-center gap-1 py-2.5 min-h-[52px] px-1 rounded-xl transition-all duration-200 cursor-pointer active:scale-95"
-            style={{
-              backgroundColor: isMoreActive || moreOpen ? 'var(--accent-primary-soft)' : 'transparent',
-              color: isMoreActive || moreOpen ? 'var(--accent-primary)' : 'var(--text-muted)',
-            }}
-          >
-            <Grid2x2 className="w-[18px] h-[18px]" />
-            <span className="text-[10px] font-medium leading-none">المزيد</span>
-            {isMoreActive && (
-              <span
-                className="absolute bottom-0.5 w-5 h-0.5 rounded-full"
-                style={{ backgroundColor: 'var(--accent-primary)' }}
-              />
-            )}
-          </button>
-        </div>
-      </nav>
     </>
   )
 }

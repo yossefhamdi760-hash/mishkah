@@ -1403,7 +1403,7 @@ export const QuranMiniAudioPlayer: React.FC<QuranMiniAudioPlayerProps> = ({
       role="region"
       aria-label="مشغّل صوت القرآن الكريم"
       dir="rtl"
-      className="fixed bottom-[calc(5.1rem+env(safe-area-inset-bottom,0px))] md:bottom-4 inset-x-2.5 sm:inset-x-4 z-[45] max-w-4xl mx-auto surface-glass rounded-2xl overflow-hidden animate-slide-up"
+      className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:bottom-4 inset-x-2.5 sm:inset-x-4 z-[45] max-w-4xl mx-auto surface-glass rounded-2xl overflow-hidden animate-slide-up"
       style={{
         boxShadow: '0 20px 50px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px var(--border-strong)',
         border: '1px solid var(--border-strong)',

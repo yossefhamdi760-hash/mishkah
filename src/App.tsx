@@ -32,6 +32,9 @@ const MajlisView = lazy(() => import('./components/MajlisView').then((m) => ({ d
 const PrayerTimesView = lazy(() =>
   import('./components/PrayerTimesView').then((m) => ({ default: m.PrayerTimesView }))
 )
+const QuranHifzMode = lazy(() =>
+  import('./components/QuranHifzMode').then((m) => ({ default: m.QuranHifzMode }))
+)
 const QuranView = lazy(() => import('./components/QuranView').then((m) => ({ default: m.QuranView })))
 const QuoteStudio = lazy(() => import('./components/QuoteStudio').then((m) => ({ default: m.QuoteStudio })))
 const ReaderView = lazy(() => import('./components/ReaderView').then((m) => ({ default: m.ReaderView })))
@@ -56,11 +59,14 @@ import {
   deleteHighlight,
   getAllBooks,
   getBookContent,
+  getSettingValue,
   initAndSeedDb,
   saveHighlight,
   saveReaderSettings,
+  setSettingValue,
   updateBookProgress,
 } from './db/database'
+import { fetchSurahUthmani } from './services/quranApi'
 import type {
   AdhkarCategoryId,
   AiChatMessage,
@@ -68,6 +74,7 @@ import type {
   AppSection,
   Book,
   BookContent,
+  CachedSurah,
   Highlight,
   LibrarySubTab,
   NavigationIntent,
@@ -141,6 +148,13 @@ export function App() {
   const [offlineSettingsOpen, setOfflineSettingsOpen] = useState(false)
   const [pendingSurahTarget, setPendingSurahTarget] = useState<{ surah: number; ayah?: number } | null>(null)
   const [pendingOpenHifz, setPendingOpenHifz] = useState(false)
+  const [hifzStandalone, setHifzStandalone] = useState<{
+    surah: CachedSurah
+    fromAyah?: number
+    toAyah?: number
+    returnSection: AppSection
+  } | null>(null)
+  const [loadingHifzStandalone, setLoadingHifzStandalone] = useState(false)
   const [pendingAdhkarCat, setPendingAdhkarCat] = useState<AdhkarCategoryId | 'tasbeeh' | null>(null)
   const [pendingIsnadId, setPendingIsnadId] = useState<string | null>(null)
   const [pendingVerifyQuery, setPendingVerifyQuery] = useState<string | null>(null)
@@ -370,12 +384,34 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
-  const openHifzDirect = useCallback(() => {
-    setReaderState(null)
-    setPendingOpenHifz(true)
-    setActiveSection('quran')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+  const openHifzDirect = useCallback(
+    async (opts?: { surahNumber?: number; fromAyah?: number; toAyah?: number }) => {
+      setReaderState(null)
+      const returnSection = activeSection
+      setLoadingHifzStandalone(true)
+      try {
+        const targetNum =
+          opts?.surahNumber && opts.surahNumber >= 1 && opts.surahNumber <= 114
+            ? opts.surahNumber
+            : await getSettingValue<number>('quran-last-surah', 1)
+        const safeNum = targetNum >= 1 && targetNum <= 114 ? targetNum : 1
+        const { data } = await fetchSurahUthmani(safeNum)
+        void setSettingValue('quran-last-surah', safeNum)
+        setHifzStandalone({
+          surah: data,
+          fromAyah: opts?.fromAyah,
+          toAyah: opts?.toAyah,
+          returnSection,
+        })
+        window.scrollTo({ top: 0, behavior: 'auto' })
+      } catch {
+        notify('تعذر تحميل السورة لوضع الحفظ. تأكد من اتصالك بالإنترنت.', 'error')
+      } finally {
+        setLoadingHifzStandalone(false)
+      }
+    },
+    [activeSection, notify]
+  )
 
   const handleNavigateIntent = useCallback(
     (intent: NavigationIntent) => {
@@ -435,7 +471,35 @@ export function App() {
       ) : (
         <>
         <div className="relative z-10">
-        {readerState ? (
+        {hifzStandalone ? (
+          <Suspense fallback={<div className="min-h-dvh flex items-center justify-center"><SectionFallback /></div>}>
+            <QuranHifzMode
+              standalone
+              surah={hifzStandalone.surah}
+              initialFromAyah={hifzStandalone.fromAyah}
+              initialToAyah={hifzStandalone.toAyah}
+              baseFontSize={28}
+              lineHeight={2.4}
+              mushafTheme={{
+                bg: 'var(--mushaf-bg)',
+                ink: 'var(--text-primary)',
+                border: 'var(--border-strong)',
+                accent: 'var(--accent-primary)',
+                isDark: settings.theme === 'obsidian',
+              }}
+              onNotify={notify}
+              onSurahLoaded={(data) => {
+                setHifzStandalone((prev) => (prev ? { ...prev, surah: data } : prev))
+              }}
+              onExitHifz={() => {
+                const back = hifzStandalone.returnSection
+                setHifzStandalone(null)
+                setActiveSection(back)
+                window.scrollTo({ top: 0, behavior: 'auto' })
+              }}
+            />
+          </Suspense>
+        ) : readerState ? (
           <Suspense fallback={<div className="min-h-dvh flex items-center justify-center"><SectionFallback /></div>}>
           <ReaderView
             key={`${readerState.book.id}-${readerState.initialBlockIndex ?? 'resume'}-${readerState.pulseBlockId ?? 'none'}`}
@@ -481,18 +545,19 @@ export function App() {
               onOpenAiDrawer={() => setAiDrawerOpen(true)}
               onOpenSearch={() => setSearchOpen(true)}
               onOpenOfflineSettings={() => setOfflineSettingsOpen(true)}
-              onOpenHifz={openHifzDirect}
+              onOpenHifz={() => void openHifzDirect()}
               onNotify={notify}
             />
 
-            {/* Mobile Compact Top Header */}
+            {/* Mobile Sticky Top Header + Compact Horizontal Nav Strip (No Bottom Bar!) */}
+            <div className="sticky top-0 z-30 md:hidden">
             <header
-              className="sticky top-0 z-30 md:hidden transition-colors duration-300"
+              className="transition-colors duration-300"
               style={{
                 backgroundColor:
                   activeSection === 'isnad'
-                    ? 'rgba(5, 8, 17, 0.78)'
-                    : 'color-mix(in srgb, var(--bg-canvas) 82%, transparent)',
+                    ? 'rgba(5, 8, 17, 0.84)'
+                    : 'color-mix(in srgb, var(--bg-canvas) 88%, transparent)',
                 backdropFilter: 'blur(16px)',
                 WebkitBackdropFilter: 'blur(16px)',
                 borderBottom:
@@ -514,7 +579,7 @@ export function App() {
                   <div className="flex items-center gap-1.5 w-max ms-auto">
                     <button
                       type="button"
-                      onClick={openHifzDirect}
+                      onClick={() => void openHifzDirect()}
                       title="فتح وضع الحفظ المتقدم"
                       aria-label="وضع الحفظ"
                       className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full text-[11px] font-bold cursor-pointer shrink-0 whitespace-nowrap active:scale-95"
@@ -524,7 +589,11 @@ export function App() {
                         border: '1px solid rgba(212, 175, 55, 0.48)',
                       }}
                     >
-                      <Brain className="w-3.5 h-3.5 shrink-0" />
+                      {loadingHifzStandalone ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      ) : (
+                        <Brain className="w-3.5 h-3.5 shrink-0" />
+                      )}
                       <span>الحفظ</span>
                     </button>
                     <PwaInstallButton compact onNotify={notify} />
@@ -601,6 +670,11 @@ export function App() {
                 </div>
               </div>
             </header>
+            <MobileBottomNav
+              activeSection={activeSection}
+              onChange={switchSection}
+            />
+            </div>
 
             {/* Main Content Canvas (full-bleed for cosmic network & card studio, spacious full-width container for other views) */}
             <main
@@ -612,7 +686,7 @@ export function App() {
             >
               {/* Gold Promotional Banner for Advanced Hifz Mode on Home page */}
               {activeSection === 'home' && (
-                <SmartReminderBar onNavigate={switchSection} onOpenHifz={openHifzDirect} />
+                <SmartReminderBar onNavigate={switchSection} onOpenHifz={() => void openHifzDirect()} />
               )}
 
               {activeSection === 'home' && (
@@ -637,6 +711,7 @@ export function App() {
                     onClearInitialTarget={() => setPendingSurahTarget(null)}
                     initialOpenHifz={pendingOpenHifz}
                     onClearInitialHifz={() => setPendingOpenHifz(false)}
+                    onOpenStandaloneHifz={(opts) => void openHifzDirect(opts)}
                   />
                 )}
 
@@ -788,12 +863,6 @@ export function App() {
                 )}
               </Suspense>
             </main>
-
-            {/* Mobile Bottom Navigation (5 sections) */}
-            <MobileBottomNav
-              activeSection={activeSection}
-              onChange={switchSection}
-            />
           </div>
         )}
       </div>
